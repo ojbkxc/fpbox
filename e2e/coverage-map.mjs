@@ -42,6 +42,11 @@ export const commandCoverage = {
       "whats_new::take_whats_new",
     ],
   },
+  communityMode: {
+    suite: "entities",
+    level: "integration",
+    commands: ["get_community_mode"],
+  },
   profileEntities: {
     suite: "entities",
     level: "integration",

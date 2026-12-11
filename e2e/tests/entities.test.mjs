@@ -2825,10 +2825,11 @@ test("proxies distribute one to one, and group bookmarks reach the profile's Boo
   });
 });
 
-test("custom launch arguments require Pro and can be cleared after access ends", async () => {
+test("custom launch arguments require Pro when community mode is off and can be cleared after access ends", async () => {
   await withApp(
     "entities-launch-args-free",
     async (app) => {
+      assert.equal(await app.invoke("get_community_mode"), false);
       const profile = await createProfile(app, "Free Launch Arguments");
       const error = await app.invokeError("update_wayfern_config", {
         profileId: profile.id,
@@ -2875,6 +2876,68 @@ test("custom launch arguments require Pro and can be cleared after access ends",
         cleared.wayfern_config.fingerprint,
         profile.wayfern_config.fingerprint,
       );
+      assert.match(
+        await app.invokeError("update_wayfern_config", {
+          profileId: profile.id,
+          config: {
+            ...cleared.wayfern_config,
+            fingerprint: '{"userAgent":"changed"}',
+          },
+        }),
+        /"code":"FINGERPRINT_REQUIRES_PRO"/,
+      );
+    },
+    {
+      extraEnv: { WAYFERN_TEST_TOKEN: "" },
+      // Community mode ships on (the default). This branch pins what an edit
+      // sees when the install is not in it, which is the account-less plan
+      // gate the suite always tested before community mode existed.
+      settings: { community_mode: false },
+    },
+  );
+});
+
+test("custom launch arguments are unlocked in community mode and fingerprint edits still require Pro", async () => {
+  await withApp(
+    "entities-launch-args-community",
+    async (app) => {
+      assert.equal(await app.invoke("get_community_mode"), true);
+      const profile = await createProfile(app, "Community Launch Arguments");
+      // The edit the branch above is refused: the community set includes
+      // browser automation, which is the entitlement the launch-argument gate
+      // reads.
+      await app.invoke("update_wayfern_config", {
+        profileId: profile.id,
+        config: {
+          ...profile.wayfern_config,
+          launch_args: [
+            "  --disable-gpu  ",
+            "--autoplay-policy=no-user-gesture-required",
+          ],
+        },
+      });
+      const metadata = path.join(
+        app.dataRoot,
+        "data",
+        "profiles",
+        profile.id,
+        "metadata.json",
+      );
+      assert.deepEqual(
+        JSON.parse(await readFile(metadata, "utf8")).wayfern_config.launch_args,
+        ["--disable-gpu", "--autoplay-policy=no-user-gesture-required"],
+      );
+      // Clearing never needs the entitlement, in community mode as elsewhere.
+      const saved = JSON.parse(await readFile(metadata, "utf8"));
+      await app.invoke("update_wayfern_config", {
+        profileId: profile.id,
+        config: { ...saved.wayfern_config, launch_args: [] },
+      });
+      const cleared = (await app.invoke("list_browser_profiles"))[0];
+      assert.deepEqual(cleared.wayfern_config.launch_args ?? [], []);
+      // Fingerprint editing is not part of the community set: the Wayfern
+      // engine checks the official plan token before it applies a
+      // non-native identity, so the gate must stay shut here.
       assert.match(
         await app.invokeError("update_wayfern_config", {
           profileId: profile.id,
