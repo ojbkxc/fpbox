@@ -2995,7 +2995,13 @@
     "agentHookNotFound": "Quy trình này không có webhook.",
     "agentHookBusy": "Có quá nhiều lệnh gọi webhook đang chờ quy trình này.",
     "agentRoutineDisabled": "Quy trình đang tắt.",
-    "agentActionCap": "Đã đạt giới hạn thao tác hằng ngày."
+    "agentActionCap": "Đã đạt giới hạn thao tác hằng ngày.",
+    "localCookieBotNotReady": "Cookie Bot cục bộ chưa sẵn sàng. Bật nó trong Dịch vụ cộng đồng và khắc phục những gì còn thiếu.",
+    "localCookieBotStoreUnavailable": "Không mở được dữ liệu của Cookie Bot cục bộ. Tệp lưu trữ có thể bị hỏng; nhật ký có chi tiết.",
+    "cookieBotLocalRequiresWayfern": "Cookie Bot cục bộ chỉ hoạt động với hồ sơ Wayfern.",
+    "cookieBotLocalTemplateUnsupported": "Danh sách trang tích hợp không khả dụng ở chế độ cục bộ. Hãy dùng danh sách của bạn hoặc danh sách đã lưu.",
+    "cookieBotInvalidTemplate": "Danh sách đã lưu này không dùng được. Hãy đặt tên và ít nhất một trang hợp lệ.",
+    "cookieBotTemplateNotFound": "Danh sách đã lưu đó không còn nữa. Hãy chọn danh sách khác."
   },
   "rail": {
     "profiles": "Profile",
@@ -3418,6 +3424,10 @@
       "title": "Cookie Bot",
       "hint": "Cookie Bot làm ấm hồ sơ của bạn trên máy từ xa vào những giờ bạn chọn, giúp chúng giữ được cookie và lịch sử mà không cần bật máy tính của bạn."
     },
+    "localSetup": {
+      "title": "Cookie Bot cục bộ chưa sẵn sàng",
+      "hint": "Bot cục bộ cần thiết lập thêm trước khi có thể làm nóng hồ sơ trên máy này. Hoàn tất các mục bên dưới rồi kiểm tra lại trong Dịch vụ cộng đồng."
+    },
     "empty": {
       "title": "Chưa có hồ sơ nào được đăng ký",
       "hint": "Chọn một hồ sơ và bot sẽ làm ấm nó trên máy từ xa vào những giờ bạn đặt. Máy tính của bạn có thể tắt.",
@@ -3718,7 +3728,17 @@
       "profileNotSynced": "Bản sao trên đám mây chưa đầy đủ, hãy đồng bộ xong hồ sơ từ máy tính",
       "profileOsMismatch": "Hồ sơ đến từ hệ điều hành khác với máy chủ đã chạy nó",
       "cancelledByUser": "Đã dừng thủ công",
-      "unknown": "Lý do không xác định ({{code}})"
+      "unknown": "Lý do không xác định ({{code}})",
+      "interrupted": "Ứng dụng đã đóng khi lần chạy này đang diễn ra",
+      "missed": "Thời điểm đã lên lịch trôi qua khi ứng dụng không chạy",
+      "allSitesFailed": "Không mở được trang nào trong danh sách",
+      "someSitesFailed": "Một số trang không mở được",
+      "maxMinutes": "Lần chạy đã đạt giới hạn phút",
+      "profileMissing": "Hồ sơ đó không có trên máy này",
+      "exitMissing": "Hồ sơ này chưa gắn proxy hoặc VPN",
+      "browserMissing": "Trình duyệt Wayfern chưa được cài đặt",
+      "launchFailed": "Trình duyệt không khởi chạy",
+      "cdpUnreachable": "Trình duyệt đã khởi chạy nhưng không kết nối được"
     },
     "exitCheck": {
       "failed": "Lần kiểm tra gần nhất ({{time}}) không kết nối được tới proxy hoặc VPN. Hãy kiểm tra lại.",
@@ -5506,7 +5526,9 @@
       "agentLlmBaseUrl": "Agent model address",
       "agentLlmModel": "Agent model name",
       "check": "Check now",
-      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
+      "cookieBotHeadless": "Chạy Cookie Bot cục bộ ẩn cửa sổ",
+      "cookieBotHeadlessDescription": "Cookie Bot cục bộ mở mỗi hồ sơ trong cửa sổ ẩn theo mặc định. Tắt tùy chọn này để theo dõi các lần chạy, đổi lại cửa sổ trình duyệt sẽ hiện trên màn hình trong suốt mỗi lần chạy."
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

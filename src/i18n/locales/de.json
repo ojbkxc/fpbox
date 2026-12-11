@@ -2995,7 +2995,13 @@
     "agentHookNotFound": "Diese Routine hat keinen Webhook.",
     "agentHookBusy": "Zu viele Webhook-Aufrufe warten auf diese Routine.",
     "agentRoutineDisabled": "Die Routine ist aus.",
-    "agentActionCap": "Das tägliche Aktionslimit ist erreicht."
+    "agentActionCap": "Das tägliche Aktionslimit ist erreicht.",
+    "localCookieBotNotReady": "Der lokale Cookie Bot ist noch nicht bereit. Aktiviere ihn unter Community-Dienste und behebe, was noch fehlt.",
+    "localCookieBotStoreUnavailable": "Die Daten des lokalen Cookie Bots konnten nicht geöffnet werden. Seine Speicherdatei ist möglicherweise beschädigt; Details stehen im Protokoll.",
+    "cookieBotLocalRequiresWayfern": "Der lokale Cookie Bot funktioniert nur mit Wayfern-Profilen.",
+    "cookieBotLocalTemplateUnsupported": "Mitgelieferte Seitenlisten sind lokal nicht verfügbar. Verwende eine eigene oder gespeicherte Liste.",
+    "cookieBotInvalidTemplate": "Diese gespeicherte Liste ist nicht verwendbar. Gib ihr einen Namen und mindestens eine gültige Seite.",
+    "cookieBotTemplateNotFound": "Diese gespeicherte Liste existiert nicht mehr. Wähle eine andere."
   },
   "rail": {
     "profiles": "Profile",
@@ -3418,6 +3424,10 @@
       "title": "Cookie Bot",
       "hint": "Der Cookie Bot wärmt Ihre Profile zu den von Ihnen gewählten Zeiten auf einem entfernten Rechner auf, damit sie ihre Cookies und ihren Verlauf behalten, ohne dass Ihr Computer eingeschaltet sein muss."
     },
+    "localSetup": {
+      "title": "Der lokale Cookie Bot ist noch nicht bereit",
+      "hint": "Der lokale Bot braucht noch etwas Einrichtung, bevor er Profile auf diesem Computer aufwärmen kann. Erledige die Punkte unten und prüfe dann erneut unter Community-Dienste."
+    },
     "empty": {
       "title": "Keine Profile aufgenommen",
       "hint": "Wählen Sie ein Profil, und der Bot wärmt es zu den von Ihnen festgelegten Zeiten auf einem entfernten Rechner auf. Ihr Computer kann ausgeschaltet sein.",
@@ -3718,7 +3728,17 @@
       "profileNotSynced": "Die Cloud-Kopie ist unvollständig, schließen Sie daher die Synchronisierung dieses Profils auf einem Desktop ab",
       "profileOsMismatch": "Das Profil stammt von einem anderen Betriebssystem als der Host, der es ausgeführt hat",
       "cancelledByUser": "Manuell gestoppt",
-      "unknown": "Unbekannter Grund ({{code}})"
+      "unknown": "Unbekannter Grund ({{code}})",
+      "interrupted": "Die App wurde beendet, während dieser Lauf lief",
+      "missed": "Der geplante Zeitpunkt verstrich, während die App nicht lief",
+      "allSitesFailed": "Keine der aufgelisteten Seiten konnte geöffnet werden",
+      "someSitesFailed": "Einige Seiten konnten nicht geöffnet werden",
+      "maxMinutes": "Der Lauf hat sein Zeitlimit erreicht",
+      "profileMissing": "Dieses Profil ist nicht auf diesem Computer",
+      "exitMissing": "Diesem Profil ist kein Proxy oder VPN zugeordnet",
+      "browserMissing": "Der Wayfern-Browser ist nicht installiert",
+      "launchFailed": "Der Browser wurde nicht gestartet",
+      "cdpUnreachable": "Der Browser wurde gestartet, war aber nicht erreichbar"
     },
     "exitCheck": {
       "failed": "Die letzte Prüfung ({{time}}) hat den Proxy oder das VPN nicht erreicht. Prüfen Sie die Verbindung.",
@@ -5506,7 +5526,9 @@
       "agentLlmBaseUrl": "Agent model address",
       "agentLlmModel": "Agent model name",
       "check": "Check now",
-      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
+      "cookieBotHeadless": "Lokalen Cookie Bot unsichtbar ausführen",
+      "cookieBotHeadlessDescription": "Der lokale Cookie Bot öffnet jedes Profil standardmäßig in einem verborgenen Fenster. Schalte dies aus, um Läufe zu beobachten – dann bleibt für die Dauer jedes Laufs ein Browserfenster auf dem Bildschirm."
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

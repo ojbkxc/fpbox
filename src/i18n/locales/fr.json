@@ -3015,7 +3015,13 @@
     "agentHookNotFound": "Cette routine n’a pas de webhook.",
     "agentHookBusy": "Trop d’appels de webhook attendent cette routine.",
     "agentRoutineDisabled": "La routine est désactivée.",
-    "agentActionCap": "La limite quotidienne d’actions est atteinte."
+    "agentActionCap": "La limite quotidienne d’actions est atteinte.",
+    "localCookieBotNotReady": "Le Cookie Bot local n'est pas encore prêt. Activez-le dans Services communautaires et corrigez ce qui manque.",
+    "localCookieBotStoreUnavailable": "Les données du Cookie Bot local n'ont pas pu être ouvertes. Son fichier de stockage est peut-être corrompu ; le journal donne le détail.",
+    "cookieBotLocalRequiresWayfern": "Le Cookie Bot local ne fonctionne qu'avec des profils Wayfern.",
+    "cookieBotLocalTemplateUnsupported": "Les listes de sites intégrées ne sont pas disponibles en local. Utilisez votre propre liste ou une liste enregistrée.",
+    "cookieBotInvalidTemplate": "Cette liste enregistrée est inutilisable. Donnez-lui un nom et au moins un site valide.",
+    "cookieBotTemplateNotFound": "Cette liste enregistrée n'existe plus. Choisissez-en une autre."
   },
   "rail": {
     "profiles": "Profils",
@@ -3438,6 +3444,10 @@
       "title": "Cookie Bot",
       "hint": "Cookie Bot chauffe vos profils sur une machine distante aux heures que vous choisissez : ils conservent leurs cookies et leur historique sans que votre ordinateur soit allumé."
     },
+    "localSetup": {
+      "title": "Le Cookie Bot local n'est pas encore prêt",
+      "hint": "Le bot local a besoin de quelques réglages avant de pouvoir réchauffer des profils sur cet ordinateur. Terminez les éléments ci-dessous, puis relancez la vérification dans Services communautaires."
+    },
     "empty": {
       "title": "Aucun profil inscrit",
       "hint": "Choisissez un profil et le bot le chauffe sur une machine distante aux heures que vous fixez. Votre ordinateur peut rester éteint.",
@@ -3756,7 +3766,17 @@
       "profileNotSynced": "La copie dans le cloud est incomplète ; terminez la synchronisation depuis un poste",
       "profileOsMismatch": "Le profil vient d'un autre système d'exploitation que l'hôte qui l'a exécuté",
       "cancelledByUser": "Arrêté à la main",
-      "unknown": "Raison inconnue ({{code}})"
+      "unknown": "Raison inconnue ({{code}})",
+      "interrupted": "L'application s'est arrêtée pendant cette exécution",
+      "missed": "L'heure planifiée est passée alors que l'application ne tournait pas",
+      "allSitesFailed": "Aucun site de la liste n'a pu être ouvert",
+      "someSitesFailed": "Certains sites n'ont pas pu être ouverts",
+      "maxMinutes": "L'exécution a atteint sa limite de minutes",
+      "profileMissing": "Ce profil n'est pas sur cet ordinateur",
+      "exitMissing": "Aucun proxy ni VPN n'est associé à ce profil",
+      "browserMissing": "Le navigateur Wayfern n'est pas installé",
+      "launchFailed": "Le navigateur ne s'est pas lancé",
+      "cdpUnreachable": "Le navigateur s'est lancé mais reste injoignable"
     },
     "exitCheck": {
       "failed": "La dernière vérification ({{time}}) n'a pas pu joindre le proxy ou le VPN. Vérifiez-le.",
@@ -5562,7 +5582,9 @@
       "agentLlmBaseUrl": "Agent model address",
       "agentLlmModel": "Agent model name",
       "check": "Check now",
-      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
+      "cookieBotHeadless": "Exécuter le Cookie Bot local sans fenêtre",
+      "cookieBotHeadlessDescription": "Le Cookie Bot local ouvre chaque profil dans une fenêtre masquée par défaut. Désactivez cette option pour suivre les exécutions, au prix d'une fenêtre de navigateur visible pendant chaque exécution."
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

@@ -671,12 +671,36 @@ export const OUTCOME_KEYS: Record<string, string> = {
   cancelled_by_user: "cookieBot.outcome.cancelledByUser",
 };
 
+/**
+ * The codes only a LOCAL host writes onto a run row.
+ *
+ * They stay out of `OUTCOME_KEYS` on purpose: `cookie-bot-outcomes.test.mjs`
+ * treats that map as a mirror of the cloud service's `CookieBotOutcomeCode`
+ * union and fails on any extra entry. These ten are the local runner's own
+ * vocabulary — it has no fleet, so it names the failures it can actually have
+ * (a restart cut a run short, the browser never started) instead of reusing
+ * the cloud's fleet-shaped reasons. Two of them (`profile_locked`, `no_sites`)
+ * do overlap the server union and are left in `OUTCOME_KEYS`.
+ */
+const LOCAL_OUTCOME_KEYS: Record<string, string> = {
+  interrupted: "cookieBot.outcome.interrupted",
+  missed: "cookieBot.outcome.missed",
+  all_sites_failed: "cookieBot.outcome.allSitesFailed",
+  some_sites_failed: "cookieBot.outcome.someSitesFailed",
+  max_minutes: "cookieBot.outcome.maxMinutes",
+  profile_missing: "cookieBot.outcome.profileMissing",
+  exit_missing: "cookieBot.outcome.exitMissing",
+  browser_missing: "cookieBot.outcome.browserMissing",
+  launch_failed: "cookieBot.outcome.launchFailed",
+  cdp_unreachable: "cookieBot.outcome.cdpUnreachable",
+};
+
 export function outcomeLabel(
   t: TFunction,
   code: string | null | undefined,
 ): string | null {
   if (!code) return null;
-  const key = OUTCOME_KEYS[code];
+  const key = OUTCOME_KEYS[code] ?? LOCAL_OUTCOME_KEYS[code];
   return key ? t(key) : t("cookieBot.outcome.unknown", { code });
 }
 

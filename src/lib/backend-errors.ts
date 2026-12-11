@@ -282,6 +282,19 @@ export type BackendErrorCode =
   // rendered as the raw machine identifier.
   | "COOKIE_BOT_REQUIRES_PROXY"
   | "COOKIE_BOT_TOUCH_FINGERPRINT_UNSUPPORTED"
+  // Local-host codes. A community install answers Cookie Bot routes on this
+  // computer, so these never come from the cloud service — but they reach the
+  // same translator, and the fallback would show the raw identifier.
+  | "LOCAL_COOKIE_BOT_NOT_READY"
+  | "LOCAL_COOKIE_BOT_STORE_UNAVAILABLE"
+  // The local bot drives a real Wayfern instance; a profile of another browser
+  // has no CDP endpoint to warm.
+  | "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN"
+  // Built-in curated lists live on the official service; a local install can
+  // only honour the user's own lists.
+  | "COOKIE_BOT_LOCAL_TEMPLATE_UNSUPPORTED"
+  | "COOKIE_BOT_INVALID_TEMPLATE"
+  | "COOKIE_BOT_TEMPLATE_NOT_FOUND"
   | "RECIPES_NOT_ENTITLED"
   | "AGENT_RECIPE_INVALID"
   | "AGENT_RECIPE_NOT_FOUND"
@@ -1138,6 +1151,18 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.cookieBotCustomDnsUnsupported");
     case "COOKIE_BOT_TOUCH_FINGERPRINT_UNSUPPORTED":
       return t("backendErrors.cookieBotTouchFingerprintUnsupported");
+    case "LOCAL_COOKIE_BOT_NOT_READY":
+      return t("backendErrors.localCookieBotNotReady");
+    case "LOCAL_COOKIE_BOT_STORE_UNAVAILABLE":
+      return t("backendErrors.localCookieBotStoreUnavailable");
+    case "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN":
+      return t("backendErrors.cookieBotLocalRequiresWayfern");
+    case "COOKIE_BOT_LOCAL_TEMPLATE_UNSUPPORTED":
+      return t("backendErrors.cookieBotLocalTemplateUnsupported");
+    case "COOKIE_BOT_INVALID_TEMPLATE":
+      return t("backendErrors.cookieBotInvalidTemplate");
+    case "COOKIE_BOT_TEMPLATE_NOT_FOUND":
+      return t("backendErrors.cookieBotTemplateNotFound");
     case "RECIPES_NOT_ENTITLED":
       return t("backendErrors.recipesNotEntitled");
     case "AGENT_RECIPE_INVALID":

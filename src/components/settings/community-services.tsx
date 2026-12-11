@@ -28,6 +28,10 @@ import {
 const DEFAULTS: CommunityServicesSettings = {
   mode: "official",
   cookie_bot_local: false,
+  // Mirrors `default_cookie_bot_headless()` in settings_manager.rs: a local
+  // run that pops a browser window on top of whatever the user is doing is
+  // the surprise, so the quiet default is the one the backend ships.
+  cookie_bot_headless: true,
   agent_local: false,
   scheduler_local: false,
   remote_control_local: false,
@@ -204,6 +208,18 @@ export function CommunityServicesSettings({
             />
           </SettingRow>
         ))}
+        <SettingRow
+          htmlFor="community-cookie_bot_headless"
+          label={t("community.services.cookieBotHeadless")}
+          description={t("community.services.cookieBotHeadlessDescription")}
+        >
+          <AnimatedSwitch
+            id="community-cookie_bot_headless"
+            checked={services.cookie_bot_headless}
+            disabled={signedIn || !services.cookie_bot_local}
+            onCheckedChange={(checked) => set("cookie_bot_headless", checked)}
+          />
+        </SettingRow>
       </SettingsCard>
     </>
   );

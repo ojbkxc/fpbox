@@ -3035,7 +3035,13 @@
     "agentHookNotFound": "У этой рутины нет вебхука.",
     "agentHookBusy": "Слишком много вызовов вебхука ждут эту рутину.",
     "agentRoutineDisabled": "Рутина выключена.",
-    "agentActionCap": "Достигнут дневной лимит действий."
+    "agentActionCap": "Достигнут дневной лимит действий.",
+    "localCookieBotNotReady": "Локальный Cookie Bot ещё не готов. Включите его в «Сервисах сообщества» и устраните недостающее.",
+    "localCookieBotStoreUnavailable": "Не удалось открыть данные локального Cookie Bot. Его файл хранилища, возможно, повреждён; подробности в журнале.",
+    "cookieBotLocalRequiresWayfern": "Локальный Cookie Bot работает только с профилями Wayfern.",
+    "cookieBotLocalTemplateUnsupported": "Встроенные списки сайтов локально недоступны. Используйте собственный или сохранённый список.",
+    "cookieBotInvalidTemplate": "Этот сохранённый список нельзя использовать. Задайте имя и хотя бы один корректный сайт.",
+    "cookieBotTemplateNotFound": "Этот сохранённый список больше не существует. Выберите другой."
   },
   "rail": {
     "profiles": "Профили",
@@ -3460,6 +3466,10 @@
       "title": "Cookie Bot",
       "hint": "Cookie Bot прогревает ваши профили на удалённой машине в выбранное вами время, чтобы они сохраняли cookies и историю, пока ваш компьютер выключен."
     },
+    "localSetup": {
+      "title": "Локальный Cookie Bot ещё не готов",
+      "hint": "Локальному боту нужна небольшая настройка, прежде чем он сможет прогревать профили на этом компьютере. Выполните пункты ниже и повторите проверку в «Сервисах сообщества»."
+    },
     "empty": {
       "title": "Нет подключённых профилей",
       "hint": "Выберите профиль, и бот будет прогревать его на удалённой машине в заданное вами время. Ваш компьютер может быть выключен.",
@@ -3796,7 +3806,17 @@
       "profileNotSynced": "Облачная копия неполная, завершите синхронизацию профиля с компьютера",
       "profileOsMismatch": "Профиль создан в другой операционной системе, чем у хоста, который его запустил",
       "cancelledByUser": "Остановлено вручную",
-      "unknown": "Неизвестная причина ({{code}})"
+      "unknown": "Неизвестная причина ({{code}})",
+      "interrupted": "Приложение завершилось, пока шёл этот запуск",
+      "missed": "Запланированное время прошло, пока приложение не работало",
+      "allSitesFailed": "Не удалось открыть ни один сайт из списка",
+      "someSitesFailed": "Некоторые сайты не удалось открыть",
+      "maxMinutes": "Запуск достиг предельного времени",
+      "profileMissing": "Этого профиля нет на этом компьютере",
+      "exitMissing": "К этому профилю не привязан прокси или VPN",
+      "browserMissing": "Браузер Wayfern не установлен",
+      "launchFailed": "Браузер не запустился",
+      "cdpUnreachable": "Браузер запустился, но подключиться не удалось"
     },
     "exitCheck": {
       "failed": "Последняя проверка ({{time}}) не смогла подключиться к прокси или VPN. Проверьте его.",
@@ -5628,7 +5648,9 @@
       "agentLlmBaseUrl": "Agent model address",
       "agentLlmModel": "Agent model name",
       "check": "Check now",
-      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
+      "cookieBotHeadless": "Запускать локальный Cookie Bot без окна",
+      "cookieBotHeadlessDescription": "Локальный Cookie Bot по умолчанию открывает каждый профиль в скрытом окне. Отключите, чтобы наблюдать за запусками — тогда окно браузера останется на экране на всё время запуска."
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

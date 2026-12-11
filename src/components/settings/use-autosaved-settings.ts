@@ -24,6 +24,8 @@ export interface CommunityServicesSettings {
   relay_url?: string;
   auth_url?: string;
   cookie_bot_local: boolean;
+  /** Local runs open the browser window hidden; off makes each run visible. */
+  cookie_bot_headless: boolean;
   agent_local: boolean;
   scheduler_local: boolean;
   remote_control_local: boolean;

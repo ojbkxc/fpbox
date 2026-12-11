@@ -2995,7 +2995,13 @@
     "agentHookNotFound": "이 루틴에는 웹훅이 없습니다.",
     "agentHookBusy": "이 루틴을 기다리는 웹훅 호출이 너무 많습니다.",
     "agentRoutineDisabled": "루틴이 꺼져 있습니다.",
-    "agentActionCap": "하루 작업 한도에 도달했습니다."
+    "agentActionCap": "하루 작업 한도에 도달했습니다.",
+    "localCookieBotNotReady": "로컬 Cookie Bot이 아직 준비되지 않았습니다. 커뮤니티 서비스에서 활성화하고 부족한 항목을 해결하세요.",
+    "localCookieBotStoreUnavailable": "로컬 Cookie Bot의 데이터를 열 수 없었습니다. 저장 파일이 손상되었을 수 있으며 자세한 내용은 로그에 있습니다.",
+    "cookieBotLocalRequiresWayfern": "로컬 Cookie Bot은 Wayfern 프로필에서만 작동합니다.",
+    "cookieBotLocalTemplateUnsupported": "기본 제공 사이트 목록은 로컬에서 사용할 수 없습니다. 직접 만든 목록이나 저장된 목록을 사용하세요.",
+    "cookieBotInvalidTemplate": "이 저장된 목록은 사용할 수 없습니다. 이름과 유효한 사이트를 하나 이상 지정하세요.",
+    "cookieBotTemplateNotFound": "해당 저장된 목록은 더 이상 없습니다. 다른 목록을 선택하세요."
   },
   "rail": {
     "profiles": "프로필",
@@ -3418,6 +3424,10 @@
       "title": "Cookie Bot",
       "hint": "Cookie Bot은 선택한 시간에 원격 머신에서 프로필을 예열해, 내 컴퓨터를 켜 두지 않아도 쿠키와 방문 기록이 유지됩니다."
     },
+    "localSetup": {
+      "title": "로컬 Cookie Bot이 아직 준비되지 않았습니다",
+      "hint": "로컬 봇이 이 컴퓨터에서 프로필을 데우려면 설정이 조금 더 필요합니다. 아래 항목을 마친 뒤 커뮤니티 서비스에서 다시 확인하세요."
+    },
     "empty": {
       "title": "등록된 프로필이 없습니다",
       "hint": "프로필을 선택하면 봇이 정한 시간에 원격 머신에서 예열합니다. 내 컴퓨터는 꺼져 있어도 됩니다.",
@@ -3718,7 +3728,17 @@
       "profileNotSynced": "클라우드 사본이 불완전하니 데스크톱에서 동기화를 마치세요",
       "profileOsMismatch": "프로필이 실행한 호스트와 다른 운영체제에서 만들어졌습니다",
       "cancelledByUser": "직접 중지했습니다",
-      "unknown": "알 수 없는 이유 ({{code}})"
+      "unknown": "알 수 없는 이유 ({{code}})",
+      "interrupted": "이 실행 중에 앱이 종료되었습니다",
+      "missed": "앱이 실행되지 않는 동안 예정 시간이 지났습니다",
+      "allSitesFailed": "목록의 어떤 사이트도 열 수 없었습니다",
+      "someSitesFailed": "일부 사이트를 열 수 없었습니다",
+      "maxMinutes": "실행이 최대 시간에 도달했습니다",
+      "profileMissing": "해당 프로필이 이 컴퓨터에 없습니다",
+      "exitMissing": "이 프로필에 프록시나 VPN이 없습니다",
+      "browserMissing": "Wayfern 브라우저가 설치되어 있지 않습니다",
+      "launchFailed": "브라우저가 시작되지 않았습니다",
+      "cdpUnreachable": "브라우저는 시작되었지만 연결할 수 없었습니다"
     },
     "exitCheck": {
       "failed": "마지막 확인({{time}})에서 프록시 또는 VPN에 연결하지 못했습니다. 확인하세요.",
@@ -5506,7 +5526,9 @@
       "agentLlmBaseUrl": "Agent model address",
       "agentLlmModel": "Agent model name",
       "check": "Check now",
-      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
+      "cookieBotHeadless": "로컬 Cookie Bot을 창 없이 실행",
+      "cookieBotHeadlessDescription": "로컬 Cookie Bot은 기본적으로 각 프로필을 숨겨진 창에서 엽니다. 끄면 실행 과정을 볼 수 있지만 실행 시간 동안 브라우저 창이 화면에 남습니다."
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

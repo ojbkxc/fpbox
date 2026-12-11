@@ -2995,7 +2995,13 @@
     "agentHookNotFound": "Bu rutinin webhook’u yok.",
     "agentHookBusy": "Bu rutini bekleyen çok fazla webhook çağrısı var.",
     "agentRoutineDisabled": "Rutin kapalı.",
-    "agentActionCap": "Günlük eylem sınırına ulaşıldı."
+    "agentActionCap": "Günlük eylem sınırına ulaşıldı.",
+    "localCookieBotNotReady": "Yerel Cookie Bot henüz hazır değil. Topluluk hizmetlerinden etkinleştirin ve eksikleri giderin.",
+    "localCookieBotStoreUnavailable": "Yerel Cookie Bot'un verileri açılamadı. Depolama dosyası bozulmuş olabilir; ayrıntı günlükte.",
+    "cookieBotLocalRequiresWayfern": "Yerel Cookie Bot yalnızca Wayfern profilleriyle çalışır.",
+    "cookieBotLocalTemplateUnsupported": "Yerleşik site listeleri yerelde kullanılamaz. Kendi listenizi veya kayıtlı bir listeyi kullanın.",
+    "cookieBotInvalidTemplate": "Bu kayıtlı liste kullanılamaz. Ona bir ad ve en az bir geçerli site verin.",
+    "cookieBotTemplateNotFound": "Bu kayıtlı liste artık yok. Başka bir liste seçin."
   },
   "rail": {
     "profiles": "Profiller",
@@ -3418,6 +3424,10 @@
       "title": "Cookie Bot",
       "hint": "Cookie Bot, profillerinizi seçtiğiniz saatlerde uzak bir makinede ısıtır; böylece bilgisayarınız açık olmadan çerezlerini ve geçmişlerini korurlar."
     },
+    "localSetup": {
+      "title": "Yerel Cookie Bot henüz hazır değil",
+      "hint": "Yerel botun bu bilgisayarda profilleri ısıtabilmesi için biraz kurulum gerekiyor. Aşağıdaki maddeleri tamamlayın, sonra Topluluk hizmetlerinden yeniden denetleyin."
+    },
     "empty": {
       "title": "Kayıtlı profil yok",
       "hint": "Bir profil seçin, bot onu belirlediğiniz saatlerde uzak bir makinede ısıtsın. Bilgisayarınız kapalı olabilir.",
@@ -3718,7 +3728,17 @@
       "profileNotSynced": "Buluttaki kopya eksik, eşitlemeyi bir masaüstünden tamamlayın",
       "profileOsMismatch": "Profil, onu çalıştıran sunucudan farklı bir işletim sisteminde oluşturulmuş",
       "cancelledByUser": "Elle durduruldu",
-      "unknown": "Bilinmeyen neden ({{code}})"
+      "unknown": "Bilinmeyen neden ({{code}})",
+      "interrupted": "Bu çalıştırma sürerken uygulama kapandı",
+      "missed": "Uygulama çalışmıyorken planlanan saat geçti",
+      "allSitesFailed": "Listedeki hiçbir site açılamadı",
+      "someSitesFailed": "Bazı siteler açılamadı",
+      "maxMinutes": "Çalıştırma azami süresine ulaştı",
+      "profileMissing": "Bu profil bu bilgisayarda değil",
+      "exitMissing": "Bu profile bağlı bir proxy veya VPN yok",
+      "browserMissing": "Wayfern tarayıcısı kurulu değil",
+      "launchFailed": "Tarayıcı başlamadı",
+      "cdpUnreachable": "Tarayıcı başladı ama ona ulaşılamadı"
     },
     "exitCheck": {
       "failed": "Son kontrol ({{time}}) proxy'ye veya VPN'e ulaşamadı. Kontrol edin.",
@@ -5506,7 +5526,9 @@
       "agentLlmBaseUrl": "Agent model address",
       "agentLlmModel": "Agent model name",
       "check": "Check now",
-      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
+      "cookieBotHeadless": "Yerel Cookie Bot'u penceresiz çalıştır",
+      "cookieBotHeadlessDescription": "Yerel Cookie Bot her profili varsayılan olarak gizli bir pencerede açar. Çalıştırmaları izlemek için kapatın; bu durumda her çalıştırma boyunca bir tarayıcı penceresi ekranda kalır."
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

@@ -2995,7 +2995,13 @@
     "agentHookNotFound": "このルーティンには Webhook がありません。",
     "agentHookBusy": "このルーティンを待つ Webhook 呼び出しが多すぎます。",
     "agentRoutineDisabled": "ルーティンはオフです。",
-    "agentActionCap": "1日のアクション上限に達しました。"
+    "agentActionCap": "1日のアクション上限に達しました。",
+    "localCookieBotNotReady": "ローカル Cookie Bot はまだ準備できていません。コミュニティサービスで有効にして、不足している項目を解消してください。",
+    "localCookieBotStoreUnavailable": "ローカル Cookie Bot のデータを開けませんでした。保存ファイルが壊れている可能性があります。詳細はログを確認してください。",
+    "cookieBotLocalRequiresWayfern": "ローカル Cookie Bot は Wayfern プロファイルでのみ動作します。",
+    "cookieBotLocalTemplateUnsupported": "内蔵のサイト一覧はローカルでは利用できません。独自のリストか保存済みリストを使ってください。",
+    "cookieBotInvalidTemplate": "この保存済みリストは使えません。名前と有効なサイトを 1 件以上設定してください。",
+    "cookieBotTemplateNotFound": "その保存済みリストはもう存在しません。別のリストを選んでください。"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -3418,6 +3424,10 @@
       "title": "Cookie Bot",
       "hint": "Cookie Bot は選んだ時刻にリモートマシンでプロファイルをウォームアップするため、お使いのコンピューターを起動していなくても Cookie と履歴が維持されます。"
     },
+    "localSetup": {
+      "title": "ローカル Cookie Bot はまだ準備できていません",
+      "hint": "ローカルボットがこのコンピューターでプロファイルを温めるには、あと少し設定が必要です。下の項目を済ませてから、コミュニティサービスでもう一度確認してください。"
+    },
     "empty": {
       "title": "登録されたプロファイルはありません",
       "hint": "プロファイルを選ぶと、ボットが設定した時刻にリモートマシンでウォームアップします。お使いのコンピューターは電源を切っていて構いません。",
@@ -3718,7 +3728,17 @@
       "profileNotSynced": "クラウド上のコピーが不完全です。デスクトップから同期を完了してください",
       "profileOsMismatch": "プロファイルは実行したホストとは別のオペレーティングシステムのものです",
       "cancelledByUser": "手動で停止しました",
-      "unknown": "不明な理由 ({{code}})"
+      "unknown": "不明な理由 ({{code}})",
+      "interrupted": "この実行中にアプリが終了しました",
+      "missed": "アプリが起動していない間に予定時刻を過ぎました",
+      "allSitesFailed": "一覧のどのサイトも開けませんでした",
+      "someSitesFailed": "一部のサイトを開けませんでした",
+      "maxMinutes": "実行が上限時間に達しました",
+      "profileMissing": "そのプロファイルはこのコンピューターにありません",
+      "exitMissing": "このプロファイルにプロキシまたは VPN がありません",
+      "browserMissing": "Wayfern ブラウザがインストールされていません",
+      "launchFailed": "ブラウザが起動しませんでした",
+      "cdpUnreachable": "ブラウザは起動しましたが接続できませんでした"
     },
     "exitCheck": {
       "failed": "前回のチェック（{{time}}）でプロキシまたは VPN に接続できませんでした。設定を確認してください。",
@@ -5506,7 +5526,9 @@
       "agentLlmBaseUrl": "Agent model address",
       "agentLlmModel": "Agent model name",
       "check": "Check now",
-      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
+      "cookieBotHeadless": "ローカル Cookie Bot を非表示で実行",
+      "cookieBotHeadlessDescription": "ローカル Cookie Bot は既定で各プロファイルを非表示のウィンドウで開きます。オフにすると実行の様子を確認できますが、実行時間のあいだブラウザウィンドウが画面に残ります。"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

@@ -244,6 +244,27 @@ controller(desktop)                        用户自建控制面 (VPS/局域网)
 - **C2（S）**：presets/user-templates/usage 本地化 + 报告。
 - **C3（M，可选）**：自托管 fleet（host agent 复用）。
 
+### 4.6 W3 落地口径（实现于 `src-tauri/src/local_cookie_bot/`）
+
+**预设（内置三档，静态表 `presets.rs`）**。三档不是"深浅"营销档位，而是夜间预算的三种常见回答；参数固定在代码里并由单测钉住，改数值必须先改测试。
+
+| 档位 | 总时长 `max_minutes` | 单站停留 | 滚动步数 | 站间休息 | 抖动 |
+| --- | --- | --- | --- | --- | --- |
+| `gentle` | 20 | 45–90 s | 2–4 | 20–40 s | 300–600 s |
+| `balanced`（默认） | 45 | 90–180 s | 4–8 | 30–60 s | 300–900 s |
+| `thorough` | 60 | 150–240 s | 8–12 | 45–90 s | 300–900 s |
+
+- 抖动只把起火时间往后推（`jittered()` 取 `0..=jitter` 的随机秒），因此 `next_run_at` 一旦写入就同时被调度 tick 与 UI 读取，两处不会对"今晚几点开始"给出不同答案。
+- 预设只决定节奏；实际访问站点永远来自用户自己的站点列表（见 G1：**内置模板不做**，`get_presets().templates` 为空，本地模板 CRUD 只存用户自建列表）。
+
+**Headless（G3）**：`CommunityServices.cookie_bot_headless` 默认 `true`（serde `default_cookie_bot_headless()`），runner 以 `LaunchOptions::automation(None, headless)` 启动 Wayfern。权衡：隐藏窗口是夜间无人值守的默认答案，但 Wayfern 的某些反检测路径在纯 headless 下与有头模式不完全一致；用户可在「社区服务」关闭该项，代价是每次运行有真实浏览器窗口留在桌面上。两种模式共用同一条导航/滚动/停留代码路径，差异只在启动参数。
+
+**能力边界（G4）**：本地 runner 通过 CDP 驱动真实的 Wayfern 实例，因此只接受 Wayfern 配置文件；其他浏览器没有可连接的 CDP 端点，一律返回 `COOKIE_BOT_LOCAL_REQUIRES_WAYFERN`，而不是尝试降级启动。
+
+**单用户语义（G5）**：本地没有团队与席位概念——`conflicts` 恒为空列表、team tab 不出现、`usage` 只聚合本机 `runs` 表。`billed_seconds` 仍按运行秒数记录，仅用于本地用量图（不是计费）。
+
+**互斥与补跑**：`store::active_runs` 提供每 profile 的租约（`claim_active`/`release_active`），进程启动时 `recover_stale()` 把上个进程遗留的租约对应 run 标 `failed`/`interrupted`；tick 每 30 s 扫一次，起火时间晚到 ≤1 h 的照常补跑，超过 1 h 记 `skipped` + `missed` 并推进下一次。DST 由 `chrono-tz` + `resolve_local()` 处理：春季不存在的本地时刻顺延到第一个存在分钟，秋季重复时刻取较早一次（有单测覆盖 New York/Berlin）。
+
 ---
 
 ## 5. 能力四：团队协作（M）

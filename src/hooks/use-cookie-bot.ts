@@ -1,11 +1,17 @@
+import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useId, useSyncExternalStore } from "react";
 import {
   type CookieBotSchedule,
   type CookieBotScope,
+  getCookieBotRuns,
   getCookieBotSchedules,
   getRemoteHoursQuota,
   type RemoteHoursQuota,
 } from "@/lib/cookie-bot";
+import {
+  capabilityReady,
+  getLocalCapabilities,
+} from "@/lib/local-capabilities";
 import {
   isSessionOver,
   onRemoteSessionSnapshot,
@@ -15,6 +21,10 @@ import {
   startRemoteSessionEvents,
   stopRemoteSessionEvents,
 } from "@/lib/remote-sessions";
+
+/** How often a local run's counters are re-read. There is no session stream on
+ * a community install, so the run rows are the only progress signal. */
+const LOCAL_POLL_MS = 5_000;
 
 /**
  * One shared read of the cookie-bot plane.
@@ -64,6 +74,20 @@ let attachGeneration = 0;
 let enabled = false;
 let scope: CookieBotScope = "mine";
 let loadToken = 0;
+let localPoll: ReturnType<typeof setInterval> | null = null;
+let localRunToken = 0;
+
+/** The local host owns this install's bot; it answers every command locally. */
+function localMode(): boolean {
+  return capabilityReady(getLocalCapabilities(), "cookieBot");
+}
+
+function stopLocalPoll() {
+  if (localPoll !== null) {
+    clearInterval(localPoll);
+    localPoll = null;
+  }
+}
 
 function emit(next: Partial<CookieBotSnapshot>) {
   snapshot = { ...snapshot, ...next };
@@ -99,6 +123,41 @@ async function attachStream() {
   }
 }
 
+/** Re-read the local run rows and turn the open ones into live entries. */
+async function refreshLocalRuns(): Promise<void> {
+  if (!enabled || !localMode()) return;
+  const token = ++localRunToken;
+  try {
+    const page = await getCookieBotRuns({ limit: 20 });
+    if (token !== localRunToken || !enabled) return;
+    const live: Record<string, RemoteSessionState> = {};
+    for (const run of page.runs) {
+      if (run.status !== "pending" && run.status !== "running") continue;
+      live[run.profile_id] = {
+        session_id: run.id,
+        profile_id: run.profile_id,
+        state: run.status === "pending" ? "provisioning" : "live",
+        cdp_ready: run.status === "running",
+        kind: "cookie_bot",
+        run_id: run.id,
+        started_at: run.started_at ?? null,
+        billed_seconds: run.billed_seconds,
+      };
+    }
+    emit({ liveSessions: live, streamConnected: true });
+  } catch (error) {
+    console.error("Failed to read local cookie-bot runs:", error);
+    emit({ streamConnected: false });
+  }
+}
+
+function startLocalPoll() {
+  stopLocalPoll();
+  if (!enabled || !localMode()) return;
+  void refreshLocalRuns();
+  localPoll = setInterval(() => void refreshLocalRuns(), LOCAL_POLL_MS);
+}
+
 async function attachListeners() {
   // `listen()` resolves a tick later, and subscribe/unsubscribe can both happen
   // before it does (React runs mount effects twice in development). Without
@@ -108,7 +167,11 @@ async function attachListeners() {
   const generation = ++attachGeneration;
   const recover = () => {
     if (!enabled) return;
-    void attachStream();
+    if (localMode()) {
+      void refreshLocalRuns();
+    } else {
+      void attachStream();
+    }
     void refreshCookieBot();
   };
   const recoverOnFocus = () => {
@@ -116,31 +179,61 @@ async function attachListeners() {
       recover();
     }
   };
-  const offs = await Promise.all([
-    onRemoteSessionState((session) => {
-      if (!session.profile_id) return;
-      const over = isSessionOver(session);
-      const next = { ...snapshot.liveSessions };
-      if (over) {
-        if (next[session.profile_id]?.session_id === session.session_id) {
-          delete next[session.profile_id];
-        }
-      } else {
-        next[session.profile_id] = session;
-      }
-      emit({ liveSessions: next });
-      // A run that just ended has spent hours and may have moved the
-      // schedule's next slot, so both are re-read rather than guessed at.
-      if (over) void refreshCookieBot();
-    }),
-    onRemoteSessionSnapshot((payload) => {
-      emit({ liveSessions: indexOpenSessions(payload.sessions) });
+  // A mode change (switch, sign-in, sign-out) replaces the whole plumbing: the
+  // remote session stream belongs to the official plane and must not be left
+  // subscribed on a local install.
+  const reattach = () => {
+    if (!enabled) return;
+    detachListeners();
+    void attachListeners();
+    startLocalPoll();
+    // Going the other way (sign-in, switch back to official) needs the remote
+    // stream reopened here; the local branch of `attachListeners` starts its
+    // own poll instead.
+    if (!localMode()) void attachStream();
+    void refreshCookieBot();
+  };
+  const modeOff = await listen("local-capabilities-changed", reattach);
+
+  let offs: (() => void)[];
+  if (localMode()) {
+    const runOff = await listen("cookie-bot-run-changed", () => {
+      void refreshLocalRuns();
       void refreshCookieBot();
-    }),
-    onRemoteSessionStream((status) => {
-      emit({ streamConnected: status.connected });
-    }),
-  ]);
+    });
+    offs = [modeOff, runOff];
+    startLocalPoll();
+    emit({ streamConnected: true });
+  } else {
+    offs = [
+      modeOff,
+      ...(await Promise.all([
+        onRemoteSessionState((session) => {
+          if (!session.profile_id) return;
+          const over = isSessionOver(session);
+          const next = { ...snapshot.liveSessions };
+          if (over) {
+            if (next[session.profile_id]?.session_id === session.session_id) {
+              delete next[session.profile_id];
+            }
+          } else {
+            next[session.profile_id] = session;
+          }
+          emit({ liveSessions: next });
+          // A run that just ended has spent hours and may have moved the
+          // schedule's next slot, so both are re-read rather than guessed at.
+          if (over) void refreshCookieBot();
+        }),
+        onRemoteSessionSnapshot((payload) => {
+          emit({ liveSessions: indexOpenSessions(payload.sessions) });
+          void refreshCookieBot();
+        }),
+        onRemoteSessionStream((status) => {
+          emit({ streamConnected: status.connected });
+        }),
+      ])),
+    ];
+  }
   window.addEventListener("online", recover);
   window.addEventListener("focus", recoverOnFocus);
   document.addEventListener("visibilitychange", recoverOnFocus);
@@ -158,16 +251,20 @@ async function attachListeners() {
 
 function detachListeners() {
   attachGeneration += 1;
+  stopLocalPoll();
   for (const off of unlisteners) off();
   unlisteners = [];
 }
 
 async function load() {
   const token = ++loadToken;
+  const local = localMode();
   emit({ isLoading: snapshot.quota === null, error: null });
   const [schedules, quota] = await Promise.allSettled([
     getCookieBotSchedules(scope),
-    getRemoteHoursQuota(),
+    // There is no remote-hour pool on a local install; asking would be an
+    // official-cloud request, which local mode forbids.
+    local ? Promise.resolve(null) : getRemoteHoursQuota(),
   ]);
   // A later load (or a sign-out) has already superseded this one.
   if (token !== loadToken || !enabled) return;
@@ -180,11 +277,15 @@ async function load() {
     }
     next.schedules = byProfile;
   }
-  if (quota.status === "fulfilled") next.quota = quota.value;
+  if (quota.status === "fulfilled" && quota.value !== null)
+    next.quota = quota.value;
 
   // Both failing is a real outage worth surfacing; one failing leaves the
   // other half of the screen correct, which beats blanking everything.
-  if (schedules.status === "rejected" && quota.status === "rejected") {
+  if (
+    schedules.status === "rejected" &&
+    (local || quota.status === "rejected")
+  ) {
     next.error = String(schedules.reason);
   } else {
     next.error = null;
@@ -207,10 +308,15 @@ function reconcile(nextEnabled: boolean, nextScope: CookieBotScope) {
   }
   enabled = nextEnabled;
   if (enabled) {
-    void attachStream();
+    if (localMode()) {
+      startLocalPoll();
+    } else {
+      void attachStream();
+    }
     void load();
   } else {
     loadToken++;
+    stopLocalPoll();
     void stopRemoteSessionEvents().catch((error: unknown) => {
       console.error("Failed to unsubscribe from remote session events:", error);
     });

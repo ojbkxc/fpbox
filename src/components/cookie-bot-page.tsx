@@ -45,7 +45,10 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
-import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
+import {
+  useLocalCapabilities,
+  useLocalCapabilityReady,
+} from "@/hooks/use-local-capabilities";
 import { useSyncPasswordSet } from "@/hooks/use-sync-password";
 import { translateBackendError } from "@/lib/backend-errors";
 import {
@@ -55,6 +58,10 @@ import {
   getCookieBotRuns,
 } from "@/lib/cookie-bot";
 import { canUseCookieBot, getEntitlements } from "@/lib/entitlements";
+import {
+  type CapabilityState,
+  localCapability,
+} from "@/lib/local-capabilities";
 import { PRICING_URL } from "@/lib/plan-labels";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
@@ -96,6 +103,10 @@ export function CookieBotPage({
   const { t } = useTranslation();
   const entitlements = getEntitlements(cloudUser);
   const localCookieBot = useLocalCapabilityReady("cookieBot");
+  const localCookieBotState = localCapability(
+    useLocalCapabilities(),
+    "cookieBot",
+  );
   const unlocked = canUseCookieBot(cloudUser) || localCookieBot;
   const isTeam = entitlements.teamCollaboration && Boolean(cloudUser?.teamId);
   const isOwnerOrAdmin =
@@ -249,7 +260,12 @@ export function CookieBotPage({
   }, [pendingRemoval, reload, t]);
 
   const dialogBody = !unlocked ? (
-    <LockedState onOpenSignIn={cloudUser ? undefined : onOpenSignIn} />
+    localCookieBotState.state === "needsSetup" ||
+    localCookieBotState.state === "degraded" ? (
+      <LocalSetupState state={localCookieBotState} />
+    ) : (
+      <LockedState onOpenSignIn={cloudUser ? undefined : onOpenSignIn} />
+    )
   ) : (
     <div className="@container flex min-h-0 w-full flex-1 flex-col">
       <AnimatedTabs
@@ -282,11 +298,13 @@ export function CookieBotPage({
           </AnimatedTabsList>
 
           <div className="flex items-center gap-4">
-            <RemoteHoursMeter
-              quota={quota}
-              isLoading={isStoreLoading && quota === null}
-              variant="compact"
-            />
+            {!localCookieBot && (
+              <RemoteHoursMeter
+                quota={quota}
+                isLoading={isStoreLoading && quota === null}
+                variant="compact"
+              />
+            )}
             <Tooltip>
               <TooltipTrigger asChild>
                 <RippleButton
@@ -454,6 +472,45 @@ export function CookieBotPage({
         isLoading={isRemoving}
       />
     </>
+  );
+}
+
+/** A local bot that is switched on but not usable yet: name what is missing
+ * instead of selling the cloud plan the person did not ask for. */
+function LocalSetupState({ state }: { state: CapabilityState }) {
+  const { t } = useTranslation();
+  const missing = state.state === "needsSetup" ? state.missing : [];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
+      <span className="grid size-12 place-items-center rounded-2xl bg-foreground/5 text-muted-foreground">
+        <LuCookie className="size-6" />
+      </span>
+      <p className="text-sm font-medium text-foreground">
+        {t("cookieBot.localSetup.title")}
+      </p>
+      <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+        {t("cookieBot.localSetup.hint")}
+      </p>
+      {missing.length > 0 && (
+        <p
+          data-slot="cookie-bot-local-missing"
+          className="max-w-sm text-xs text-warning-text"
+        >
+          {t("community.capability.missing", {
+            fields: missing.join(", "),
+          })}
+        </p>
+      )}
+      {state.state === "degraded" && (
+        <p
+          data-slot="cookie-bot-local-degraded"
+          className="max-w-sm text-xs text-warning-text"
+        >
+          {t("community.capability.degraded")}
+          {state.detail ? ` — ${state.detail}` : ""}
+        </p>
+      )}
+    </div>
   );
 }
 

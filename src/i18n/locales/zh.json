@@ -2995,7 +2995,13 @@
     "agentHookNotFound": "此例程没有 Webhook。",
     "agentHookBusy": "等待此例程的 Webhook 调用过多。",
     "agentRoutineDisabled": "例程已关闭。",
-    "agentActionCap": "已达到每日操作上限。"
+    "agentActionCap": "已达到每日操作上限。",
+    "localCookieBotNotReady": "本地 Cookie Bot 尚未就绪。请在「社区服务」中启用它并解决缺失项。",
+    "localCookieBotStoreUnavailable": "无法打开本地 Cookie Bot 的数据。存储文件可能已损坏；详情见日志。",
+    "cookieBotLocalRequiresWayfern": "本地 Cookie Bot 仅支持 Wayfern 配置文件。",
+    "cookieBotLocalTemplateUnsupported": "内置站点列表在本地不可用。请使用自己的列表或已保存的列表。",
+    "cookieBotInvalidTemplate": "该已保存列表不可用。请给它命名并至少添加一个有效站点。",
+    "cookieBotTemplateNotFound": "该已保存列表已不存在。请选择其他列表。"
   },
   "rail": {
     "profiles": "配置文件",
@@ -3418,6 +3424,10 @@
       "title": "Cookie Bot",
       "hint": "Cookie Bot 会在你选择的时间于远程机器上养号，无需开着你的电脑也能保住 Cookie 和历史记录。"
     },
+    "localSetup": {
+      "title": "本地 Cookie Bot 尚未就绪",
+      "hint": "本地机器人还需要完成一些设置，才能在这台电脑上养护配置文件。请先完成下方事项，再到「社区服务」中重新检查。"
+    },
     "empty": {
       "title": "尚未加入任何配置文件",
       "hint": "选一个配置文件，机器人会在你设定的时间于远程机器上养号。你的电脑可以关机。",
@@ -3718,7 +3728,17 @@
       "profileNotSynced": "云端副本不完整，在桌面端完成同步",
       "profileOsMismatch": "配置文件来自与运行它的主机不同的操作系统",
       "cancelledByUser": "已手动停止",
-      "unknown": "未知原因（{{code}}）"
+      "unknown": "未知原因（{{code}}）",
+      "interrupted": "运行进行中应用退出了",
+      "missed": "应用未运行时错过了计划时间",
+      "allSitesFailed": "列表中的所有站点都无法打开",
+      "someSitesFailed": "部分站点无法打开",
+      "maxMinutes": "运行达到时间上限",
+      "profileMissing": "该配置文件不在本机上",
+      "exitMissing": "该配置文件未挂载代理或 VPN",
+      "browserMissing": "未安装 Wayfern 浏览器",
+      "launchFailed": "浏览器未能启动",
+      "cdpUnreachable": "浏览器已启动但无法连接"
     },
     "exitCheck": {
       "failed": "上次检查（{{time}}）无法连接到代理或 VPN。检查其连接。",
@@ -5506,7 +5526,9 @@
       "agentLlmBaseUrl": "Agent 模型地址",
       "agentLlmModel": "Agent 模型名称",
       "check": "立即检查",
-      "checkDescription": "重新检查每个已启用能力的健康状态。只有状态为就绪时，能力才会真正开放。"
+      "checkDescription": "重新检查每个已启用能力的健康状态。只有状态为就绪时，能力才会真正开放。",
+      "cookieBotHeadless": "本地 Cookie Bot 以隐藏窗口运行",
+      "cookieBotHeadlessDescription": "本地 Cookie Bot 默认在隐藏窗口中打开每个配置文件。关闭后可以观察运行过程，但每次运行期间浏览器窗口会留在桌面上。"
     },
     "local": {
       "cookieBot": "本地 Cookie Bot",
