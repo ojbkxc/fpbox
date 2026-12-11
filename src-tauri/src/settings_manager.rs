@@ -284,7 +284,7 @@ pub enum CommunityServiceMode {
 /// any consumer gate opens. Defaults keep every local capability off, so an
 /// upgraded install behaves exactly as the community mode did before this
 /// layer existed.
-#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Default)]
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
 #[serde(default)]
 pub struct CommunityServices {
   #[serde(default)]
@@ -300,6 +300,14 @@ pub struct CommunityServices {
   pub auth_url: Option<String>,
   #[serde(default)]
   pub cookie_bot_local: bool,
+  /// Whether a local Cookie Bot run drives a headless browser.
+  ///
+  /// Headless is the default so an overnight run does not take the desktop
+  /// over; a person who wants to watch a run can turn it off. The trade-off is
+  /// fingerprint realism versus background quiet, recorded in
+  /// `docs/community/selfhosted-services-design.md`.
+  #[serde(default = "default_cookie_bot_headless")]
+  pub cookie_bot_headless: bool,
   #[serde(default)]
   pub agent_local: bool,
   #[serde(default)]
@@ -315,6 +323,31 @@ pub struct CommunityServices {
   pub agent_llm_base_url: Option<String>,
   #[serde(default, skip_serializing_if = "Option::is_none")]
   pub agent_llm_model: Option<String>,
+}
+
+/// Local runs are headless unless the user opts out.
+fn default_cookie_bot_headless() -> bool {
+  true
+}
+
+impl Default for CommunityServices {
+  fn default() -> Self {
+    Self {
+      mode: CommunityServiceMode::default(),
+      api_url: None,
+      relay_url: None,
+      auth_url: None,
+      cookie_bot_local: false,
+      cookie_bot_headless: default_cookie_bot_headless(),
+      agent_local: false,
+      scheduler_local: false,
+      remote_control_local: false,
+      remote_session_local: false,
+      team_local: false,
+      agent_llm_base_url: None,
+      agent_llm_model: None,
+    }
+  }
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

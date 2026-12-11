@@ -268,6 +268,11 @@ async fn check_and_declare(
   schedule: Option<&CookieBotSchedule>,
   finished_run: Option<String>,
 ) {
+  if crate::local_cookie_bot::selected().await {
+    // A local run checks its own exit before launching; there is no server to
+    // declare the result to.
+    return;
+  }
   let _one = CHECKING.lock().await;
   let Some(exit) = exit_key(profile) else {
     return;
@@ -362,6 +367,9 @@ async fn newly_finished_run(
 }
 
 async fn tick() {
+  if crate::local_cookie_bot::selected().await {
+    return;
+  }
   let auth = &crate::cloud_auth::CLOUD_AUTH;
   if !auth.is_logged_in().await || !auth.can_use_cookie_bot().await {
     return;

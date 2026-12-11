@@ -209,6 +209,7 @@ mod launch_gate_prefs;
 mod legacy_autostart;
 mod live_view;
 mod local_capabilities;
+mod local_cookie_bot;
 mod log_redaction;
 pub mod log_streak;
 mod log_viewer;
@@ -2325,7 +2326,7 @@ async fn save_cookie_bot_schedule(
   // Refused here rather than when the run is due: a profile that can never be
   // warmed should never reach an enrolment, an hour of quota or a leased host.
   let profile = cookie_bot_profile(&profile_id)?;
-  cookie_bot::run_precondition(&profile)?;
+  cookie_bot::precondition_for_mode(&profile).await?;
   // The frontend sends the user's choices; the profile facts the server refuses
   // a run on are stamped here, from the profile itself, so a caller cannot
   // assert them.
@@ -2386,7 +2387,7 @@ async fn run_cookie_bot_now(
   max_minutes: Option<u32>,
 ) -> Result<cookie_bot::CookieBotRunStarted, String> {
   let profile = cookie_bot_profile(&profile_id)?;
-  cookie_bot::run_precondition(&profile)?;
+  cookie_bot::precondition_for_mode(&profile).await?;
   cookie_bot::run_now(&profile_id, max_minutes)
     .await
     .map_err(|e| cookie_bot_error("run start", e))
@@ -3503,6 +3504,9 @@ pub fn run_with_builder(
       });
 
       tauri::async_runtime::spawn(cookie_bot_exit::run_checks());
+      // The local Cookie Bot's scheduler lives beside the app: a community
+      // install has no server to fire a nightly run.
+      local_cookie_bot::init(app.handle().clone());
       // Launches wait briefly for the first look at remote work done while
       // the app was shut; the session stream's connect ends that wait.
       remote_handoff::begin_startup_check();

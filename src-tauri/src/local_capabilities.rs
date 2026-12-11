@@ -47,26 +47,29 @@ pub enum LocalCapability {
 
 /// What a local implementation's readiness probe answers.
 ///
-/// This is the registration seam later capability waves use. Only `Unavailable`
-/// is constructed in this build (the table is empty), the other two arrive with
-/// the first implementation; the state machine here already maps all of them.
+/// This is the registration seam later capability waves use. `Unavailable` is
+/// what a capability with no registered probe reports; `NeedsSetup` lets an
+/// implementation that IS present name what the person still has to provide
+/// (a browser, a directory) without pretending the feature is broken.
 #[allow(dead_code)]
 pub enum Probe {
   /// The implementation is present and usable, with nothing left to set up.
   Ready,
   /// This build does not contain the implementation.
   Unavailable,
+  /// The implementation is present, but something must be set up first.
+  NeedsSetup { missing: Vec<String> },
   /// The implementation is present but its service is not usable right now.
   Failed { code: &'static str, detail: String },
 }
 
 type ProbeFn = fn() -> Probe;
 
-/// Implementations register their readiness probe here. An empty table is the
-/// truthful state of this build: no local implementation ships yet, so every
-/// enabled capability reports `Unavailable`. Each capability wave appends one
-/// `(LocalCapability::…, module::probe)` entry; nothing else here changes.
-static PROBES: &[(LocalCapability, ProbeFn)] = &[];
+/// Implementations register their readiness probe here. A capability with no
+/// entry reports `Unavailable`; each capability wave appends one
+/// `(LocalCapability::…, module::probe)` entry and nothing else here changes.
+static PROBES: &[(LocalCapability, ProbeFn)] =
+  &[(LocalCapability::CookieBot, crate::local_cookie_bot::probe)];
 
 fn probe(capability: LocalCapability) -> Probe {
   PROBES
@@ -136,6 +139,7 @@ fn state_from_probe(switch: bool, missing: &[&str], result: Probe) -> Capability
       code: UNAVAILABLE.to_string(),
       detail: "This build does not include the local implementation yet.".to_string(),
     },
+    Probe::NeedsSetup { missing } => CapabilityState::NeedsSetup { missing },
     Probe::Failed { code, detail } => CapabilityState::Degraded {
       code: code.to_string(),
       detail,
@@ -344,19 +348,18 @@ mod tests {
     // Until a wave registers its probe, an enabled and configured capability
     // must never read as ready: consumer gates would open a feature that does
     // not exist. The state stays honest (`degraded` + a stable code).
+    //
+    // Cookie Bot graduated out of this set when W3 registered its probe; its
+    // own answers (`ready` / `needsSetup` / a store failure) are covered by
+    // `local_cookie_bot::tests`, which control the environment the probe reads.
     let mut services = services();
-    services.cookie_bot_local = true;
     services.scheduler_local = true;
     services.agent_local = true;
     services.agent_llm_base_url = Some("http://127.0.0.1:11434/v1".into());
     services.agent_llm_model = Some("llama3".into());
 
     let capabilities = compute(true, false, &services, 1);
-    for state in [
-      &capabilities.cookie_bot,
-      &capabilities.agent,
-      &capabilities.scheduler,
-    ] {
+    for state in [&capabilities.agent, &capabilities.scheduler] {
       assert_eq!(
         *state,
         CapabilityState::Degraded {

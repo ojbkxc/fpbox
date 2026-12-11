@@ -4380,7 +4380,7 @@ async fn get_remote_hours(
 /// surface on which a local-only profile can be pointed at the bot. The server
 /// re-checks all of it; this exists so the refusal happens at the moment the
 /// caller asks rather than silently when the run is due.
-fn cookie_bot_eligible_profile(
+async fn cookie_bot_eligible_profile(
   profile_id: &str,
 ) -> Result<crate::profile::types::BrowserProfile, (StatusCode, String)> {
   let profiles = ProfileManager::instance()
@@ -4391,7 +4391,8 @@ fn cookie_bot_eligible_profile(
     .find(|p| p.id.to_string() == profile_id)
     .ok_or((StatusCode::NOT_FOUND, "profile not found".to_string()))?;
 
-  crate::cookie_bot::run_precondition(&profile)
+  crate::cookie_bot::precondition_for_mode(&profile)
+    .await
     .map_err(|reason| (StatusCode::BAD_REQUEST, reason))?;
   Ok(profile)
 }
@@ -4491,7 +4492,7 @@ async fn set_cookie_bot_schedule(
   Path(profile_id): Path<String>,
   Json(request): Json<SetCookieBotScheduleRequest>,
 ) -> Result<Json<crate::cookie_bot::CookieBotScheduleSaved>, (StatusCode, String)> {
-  let profile = cookie_bot_eligible_profile(&profile_id)?;
+  let profile = cookie_bot_eligible_profile(&profile_id).await?;
   // `bot_precondition` already proved the profile has a resolvable OS the
   // fleet can lease, so this cannot fail; taking it from the profile rather
   // than the request is what stops a caller enrolling a macOS profile onto a
@@ -4673,11 +4674,11 @@ async fn list_cookie_bot_runs(
 async fn start_cookie_bot_run(
   Json(request): Json<StartCookieBotRunRequest>,
 ) -> Result<(StatusCode, Json<crate::cookie_bot::CookieBotRunStarted>), (StatusCode, String)> {
-  if !crate::cloud_auth::CLOUD_AUTH.can_use_cookie_bot().await {
+  if !crate::cookie_bot::available().await {
     return Err((StatusCode::PAYMENT_REQUIRED, String::new()));
   }
 
-  cookie_bot_eligible_profile(&request.profile_id)?;
+  cookie_bot_eligible_profile(&request.profile_id).await?;
 
   let started = crate::cookie_bot::run_now(&request.profile_id, request.max_minutes)
     .await

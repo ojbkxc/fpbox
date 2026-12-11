@@ -8189,7 +8189,8 @@ impl McpServer {
         // The Cookie Bot, NOT browser automation. Solo pays for the bot and has
         // no automation; gating this on automation refused a Solo customer the
         // feature their plan is sold on while their scheduled runs kept firing.
-        Self::require_capability("Cookie Bot", CLOUD_AUTH.can_use_cookie_bot().await).await?;
+        // A ready local bot opens the same gate on a community install.
+        Self::require_capability("Cookie Bot", crate::cookie_bot::available().await).await?;
         Self::handle_run_cookie_bot_now(arguments).await
       }
       // No capability gate on the cancel. A lapsed plan must never be the
@@ -13743,7 +13744,7 @@ impl McpServer {
   /// leaves this machine, no recorded OS, an OS the fleet cannot lease, or no
   /// proxy or VPN to egress through — must never reach an enrolment, a quota
   /// check or a leased host on ANY surface.
-  fn cookie_bot_eligible_profile(profile_id: &str) -> Result<BrowserProfile, McpError> {
+  async fn cookie_bot_eligible_profile(profile_id: &str) -> Result<BrowserProfile, McpError> {
     let profiles = ProfileManager::instance()
       .list_profiles()
       .map_err(|e| McpError {
@@ -13761,11 +13762,13 @@ impl McpServer {
         data: None,
       })?;
 
-    crate::cookie_bot::run_precondition(&profile).map_err(|message| McpError {
-      code: -32000,
-      message,
-      data: None,
-    })?;
+    crate::cookie_bot::precondition_for_mode(&profile)
+      .await
+      .map_err(|message| McpError {
+        code: -32000,
+        message,
+        data: None,
+      })?;
     Ok(profile)
   }
 
@@ -13875,7 +13878,7 @@ impl McpServer {
     arguments: &serde_json::Value,
   ) -> Result<serde_json::Value, McpError> {
     let profile_id = Self::require_str(arguments, "profile_id")?;
-    let profile = Self::cookie_bot_eligible_profile(profile_id)?;
+    let profile = Self::cookie_bot_eligible_profile(profile_id).await?;
 
     // `bot_precondition` already proved the profile has an OS the fleet can
     // lease. Taking the platform from the profile rather than the arguments is
@@ -14006,7 +14009,7 @@ impl McpServer {
     arguments: &serde_json::Value,
   ) -> Result<serde_json::Value, McpError> {
     let profile_id = Self::require_str(arguments, "profile_id")?;
-    Self::cookie_bot_eligible_profile(profile_id)?;
+    Self::cookie_bot_eligible_profile(profile_id).await?;
 
     let started =
       crate::cookie_bot::run_now(profile_id, Self::optional_u32(arguments, "max_minutes")?)

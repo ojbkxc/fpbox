@@ -32,7 +32,7 @@ const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Failure codes for the schedule routes.
-const SCHEDULE_CODES: FailureCodes = FailureCodes {
+pub(crate) const SCHEDULE_CODES: FailureCodes = FailureCodes {
   bad_request: "COOKIE_BOT_INVALID_SCHEDULE",
   forbidden: "COOKIE_BOT_NOT_ENTITLED",
   not_found: "COOKIE_BOT_NOT_ENROLLED",
@@ -40,7 +40,7 @@ const SCHEDULE_CODES: FailureCodes = FailureCodes {
 };
 
 /// Failure codes for the run routes.
-const RUN_CODES: FailureCodes = FailureCodes {
+pub(crate) const RUN_CODES: FailureCodes = FailureCodes {
   bad_request: "COOKIE_BOT_INVALID_SCHEDULE",
   forbidden: "COOKIE_BOT_NOT_ENTITLED",
   not_found: "COOKIE_BOT_RUN_NOT_FOUND",
@@ -48,7 +48,7 @@ const RUN_CODES: FailureCodes = FailureCodes {
 };
 
 /// Failure codes for the read-only reporting routes.
-const REPORT_CODES: FailureCodes = FailureCodes {
+pub(crate) const REPORT_CODES: FailureCodes = FailureCodes {
   bad_request: "COOKIE_BOT_INVALID_PERIOD",
   forbidden: "NOT_TEAM_MEMBER",
   not_found: cloud_errors::UNAVAILABLE,
@@ -822,7 +822,7 @@ impl CookieBotScheduleInput {
   }
 }
 
-fn error(code: &str, params: &[(&str, &str)]) -> String {
+pub(crate) fn error(code: &str, params: &[(&str, &str)]) -> String {
   let mut object = serde_json::Map::new();
   object.insert(
     "code".to_string(),
@@ -843,6 +843,56 @@ fn error(code: &str, params: &[(&str, &str)]) -> String {
   serde_json::Value::Object(object).to_string()
 }
 
+/// Test-only count of calls that reached the official wire. The local-dispatch
+/// tests assert every entry point answers with this still zero.
+#[cfg(test)]
+pub(crate) static WIRE_CALLS: std::sync::atomic::AtomicUsize =
+  std::sync::atomic::AtomicUsize::new(0);
+
+#[cfg(test)]
+pub(crate) fn wire_calls() -> usize {
+  WIRE_CALLS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+#[cfg(test)]
+pub(crate) fn reset_wire_calls() {
+  WIRE_CALLS.store(0, std::sync::atomic::Ordering::SeqCst);
+}
+
+fn note_wire_call() {
+  #[cfg(test)]
+  WIRE_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Whether this install chose the local bot. Selection is not readiness: once
+/// selected, a half-configured install answers a local error and never
+/// silently reaches the cloud.
+pub(crate) async fn local_mode() -> bool {
+  crate::local_cookie_bot::selected().await
+}
+
+/// The gate the REST and MCP surfaces ask: the official entitlement OR a ready
+/// local implementation. Only `ready` opens the local half.
+pub async fn available() -> bool {
+  if local_mode().await {
+    return crate::local_cookie_bot::ready().await;
+  }
+  crate::cloud_auth::CLOUD_AUTH.can_use_cookie_bot().await
+}
+
+/// The precondition of whichever mode this install is in. Official keeps
+/// `run_precondition` unchanged; local relaxes the cloud-sync and remote-exit
+/// rules but still requires an exit and a Wayfern profile.
+pub async fn precondition_for_mode(profile: &BrowserProfile) -> Result<(), String> {
+  if local_mode().await {
+    if !crate::local_cookie_bot::ready().await {
+      return Err(error("LOCAL_COOKIE_BOT_NOT_READY", &[]));
+    }
+    return crate::local_cookie_bot::local_precondition(profile);
+  }
+  run_precondition(profile)
+}
+
 // --- Routes -----------------------------------------------------------------
 
 fn base() -> String {
@@ -851,6 +901,9 @@ fn base() -> String {
 
 /// Every enrolment the caller can see.
 pub async fn list_schedules(scope: Option<&str>) -> Result<CookieBotScheduleList, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::list_schedules(scope).await;
+  }
   let query = scope
     .map(|s| vec![("scope".to_string(), s.to_string())])
     .unwrap_or_default();
@@ -875,6 +928,9 @@ pub async fn list_schedules(scope: Option<&str>) -> Result<CookieBotScheduleList
 /// "Not enrolled" is a state the UI renders, not a failure it reports, so the
 /// 404 is folded into `Ok(None)` here rather than at every call site.
 pub async fn get_schedule(profile_id: &str) -> Result<Option<CookieBotSchedule>, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::get_schedule(profile_id).await;
+  }
   let result: Result<ScheduleEnvelope, CookieBotError> = request(
     reqwest::Method::GET,
     format!("{}/schedules/{}", base(), urlencoding::encode(profile_id)),
@@ -915,6 +971,9 @@ pub async fn save_schedule(
   input: &CookieBotScheduleInput,
   acknowledge_conflict: bool,
 ) -> Result<CookieBotScheduleSaved, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::save_schedule(profile_id, input, acknowledge_conflict).await;
+  }
   let mut body = serde_json::to_value(input).map_err(|e| {
     CookieBotError(cloud_errors::transport_failure(&format!(
       "encode schedule: {e}"
@@ -994,6 +1053,9 @@ pub fn report_profile_state(profile: &BrowserProfile) {
 /// Re-declare the profile's facts now, even when they did not change, which
 /// moves `profile_state_at` and so lifts a block the server holds until then.
 pub async fn declare_profile_state(profile: &BrowserProfile) {
+  if local_mode().await {
+    return;
+  }
   send_profile_state(
     profile.id.to_string(),
     profile_state(profile),
@@ -1003,6 +1065,9 @@ pub async fn declare_profile_state(profile: &BrowserProfile) {
 }
 
 async fn send_profile_state(profile_id: String, state: ProfileState, identity: ProfileIdentity) {
+  if local_mode().await {
+    return;
+  }
   if crate::cloud_auth::CLOUD_AUTH.is_logged_in().await {
     match update_profile_state(&profile_id, state, &identity).await {
       Ok(_) => {
@@ -1041,6 +1106,9 @@ fn report_matching(matches: impl Fn(&BrowserProfile) -> bool) {
 }
 
 pub async fn report_enrolled_profiles() {
+  if local_mode().await {
+    return;
+  }
   let auth = &crate::cloud_auth::CLOUD_AUTH;
   if !auth.is_logged_in().await || !auth.can_use_cookie_bot().await {
     return;
@@ -1169,6 +1237,9 @@ fn record_own_schedules(enrolled: &mut Option<HashSet<String>>, list: &CookieBot
 /// Turn the bot off for this profile. Safe to repeat: deleting an enrolment
 /// that is already gone succeeds with `deleted: false`.
 pub async fn delete_schedule(profile_id: &str) -> Result<CookieBotScheduleDeleted, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::delete_schedule(profile_id).await;
+  }
   let deleted: CookieBotScheduleDeleted = request(
     reqwest::Method::DELETE,
     format!("{}/schedules/{}", base(), urlencoding::encode(profile_id)),
@@ -1188,6 +1259,15 @@ pub async fn check_conflicts(
   timezone: Option<&str>,
   days_mask: Option<u8>,
 ) -> Result<CookieBotConflictCheck, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::check_conflicts(
+      profile_id,
+      run_at_minute,
+      timezone,
+      days_mask,
+    )
+    .await;
+  }
   let mut query = vec![("profile_id".to_string(), profile_id.to_string())];
   if let Some(minute) = run_at_minute {
     query.push(("run_at_minute".to_string(), minute.to_string()));
@@ -1216,6 +1296,9 @@ pub async fn list_runs(
   limit: Option<u32>,
   before: Option<&str>,
 ) -> Result<CookieBotRunPage, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::list_runs(profile_id, scope, limit, before).await;
+  }
   let mut query = Vec::new();
   if let Some(id) = profile_id {
     query.push(("profile_id".to_string(), id.to_string()));
@@ -1249,6 +1332,9 @@ pub async fn run_now(
   profile_id: &str,
   max_minutes: Option<u32>,
 ) -> Result<CookieBotRunStarted, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::run_now(profile_id, max_minutes).await;
+  }
   let mut body = serde_json::Map::new();
   body.insert(
     "profile_id".to_string(),
@@ -1275,6 +1361,9 @@ pub async fn run_now(
 /// under a live browser — retiring a row while something is still writing the
 /// cookie jar is the two-writer case the profile lock exists to prevent.
 pub async fn cancel_run(run_id: &str) -> Result<CookieBotRun, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::cancel_run(run_id).await;
+  }
   let envelope: RunEnvelope = request(
     reqwest::Method::DELETE,
     format!("{}/runs/{}", base(), urlencoding::encode(run_id)),
@@ -1293,6 +1382,9 @@ struct RunEnvelope {
 
 /// The intensities the server offers today.
 pub async fn list_presets() -> Result<CookieBotPresetList, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::list_presets().await;
+  }
   request(
     reqwest::Method::GET,
     format!("{}/presets", base()),
@@ -1329,6 +1421,9 @@ struct UserTemplateDeleted {
 
 /// Every site list this user has saved, most recently edited first.
 pub async fn list_user_templates() -> Result<Vec<CookieBotUserTemplate>, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::list_user_templates().await;
+  }
   let envelope: UserTemplateListEnvelope = request(
     reqwest::Method::GET,
     format!("{}/user-templates", base()),
@@ -1345,6 +1440,9 @@ pub async fn create_user_template(
   name: &str,
   sites: &[String],
 ) -> Result<CookieBotUserTemplate, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::create_user_template(name, sites).await;
+  }
   let body = serde_json::json!({ "name": name, "sites": sites });
   let envelope: UserTemplateEnvelope = request(
     reqwest::Method::POST,
@@ -1368,6 +1466,9 @@ pub async fn update_user_template(
   name: Option<&str>,
   sites: Option<&[String]>,
 ) -> Result<CookieBotUserTemplate, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::update_user_template(id, name, sites).await;
+  }
   let mut body = serde_json::Map::new();
   if let Some(name) = name {
     body.insert(
@@ -1396,6 +1497,9 @@ pub async fn update_user_template(
 /// Safe to repeat: deleting a list that is already gone answers `false` rather
 /// than 404, which is what makes a retry after a dropped response harmless.
 pub async fn delete_user_template(id: &str) -> Result<bool, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::delete_user_template(id).await;
+  }
   let deleted: UserTemplateDeleted = request(
     reqwest::Method::DELETE,
     format!("{}/user-templates/{}", base(), urlencoding::encode(id)),
@@ -1470,6 +1574,9 @@ pub async fn delete_cookie_bot_user_template(id: String) -> Result<bool, String>
 
 /// Per-member and per-profile spend for a calendar month (`YYYY-MM`).
 pub async fn team_usage(period: Option<&str>) -> Result<CookieBotUsage, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::team_usage(period).await;
+  }
   let query = period
     .map(|p| vec![("period".to_string(), p.to_string())])
     .unwrap_or_default();
@@ -1488,6 +1595,9 @@ pub async fn team_usage(period: Option<&str>) -> Result<CookieBotUsage, CookieBo
 /// Being refused a launch must not be the only way to learn a limit exists,
 /// which is what this route has been for as long as nothing called it.
 pub async fn remote_hours_quota() -> Result<RemoteHoursQuota, CookieBotError> {
+  if local_mode().await {
+    return crate::local_cookie_bot::remote_hours_quota().await;
+  }
   request(
     reqwest::Method::GET,
     format!(
@@ -1549,6 +1659,7 @@ async fn request<T: DeserializeOwned>(
   body: Option<serde_json::Value>,
   codes: FailureCodes,
 ) -> Result<T, CookieBotError> {
+  note_wire_call();
   crate::cloud_auth::CLOUD_AUTH
     .api_call_with_retry(|token| {
       let method = method.clone();
@@ -2516,6 +2627,50 @@ mod tests {
     assert_eq!(
       cloud_errors::classify_message("(409) Conflict", TEMPLATE_CODES).code,
       "COOKIE_BOT_TEMPLATE_NAME_TAKEN"
+    );
+  }
+
+  /// Every entry point must answer locally once the local bot is selected.
+  /// The wire counter is the proof: a half-configured community install may
+  /// answer a local error, but it must never upload to Donut cloud.
+  #[tokio::test]
+  #[serial_test::serial]
+  async fn a_selected_local_bot_answers_every_entry_without_reaching_the_wire() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let settings = crate::settings_manager::AppSettings {
+      community_mode: true,
+      community_services: crate::settings_manager::CommunityServices {
+        cookie_bot_local: true,
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    crate::settings_manager::SettingsManager::instance()
+      .save_settings(&settings)
+      .unwrap();
+    reset_wire_calls();
+
+    let _ = list_schedules(None).await;
+    let _ = get_schedule("missing").await;
+    let _ = save_schedule("missing", &CookieBotScheduleInput::default(), false).await;
+    let _ = delete_schedule("missing").await;
+    let _ = check_conflicts("missing", None, None, None).await;
+    let _ = list_runs(None, None, Some(10), None).await;
+    let _ = run_now("missing", None).await;
+    let _ = cancel_run("missing").await;
+    let _ = list_presets().await;
+    let _ = list_user_templates().await;
+    let _ = create_user_template("List", &["https://example.com".to_string()]).await;
+    let _ = update_user_template("user:missing", None, None).await;
+    let _ = delete_user_template("user:missing").await;
+    let _ = team_usage(None).await;
+    let _ = remote_hours_quota().await;
+
+    assert_eq!(
+      wire_calls(),
+      0,
+      "a local bot must not reach the official wire"
     );
   }
 }
