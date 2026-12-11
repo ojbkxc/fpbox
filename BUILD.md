@@ -186,9 +186,11 @@ ls "$LOCALAPPDATA/cargo-xwin/xwin/sdk/lib/ucrt/x86_64/ucrt.lib"
   export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER='E:\tools\lld-link-wrap.exe'
   ```
   包装器（源码 `E:\tools\lld-link-wrap.rs`，机器级、不入库）会展开 rustc 的
-  `@linker-arguments` 响应文件（UTF-16LE），在存在 `/MANIFESTINPUT:` 时去掉冲突的
-  `/MANIFEST:EMBED`、`/MANIFESTINPUT:*`、`/MANIFEST:NO` 后转发给真正的 `lld-link`；
-  bin 的清单仍由 tauri-winres 生成的 `resource.lib` 携带，与上游 `/MANIFEST:NO` 的意图一致。
+  `@linker-arguments` 响应文件（UTF-16LE）；**仅当 `/MANIFESTINPUT:` 与 `/MANIFEST:NO` 同时存在时**
+  （bin 场景）去掉冲突的 `/MANIFEST:EMBED`、`/MANIFESTINPUT:*`、`/MANIFEST:NO` 后转发给真正的
+  `lld-link`，bin 的清单仍由 tauri-winres 生成的 `resource.lib` 携带，与上游 `/MANIFEST:NO` 的意图一致。
+  测试二进制只有 `/MANIFESTINPUT:`（无 `/MANIFEST:NO`），必须**保留**清单：否则 `cargo test --lib`
+  会以 `STATUS_ENTRYPOINT_NOT_FOUND (0xc0000139)` 崩溃（comctl32 v6 manifest 缺失）。
 
 ## 5. 官方网络资源与规避方式
 
