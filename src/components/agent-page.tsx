@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SoftFields } from "@/components/ui/field-variant";
 import type { AgentConsole } from "@/hooks/use-agent-console";
 import type { AgentAvailability } from "@/hooks/use-agent-tasks";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import {
   canUseScheduledAutomation,
   hasAgentIntegrations,
@@ -69,6 +70,7 @@ export function AgentPage({
   chatSeed,
 }: AgentPageProps) {
   const { t } = useTranslation();
+  const localScheduler = useLocalCapabilityReady("scheduler");
   const fallback: AgentView = agent.entitled ? "chat" : "conversation";
   const asked = initialView ?? fallback;
   const [view, setView] = useState<AgentView>(asked);
@@ -123,7 +125,7 @@ export function AgentPage({
           profiles={profiles}
           agentConsole={agentConsole}
           consoleState={consoleState}
-          canSchedule={canUseScheduledAutomation(cloudUser)}
+          canSchedule={canUseScheduledAutomation(cloudUser) || localScheduler}
           integrations={hasAgentIntegrations(cloudUser)}
           seed={chatSeed}
           onConnectAgent={onConnectAgent}

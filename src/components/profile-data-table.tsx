@@ -159,6 +159,7 @@ import {
 import { useBrowserState } from "@/hooks/use-browser-state";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { useProxyEvents } from "@/hooks/use-proxy-events";
 import { type ProxyHealth, useProxyHealth } from "@/hooks/use-proxy-health";
@@ -2482,8 +2483,10 @@ export function ProfilesDataTable({
   const { handoffFor } = useRemoteHandoff();
 
   // Cookie Bot. Enrolments and live runs both live server-side, so the table
-  // reads them from the shared store rather than from BrowserProfile.
-  const cookieBotUnlocked = canUseCookieBot(user);
+  // reads them from the shared store rather than from BrowserProfile. A
+  // community install's local runner is a separate layer and ORs in here.
+  const localCookieBot = useLocalCapabilityReady("cookieBot");
+  const cookieBotUnlocked = canUseCookieBot(user) || localCookieBot;
   const {
     scheduleFor,
     liveSessionFor,

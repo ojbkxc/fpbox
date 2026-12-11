@@ -13,6 +13,7 @@ import { useTranslation } from "react-i18next";
 import {
   LuArrowUpRight,
   LuBell,
+  LuBoxes,
   LuBriefcaseBusiness,
   LuCamera,
   LuCopy,
@@ -35,6 +36,7 @@ import {
 import { DnsBlocklistDialog } from "@/components/dns-blocklist-dialog";
 import { LoadingButton } from "@/components/loading-button";
 import { LogViewer } from "@/components/log-viewer";
+import { CommunityServicesSettings } from "@/components/settings/community-services";
 import { EncryptionSettings } from "@/components/settings/encryption-settings";
 import {
   ChoiceCard,
@@ -194,6 +196,12 @@ const SECTIONS: Array<{
     ],
   },
   {
+    id: "community",
+    title: "settings.community.title",
+    icon: <LuBoxes />,
+    search: ["settings.community", "community.services"],
+  },
+  {
     id: "advanced",
     title: "settings.advanced.title",
     icon: <LuWrench />,
@@ -269,7 +277,7 @@ export function SettingsDialog({
   const isMacOS = currentOS === "macos";
   const isLinux = currentOS === "linux";
   const { trialStatus } = useCommercialTrial();
-  const { user: cloudUser } = useCloudAuth();
+  const { user: cloudUser, communityMode } = useCloudAuth();
   // Encryption is available to everyone except team members who aren't owners
   const canUseEncryption =
     cloudUser == null ||
@@ -484,7 +492,9 @@ export function SettingsDialog({
 
   const sounds = soundDraft(settings);
 
-  const sections = SECTIONS;
+  const sections = communityMode
+    ? SECTIONS
+    : SECTIONS.filter(({ id }) => id !== "community");
   const needle = search.trim().toLocaleLowerCase();
   const matchingSections = sections.filter(({ title, search: keys }) => {
     const text = [title, ...keys]
@@ -1084,6 +1094,13 @@ export function SettingsDialog({
                     </Button>
                   </SettingRow>
                 </SettingsCard>
+              </SettingsSection>
+
+              <SettingsSection {...sectionProps("community")}>
+                <CommunityServicesSettings
+                  settings={settings}
+                  update={update}
+                />
               </SettingsSection>
 
               <SettingsSection {...sectionProps("privacy")}>

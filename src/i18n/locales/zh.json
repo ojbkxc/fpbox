@@ -196,6 +196,9 @@
       "subscriptionActive": "{{plan}} 套餐已生效",
       "subscriptionActiveDescription": "您的 Donut Browser 订阅已激活。在订阅有效期内允许商业使用。"
     },
+    "community": {
+      "title": "社区服务"
+    },
     "advanced": {
       "title": "高级",
       "clearCache": "清除所有版本缓存",
@@ -5486,6 +5489,40 @@
   },
   "community": {
     "badge": "云端",
-    "officialCloudOnly": "该功能依赖 Donut 官方云服务，社区版不可用；本地功能无需登录即可使用。"
+    "officialCloudOnly": "该功能依赖 Donut 官方云服务，社区版不可用；本地功能无需登录即可使用。",
+    "services": {
+      "title": "社区服务",
+      "description": "将本机安装指向你自己运行的服务。这里的开关是本地能力，不是 Donut 官方 entitlement：只有实现报告 ready 后，能力才会真正开放。",
+      "mode": "服务位置",
+      "modeDescription": "本地能力从何处寻找服务。选择官方时，所有端点仍指向 Donut 云。",
+      "signedIn": "请先退出 Donut 云账号再使用本地服务。已登录账号始终以服务端结果为准。",
+      "modeOfficial": "官方",
+      "modeSelfhosted": "自托管",
+      "modeLocal": "本机",
+      "endpointDescription": "你自己运行的服务地址。在启用对应能力前可以留空。",
+      "apiUrl": "API 地址",
+      "relayUrl": "Relay 地址",
+      "authUrl": "身份服务地址",
+      "agentLlmBaseUrl": "Agent 模型地址",
+      "agentLlmModel": "Agent 模型名称",
+      "check": "立即检查",
+      "checkDescription": "重新检查每个已启用能力的健康状态。只有状态为就绪时，能力才会真正开放。"
+    },
+    "local": {
+      "cookieBot": "本地 Cookie Bot",
+      "agent": "本地 Agent",
+      "scheduler": "本地调度器",
+      "remoteControl": "自托管远程控制",
+      "remoteSession": "自托管远程会话",
+      "team": "本地团队"
+    },
+    "capability": {
+      "off": "已关闭",
+      "ready": "就绪",
+      "missing": "待配置：{{fields}}",
+      "unavailable": "当前构建尚未包含本地实现",
+      "degraded": "已配置，但当前不可用",
+      "unreachable": "无法连接服务"
+    }
   }
 }

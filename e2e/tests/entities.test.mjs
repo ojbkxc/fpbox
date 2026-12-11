@@ -2953,6 +2953,52 @@ test("custom launch arguments are unlocked in community mode and fingerprint edi
   );
 });
 
+test("local capabilities follow community mode and the per-capability switches", async () => {
+  await withApp("entities-local-capabilities", async (app) => {
+    // Community mode is on and this suite is signed out, so the layer is
+    // active. Every switch starts off: nothing is claimed by default.
+    assert.equal(await app.invoke("get_community_mode"), true);
+    const initial = await app.invoke("get_local_capabilities");
+    assert.equal(initial.active, true);
+    assert.equal(initial.mode, "official");
+    for (const name of [
+      "cookieBot",
+      "agent",
+      "scheduler",
+      "remoteControl",
+      "remoteSession",
+      "team",
+    ]) {
+      assert.equal(initial[name].state, "off");
+    }
+
+    // The settings page saves the whole struct back. An enabled switch has to
+    // survive that round trip and then report exactly what it still needs.
+    const settings = await app.invoke("get_app_settings");
+    settings.community_services = {
+      ...settings.community_services,
+      remote_control_local: true,
+    };
+    const saved = await app.invoke("save_app_settings", { settings });
+    assert.equal(saved.community_services.remote_control_local, true);
+    const checked = await app.invoke("check_local_capabilities");
+    assert.equal(checked.active, true);
+    assert.equal(checked.remoteControl.state, "needsSetup");
+    assert.deepEqual(checked.remoteControl.missing, ["relayUrl"]);
+
+    // A configured capability with no implementation in this build is never
+    // ready: the gate stays shut and the state says why.
+    settings.community_services = {
+      ...saved.community_services,
+      cookie_bot_local: true,
+    };
+    await app.invoke("save_app_settings", { settings });
+    const after = await app.invoke("get_local_capabilities");
+    assert.equal(after.cookieBot.state, "degraded");
+    assert.equal(after.cookieBot.code, "LOCAL_CAPABILITY_UNAVAILABLE");
+  });
+});
+
 test("Pro launch arguments persist, clone, validate, and update the edit time", async () => {
   await withApp(
     "entities-launch-args-pro",

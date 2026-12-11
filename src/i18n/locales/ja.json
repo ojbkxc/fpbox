@@ -196,6 +196,9 @@
       "subscriptionActive": "{{plan}} プランが有効です",
       "subscriptionActiveDescription": "Donut Browser のサブスクリプションが有効です。プランの期間中、商用利用がライセンスされます。"
     },
+    "community": {
+      "title": "Community services"
+    },
     "advanced": {
       "title": "詳細設定",
       "clearCache": "すべてのバージョンキャッシュをクリア",
@@ -5486,6 +5489,40 @@
   },
   "community": {
     "badge": "Cloud",
-    "officialCloudOnly": "This feature needs the official Donut cloud service and is unavailable in this community build. Local features keep working without signing in."
+    "officialCloudOnly": "This feature needs the official Donut cloud service and is unavailable in this community build. Local features keep working without signing in.",
+    "services": {
+      "title": "Community services",
+      "description": "Point this install at services you run yourself. These switches are local capabilities, not Donut cloud entitlements: an enabled capability only opens a feature once its implementation reports ready.",
+      "mode": "Service location",
+      "modeDescription": "Where the local capabilities find their services. The official option keeps every endpoint on Donut cloud.",
+      "signedIn": "Sign out of Donut cloud to use local services. A signed-in account always resolves through the server.",
+      "modeOfficial": "Official",
+      "modeSelfhosted": "Self-hosted",
+      "modeLocal": "This computer",
+      "endpointDescription": "The address of the service you run yourself. Leave it empty until the matching capability is enabled.",
+      "apiUrl": "API address",
+      "relayUrl": "Relay address",
+      "authUrl": "Identity address",
+      "agentLlmBaseUrl": "Agent model address",
+      "agentLlmModel": "Agent model name",
+      "check": "Check now",
+      "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready."
+    },
+    "local": {
+      "cookieBot": "Local Cookie Bot",
+      "agent": "Local agent",
+      "scheduler": "Local scheduler",
+      "remoteControl": "Self-hosted remote control",
+      "remoteSession": "Self-hosted remote session",
+      "team": "Local team"
+    },
+    "capability": {
+      "off": "Off",
+      "ready": "Ready",
+      "missing": "Needs setup: {{fields}}",
+      "unavailable": "Not included in this build yet",
+      "degraded": "Configured, but not usable right now",
+      "unreachable": "The service cannot be reached"
+    }
   }
 }

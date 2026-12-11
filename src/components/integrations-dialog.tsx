@@ -58,6 +58,7 @@ import {
   StatusLight,
 } from "@/components/ui/settings-panel";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useWayfernTerms } from "@/hooks/use-wayfern-terms";
 import {
   curlSnippet,
@@ -173,6 +174,7 @@ export function IntegrationsDialog({
 
   const { termsAccepted } = useWayfernTerms();
   const { user, isLoggedIn, isLoading: authLoading } = useCloudAuth();
+  const localRemoteControl = useLocalCapabilityReady("remoteControl");
   // Asked of the SERVER, not inferred.
   //
   // Two wrong answers were tried before this one. `canUseRemoteControl(user)`
@@ -187,7 +189,8 @@ export function IntegrationsDialog({
   // `GET /api/mcp/status` answers the remote-control question directly and is
   // deliberately ungated so it can be asked before you are allowed anything.
   const [serverEntitled, setServerEntitled] = useState<boolean | null>(null);
-  const remoteEntitled = serverEntitled ?? canUseRemoteControl(user);
+  const remoteEntitled =
+    serverEntitled ?? (canUseRemoteControl(user) || localRemoteControl);
   // The local cache is only a placeholder until the server answers; treating
   // "not yet known" as "no" hides the endpoint from somebody who has paid.
   const remoteEntitlementKnown =

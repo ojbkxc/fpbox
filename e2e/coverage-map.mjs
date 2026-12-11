@@ -47,6 +47,14 @@ export const commandCoverage = {
     level: "integration",
     commands: ["get_community_mode"],
   },
+  localCapabilities: {
+    suite: "entities",
+    level: "integration",
+    commands: [
+      "local_capabilities::get_local_capabilities",
+      "local_capabilities::check_local_capabilities",
+    ],
+  },
   profileEntities: {
     suite: "entities",
     level: "integration",

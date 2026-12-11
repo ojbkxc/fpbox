@@ -208,6 +208,7 @@ mod launch_gate;
 mod launch_gate_prefs;
 mod legacy_autostart;
 mod live_view;
+mod local_capabilities;
 mod log_redaction;
 pub mod log_streak;
 mod log_viewer;
@@ -3626,6 +3627,8 @@ pub fn run_with_builder(
       rename_profile,
       get_app_settings,
       get_community_mode,
+      local_capabilities::get_local_capabilities,
+      local_capabilities::check_local_capabilities,
       settings_manager::set_interface_zoom,
       main_window::main_window_ready,
       save_app_settings,

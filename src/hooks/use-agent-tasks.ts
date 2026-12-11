@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import {
   type AgentBatch,
   type AgentCredits,
@@ -17,9 +18,9 @@ import { hasAgentAccess } from "@/lib/entitlements";
 import type { CloudUser } from "@/types";
 
 /**
- * The agent on this device: whether the account has the `agent` rollout flag.
- * Nothing is asked of the backend without it, so an account without it sees
- * and sends nothing new.
+ * The agent on this device: whether the account has the `agent` rollout flag,
+ * or a community install's local agent runtime is ready. The local answer is
+ * a separate layer — it is never written into the official entitlements.
  */
 export interface AgentAvailability {
   entitled: boolean;
@@ -28,7 +29,8 @@ export interface AgentAvailability {
 export function useAgentAvailability(
   cloudUser: CloudUser | null,
 ): AgentAvailability {
-  return { entitled: hasAgentAccess(cloudUser) };
+  const localAgent = useLocalCapabilityReady("agent");
+  return { entitled: hasAgentAccess(cloudUser) || localAgent };
 }
 
 /** Every run this session, newest first, live. */

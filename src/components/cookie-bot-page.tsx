@@ -45,6 +45,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useSyncPasswordSet } from "@/hooks/use-sync-password";
 import { translateBackendError } from "@/lib/backend-errors";
 import {
@@ -94,7 +95,8 @@ export function CookieBotPage({
 }: CookieBotPageProps) {
   const { t } = useTranslation();
   const entitlements = getEntitlements(cloudUser);
-  const unlocked = canUseCookieBot(cloudUser);
+  const localCookieBot = useLocalCapabilityReady("cookieBot");
+  const unlocked = canUseCookieBot(cloudUser) || localCookieBot;
   const isTeam = entitlements.teamCollaboration && Boolean(cloudUser?.teamId);
   const isOwnerOrAdmin =
     cloudUser?.teamRole === "owner" || cloudUser?.teamRole === "admin";

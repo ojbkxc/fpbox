@@ -263,6 +263,60 @@ pub fn save_table_preferences(
   })
 }
 
+/// Where a community install's local services live. `Official` keeps every
+/// endpoint on Donut's cloud (the default, and the only mode in which the
+/// local-capability switches are meaningless); `SelfHosted` and `Local` point
+/// the capability layer at services the user runs themselves.
+#[derive(Debug, Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum CommunityServiceMode {
+  #[default]
+  Official,
+  SelfHosted,
+  Local,
+}
+
+/// The switches and endpoints behind `crate::local_capabilities`.
+///
+/// These are **not** entitlements: nothing here is written into
+/// [`crate::cloud_auth::Entitlements`] or `CloudUser`. A switch being on only
+/// makes a capability eligible; the capability's health state decides whether
+/// any consumer gate opens. Defaults keep every local capability off, so an
+/// upgraded install behaves exactly as the community mode did before this
+/// layer existed.
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq, Default)]
+#[serde(default)]
+pub struct CommunityServices {
+  #[serde(default)]
+  pub mode: CommunityServiceMode,
+  /// The local/self-hosted replacement for `cloud_auth::CLOUD_API_URL`.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub api_url: Option<String>,
+  /// Remote control and remote sessions (the relay of the design docs).
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub relay_url: Option<String>,
+  /// The local identity service (donut-sync extension).
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub auth_url: Option<String>,
+  #[serde(default)]
+  pub cookie_bot_local: bool,
+  #[serde(default)]
+  pub agent_local: bool,
+  #[serde(default)]
+  pub scheduler_local: bool,
+  #[serde(default)]
+  pub remote_control_local: bool,
+  #[serde(default)]
+  pub remote_session_local: bool,
+  #[serde(default)]
+  pub team_local: bool,
+  /// An OpenAI-compatible endpoint for the local agent runtime.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub agent_llm_base_url: Option<String>,
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub agent_llm_model: Option<String>,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct AppSettings {
   #[serde(default)]
@@ -300,6 +354,13 @@ pub struct AppSettings {
   /// itself lives in `cloud_auth::entitlements()`; see docs/entitlement-gates.md.
   #[serde(default = "default_community_mode")]
   pub community_mode: bool,
+  /// Local switches and endpoints for community installs. See
+  /// [`CommunityServices`]; the state machine lives in
+  /// `crate::local_capabilities`. The frontend echoes the whole settings
+  /// struct back on every save, so this field must stay declared on both
+  /// sides of the wire.
+  #[serde(default)]
+  pub community_services: CommunityServices,
   /// Let Donut cloud drive this installation's MCP tools over an outbound
   /// bridge, so an agent on the website can control this browser.
   ///
@@ -639,6 +700,7 @@ impl Default for AppSettings {
       first_launch_timestamp: None,
       commercial_trial_acknowledged: false,
       community_mode: default_community_mode(),
+      community_services: CommunityServices::default(),
       mcp_remote_enabled: false,
       mcp_remote_key: None,
       mcp_remote_key_id: None,
@@ -1108,6 +1170,10 @@ pub async fn save_app_settings(
     .save_settings(&persist_settings)
     .map_err(|e| format!("Failed to save settings: {e}"))?;
   drop(tips_serial);
+
+  // The capability layer is derived from `community_services`; tell any open
+  // surface to re-read its state rather than waiting for the next window.
+  crate::local_capabilities::notify_changed();
 
   {
     let handle = app_handle.clone();
@@ -1793,6 +1859,57 @@ mod tests {
     assert!(!off.community_mode);
   }
 
+  #[test]
+  fn community_services_default_off_and_survive_a_settings_round_trip() {
+    // An upstream (or pre-W0) file carries no key. Every local capability is
+    // off and no service endpoint is selected: the layer adds nothing until
+    // the person opts in.
+    let from_upstream: AppSettings =
+      serde_json::from_str("{}").expect("an empty settings file deserializes");
+    assert_eq!(
+      from_upstream.community_services,
+      CommunityServices::default()
+    );
+    assert_eq!(
+      from_upstream.community_services.mode,
+      CommunityServiceMode::Official
+    );
+    assert!(!from_upstream.community_services.cookie_bot_local);
+
+    // The settings page saves the whole struct back after every edit. A round
+    // trip must carry every switch and endpoint, or enabling a local
+    // capability would be lost the next time an unrelated setting changed.
+    let parsed: AppSettings = serde_json::from_value(serde_json::json!({
+      "community_services": {
+        "mode": "selfhosted",
+        "relay_url": "https://relay.example",
+        "auth_url": "https://auth.example",
+        "api_url": "https://api.example",
+        "cookie_bot_local": true,
+        "agent_local": true,
+        "scheduler_local": true,
+        "remote_control_local": true,
+        "remote_session_local": true,
+        "team_local": true,
+        "agent_llm_base_url": "http://127.0.0.1:11434/v1",
+        "agent_llm_model": "llama3"
+      }
+    }))
+    .expect("community services deserialize");
+    let echoed: AppSettings =
+      serde_json::from_value(serde_json::to_value(&parsed).unwrap()).expect("settings round trip");
+    assert_eq!(echoed.community_services, parsed.community_services);
+    assert!(echoed.community_services.cookie_bot_local);
+    assert_eq!(
+      echoed.community_services.mode,
+      CommunityServiceMode::SelfHosted
+    );
+    assert_eq!(
+      echoed.community_services.relay_url.as_deref(),
+      Some("https://relay.example")
+    );
+  }
+
   const HOUR: u64 = 60 * 60;
   const DAY: u64 = 24 * HOUR;
   /// A UTC midnight.
@@ -2338,6 +2455,7 @@ mod tests {
       first_launch_timestamp: None,
       commercial_trial_acknowledged: false,
       community_mode: default_community_mode(),
+      community_services: CommunityServices::default(),
       mcp_remote_enabled: false,
       mcp_remote_key: None,
       mcp_remote_key_id: None,

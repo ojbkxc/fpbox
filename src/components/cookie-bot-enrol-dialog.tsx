@@ -69,6 +69,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useSyncPasswordSet } from "@/hooks/use-sync-password";
 import { parseBackendError, translateBackendError } from "@/lib/backend-errors";
 import {
@@ -259,13 +260,17 @@ export function CookieBotEnrolDialog({
 }: CookieBotEnrolDialogProps) {
   const { t } = useTranslation();
   const { user } = useCloudAuth();
+  const localCookieBot = useLocalCapabilityReady("cookieBot");
   // The same entitlement answer every other consumer of the shared store
   // passes; see the note in cookie-bot-page.tsx.
   const {
     quota,
     schedules: enrolledSchedules,
     refresh: refreshCookieBot,
-  } = useCookieBot(canUseCookieBot(user), cookieBotScopeFor(user));
+  } = useCookieBot(
+    canUseCookieBot(user) || localCookieBot,
+    cookieBotScopeFor(user),
+  );
   const canReplaceOthers =
     !user?.teamId || user.teamRole === "owner" || user.teamRole === "admin";
 

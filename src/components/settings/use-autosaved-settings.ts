@@ -9,6 +9,30 @@ import {
   type SoundSettings as SoundFields,
 } from "@/lib/ui-sounds";
 
+/** Where a community install's local services live. */
+export type CommunityServiceMode = "official" | "selfhosted" | "local";
+
+/**
+ * The switches and endpoints behind `local-capabilities.ts`. Local
+ * capabilities are not entitlements; these fields are the user's opt-in and
+ * the settings page owns them. The backend reads the same names
+ * (`settings_manager.rs::CommunityServices`).
+ */
+export interface CommunityServicesSettings {
+  mode: CommunityServiceMode;
+  api_url?: string;
+  relay_url?: string;
+  auth_url?: string;
+  cookie_bot_local: boolean;
+  agent_local: boolean;
+  scheduler_local: boolean;
+  remote_control_local: boolean;
+  remote_session_local: boolean;
+  team_local: boolean;
+  agent_llm_base_url?: string;
+  agent_llm_model?: string;
+}
+
 export interface AppSettings extends SoundFields {
   set_as_default_browser: boolean;
   theme: string;
@@ -18,6 +42,8 @@ export interface AppSettings extends SoundFields {
   api_token?: string;
   /** Community mode; read by `get_community_mode`, echoed back on saves. */
   community_mode?: boolean;
+  /** Local capability switches; echoed back on every save. */
+  community_services?: CommunityServicesSettings;
   disable_auto_updates?: boolean;
   keep_decrypted_profiles_in_ram?: boolean;
   fingerprint_gate_disabled?: boolean;

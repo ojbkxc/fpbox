@@ -28,6 +28,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { useSyncPasswordSet } from "@/hooks/use-sync-password";
 import { translateBackendError } from "@/lib/backend-errors";
@@ -107,10 +108,12 @@ export function useCanRunRemote(
   const { user } = useCloudAuth();
   const entitlements = getEntitlements(user);
   const syncPasswordSet = useSyncPasswordSet();
+  // A community install's own relay/host is a separate layer; only its
+  // `ready` state opens this gate, never the official entitlements.
+  const localRemoteSession = useLocalCapabilityReady("remoteSession");
   return (
-    Boolean(user) &&
-    entitlements.active &&
-    entitlements.remoteInteractive &&
+    ((Boolean(user) && entitlements.active && entitlements.remoteInteractive) ||
+      localRemoteSession) &&
     profile.browser === "wayfern" &&
     profile.ephemeral !== true &&
     profile.sync_mode === "Regular" &&

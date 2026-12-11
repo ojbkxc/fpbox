@@ -40,6 +40,7 @@ import {
 import { ProBadge } from "@/components/ui/pro-badge";
 import { Textarea } from "@/components/ui/textarea";
 import type { AgentConsole } from "@/hooks/use-agent-console";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { MAX_TEXT_CHARS, profileRollup, quotaLeft } from "@/lib/agent-console";
 import {
   canUseRemoteControl,
@@ -117,6 +118,8 @@ export function useConnectedAgents({
 }) {
   const now = useNow();
   const { remote, known: remoteKnown } = useRemoteStatus(enabled);
+  const localRemoteControl = useLocalCapabilityReady("remoteControl");
+  const localScheduler = useLocalCapabilityReady("scheduler");
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
     null,
   );
@@ -131,7 +134,7 @@ export function useConnectedAgents({
   const signedIn = cloudUser !== null;
   const blocker: "signedOut" | "plan" | null = !signedIn
     ? "signedOut"
-    : !canUseRemoteControl(cloudUser)
+    : !canUseRemoteControl(cloudUser) && !localRemoteControl
       ? "plan"
       : null;
 
@@ -158,7 +161,7 @@ export function useConnectedAgents({
     blocker,
     automation: getEntitlements(cloudUser).browserAutomation,
     // Solo keeps recipes for the schedules it pays for, without on-demand runs.
-    scheduled: canUseScheduledAutomation(cloudUser),
+    scheduled: canUseScheduledAutomation(cloudUser) || localScheduler,
     sessionId: effectiveSessionId,
     setSessionId: setSelectedSessionId,
     composerProfileId,

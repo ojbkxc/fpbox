@@ -97,6 +97,7 @@ import { useInterfaceZoom } from "@/hooks/use-interface-zoom";
 import { useKonamiCode } from "@/hooks/use-konami-code";
 import { useDocumentLanguage } from "@/hooks/use-language";
 import { useLaunchNotices } from "@/hooks/use-launch-notices";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useMainWindowReady } from "@/hooks/use-main-window-ready";
 import type { PermissionType } from "@/hooks/use-permissions";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -410,11 +411,19 @@ export default function Home() {
   // to the shared cookie-bot store too. It is a module singleton, so this costs
   // one more listener and no extra request. This is also what starts the event
   // stream for a user who signs in without restarting the app.
+  // Community install: the local capability layer can unlock the same surface
+  // without a Donut account. The answer is ORed at the consumer; entitlements
+  // themselves never carry it.
+  const localCookieBot = useLocalCapabilityReady("cookieBot");
+  const localRemoteControl = useLocalCapabilityReady("remoteControl");
   const {
     liveSessions: cookieBotLiveSessions,
     schedules: cookieBotSchedules,
     isLoading: cookieBotLoading,
-  } = useCookieBot(canUseCookieBot(cloudUser), cookieBotScopeFor(cloudUser));
+  } = useCookieBot(
+    canUseCookieBot(cloudUser) || localCookieBot,
+    cookieBotScopeFor(cloudUser),
+  );
 
   const [selfHostedSyncConfigured, setSelfHostedSyncConfigured] =
     useState(false);
@@ -1061,7 +1070,8 @@ export default function Home() {
           // else stays on the API tab.
           if (currentPage === "integrations") {
             setIntegrationsInitialTab((cur) =>
-              cur === "api" && canUseRemoteControl(cloudUser)
+              cur === "api" &&
+              (canUseRemoteControl(cloudUser) || localRemoteControl)
                 ? "remote"
                 : "api",
             );
@@ -1104,6 +1114,7 @@ export default function Home() {
       currentPage,
       proxyManagementInitialTab,
       cloudUser,
+      localRemoteControl,
       openTips,
       openAgentConversation,
       agent.entitled,
