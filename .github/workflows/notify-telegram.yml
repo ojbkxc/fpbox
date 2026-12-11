@@ -15,10 +15,13 @@ on:
         description: "Release tag to announce (e.g. v0.23.0). Leave empty for latest stable."
         required: false
         type: string
-  workflow_run:
-    workflows: ["Release"]
-    types:
-      - completed
+  # FORK NOTE (independent product line): automatic chaining off the Release
+  # workflow is disabled in this fork. Manual dispatch only, and the job-level
+  # `github.repository` guard below keeps it inert outside the upstream repo.
+  # workflow_run:
+  #   workflows: ["Release"]
+  #   types:
+  #     - completed
 
 permissions:
   contents: read

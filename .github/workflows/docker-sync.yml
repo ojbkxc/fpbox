@@ -1,10 +1,14 @@
 name: Build and Push donut-sync Docker Image
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "donut-sync/**"
+  # FORK NOTE (independent product line): automatic publish (Docker Hub
+  # `donutbrowser/donut-sync`) on push to main is disabled in this fork.
+  # Manual dispatch / workflow_call only, and the job-level
+  # `github.repository` guard keeps it inert outside the upstream repo.
+  # push:
+  #   branches: [main]
+  #   paths:
+  #     - "donut-sync/**"
   workflow_call:
     inputs:
       tag:

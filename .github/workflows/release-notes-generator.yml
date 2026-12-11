@@ -1,10 +1,14 @@
 name: Generate Release Notes
 
+# FORK NOTE (independent product line): automatic chaining off the Release
+# workflow is disabled in this fork. Manual dispatch only; the job-level
+# `github.repository` guard below keeps it inert outside the upstream repo.
 on:
-  workflow_run:
-    workflows: ["Release"]
-    types:
-      - completed
+  # workflow_run:
+  #   workflows: ["Release"]
+  #   types:
+  #     - completed
+  workflow_dispatch: {}
 
 permissions:
   contents: write

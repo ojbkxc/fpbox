@@ -16,16 +16,20 @@ on:
       - "src-tauri/tauri.conf.json"
       - "src-tauri/Cargo.toml"
       - "src-tauri/donutbrowser.desktop"
-  push:
-    branches:
-      - main
-    paths:
-      - "packaging/**"
-      - "snap/**"
-      - ".github/workflows/linux-packages.yml"
-      - "src-tauri/tauri.conf.json"
-      - "src-tauri/Cargo.toml"
-      - "src-tauri/donutbrowser.desktop"
+  # FORK NOTE (independent product line): automatic package build/publish on
+  # push to main is disabled in this fork. PR checks stay, and manual dispatch
+  # remains opt-in; publishing only happens when `release-tag` is supplied by a
+  # caller (upstream Release workflow is disabled in this fork too).
+  # push:
+  #   branches:
+  #     - main
+  #   paths:
+  #     - "packaging/**"
+  #     - "snap/**"
+  #     - ".github/workflows/linux-packages.yml"
+  #     - "src-tauri/tauri.conf.json"
+  #     - "src-tauri/Cargo.toml"
+  #     - "src-tauri/donutbrowser.desktop"
   workflow_call:
     inputs:
       release-tag:

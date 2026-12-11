@@ -1,9 +1,13 @@
 name: Rolling Release
 
+# FORK NOTE (independent product line): upstream's automatic `nightly` rolling
+# release is disabled in this fork. Run manually only if adopted by the
+# standalone release process.
 on:
-  push:
-    branches:
-      - main
+  # push:
+  #   branches:
+  #     - main
+  workflow_dispatch: {}
 
 # Serialize runs: the rolling `nightly` release is deleted and recreated at the
 # end of each run, and overlapping runs could interleave those steps (or leave

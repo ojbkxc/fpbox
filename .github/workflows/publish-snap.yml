@@ -7,12 +7,15 @@ on:
         description: "Release tag (e.g. v0.37.1). Leave empty for latest."
         required: false
         type: string
+  # FORK NOTE (independent product line): automatic chaining off the Release
+  # workflow is disabled in this fork. Manual dispatch only, and the job-level
+  # `github.repository` guard below keeps it inert outside the upstream repo.
   # Runs only the base branch's workflow file, checks out nothing, and reads
   # the release only through the API.
-  workflow_run: # zizmor: ignore[dangerous-triggers]
-    workflows: ["Release"]
-    types:
-      - completed
+  # workflow_run: # zizmor: ignore[dangerous-triggers]
+  #   workflows: ["Release"]
+  #   types:
+  #     - completed
 
 permissions:
   contents: read

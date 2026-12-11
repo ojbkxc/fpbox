@@ -1,9 +1,14 @@
 name: Release
 
+# FORK NOTE (independent product line): this is upstream's official release
+# pipeline. Automatic tag-push triggering is disabled in this fork so it cannot
+# accidentally publish releases. Re-enable deliberately (or replace with the
+# standalone release process) before cutting real releases.
 on:
-  push:
-    tags:
-      - "v*"
+  # push:
+  #   tags:
+  #     - "v*"
+  workflow_dispatch: {}
 
 # A tag is released once. A second push of the same tag waits for the first.
 concurrency:
