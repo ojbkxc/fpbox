@@ -293,6 +293,13 @@ pub struct AppSettings {
   pub first_launch_timestamp: Option<u64>, // Unix epoch seconds when app was first launched
   #[serde(default)]
   pub commercial_trial_acknowledged: bool, // Has user dismissed the trial expiration modal
+  /// Community (self-hosted) mode: a signed-out install gets the capabilities
+  /// this app implements locally, without a Donut cloud account. Server-sent
+  /// entitlements still win whenever an account is signed in. Ships ON in this
+  /// fork; set `false` to restore upstream gating exactly. The resolution
+  /// itself lives in `cloud_auth::entitlements()`; see docs/entitlement-gates.md.
+  #[serde(default = "default_community_mode")]
+  pub community_mode: bool,
   /// Let Donut cloud drive this installation's MCP tools over an outbound
   /// bridge, so an agent on the website can control this browser.
   ///
@@ -564,6 +571,14 @@ fn default_system_notifications() -> bool {
   true
 }
 
+/// Community mode ships ON in this fork. A settings file written by upstream
+/// has no `community_mode` key and must read as ON here: the fork's capability
+/// model is the point of the build, and the field exists so it can be reverted,
+/// not to make it opt-in.
+fn default_community_mode() -> bool {
+  true
+}
+
 pub const DEFAULT_TRASH_RETENTION_DAYS: u32 = 30;
 /// The longest retention the Settings page offers.
 pub const MAX_TRASH_RETENTION_DAYS: u32 = 90;
@@ -623,6 +638,7 @@ impl Default for AppSettings {
       sync_source: None,
       first_launch_timestamp: None,
       commercial_trial_acknowledged: false,
+      community_mode: default_community_mode(),
       mcp_remote_enabled: false,
       mcp_remote_key: None,
       mcp_remote_key_id: None,
@@ -963,6 +979,14 @@ impl SettingsManager {
     settings.sync_server_url = url;
     self.save_settings(&settings)
   }
+}
+
+#[tauri::command]
+pub fn get_community_mode() -> bool {
+  SettingsManager::instance()
+    .load_settings()
+    .map(|settings| settings.community_mode)
+    .unwrap_or_else(|_| default_community_mode())
 }
 
 #[tauri::command]
@@ -1755,6 +1779,20 @@ mod tests {
     let (_manager, _temp_dir, _guard) = create_test_settings_manager();
   }
 
+  #[test]
+  fn community_mode_ships_on_and_reads_on_from_an_upstream_file() {
+    assert!(AppSettings::default().community_mode);
+    // A settings file written by upstream carries no key; the fork's default
+    // is ON for it, or every upgraded install would silently revert.
+    let from_upstream: AppSettings =
+      serde_json::from_str("{}").expect("an empty settings file deserializes");
+    assert!(from_upstream.community_mode);
+    // The one switch that restores upstream behavior.
+    let off: AppSettings =
+      serde_json::from_str(r#"{"community_mode": false}"#).expect("explicit off deserializes");
+    assert!(!off.community_mode);
+  }
+
   const HOUR: u64 = 60 * 60;
   const DAY: u64 = 24 * HOUR;
   /// A UTC midnight.
@@ -2299,6 +2337,7 @@ mod tests {
       sync_source: None,
       first_launch_timestamp: None,
       commercial_trial_acknowledged: false,
+      community_mode: default_community_mode(),
       mcp_remote_enabled: false,
       mcp_remote_key: None,
       mcp_remote_key_id: None,

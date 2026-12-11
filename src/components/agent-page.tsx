@@ -8,6 +8,7 @@ import {
 } from "@/components/agent-chat/workspace";
 import { SetupPanel } from "@/components/agent-console-parts";
 import { AgentShell } from "@/components/agent-shell";
+import { CommunityNotice } from "@/components/community-notice";
 import {
   ConnectedAgentsNav,
   ConnectedAgentsPane,
@@ -101,6 +102,7 @@ export function AgentPage({
           title={t("agent.setup.signedOutTitle")}
           body={t("agent.setup.signedOutBody")}
         >
+          <CommunityNotice />
           <Button
             size="sm"
             className="h-8 rounded-lg text-xs"

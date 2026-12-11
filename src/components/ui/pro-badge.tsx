@@ -2,6 +2,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { FOCUS_RING } from "@/components/ui/focus-ring";
+import { isCommunityMode } from "@/lib/entitlements";
 import { PRICING_URL } from "@/lib/plan-labels";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +16,11 @@ const BADGE_CLASS =
 /**
  * Marks a feature of the paid plans. On its own it opens the plans page;
  * inside another control (a menu item, an option) it is only a label.
+ *
+ * In community mode the plans page sells nothing this build can grant, and
+ * every badge here guards a feature that needs the official Donut cloud
+ * (remote hosts, the agent, the Wayfern plan token), so the badge becomes a
+ * non-interactive "Cloud" label whose tooltip says why.
  */
 export function ProBadge({ className }: { className?: string }) {
   const { t } = useTranslation();
@@ -24,6 +30,19 @@ export function ProBadge({ className }: { className?: string }) {
   useLayoutEffect(() => {
     setNested(Boolean(ref.current?.parentElement?.closest(INTERACTIVE_PARENT)));
   }, []);
+
+  if (isCommunityMode()) {
+    return (
+      <span
+        ref={ref}
+        data-slot="pro-badge"
+        title={t("community.officialCloudOnly")}
+        className={cn(BADGE_CLASS, "cursor-help", className)}
+      >
+        {t("community.badge")}
+      </span>
+    );
+  }
 
   if (nested) {
     return (

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { GoPlus } from "react-icons/go";
 import { LuArrowUpRight, LuCloud, LuCookie, LuSearch } from "react-icons/lu";
+import { CommunityNotice } from "@/components/community-notice";
 import {
   CookieBotActivity,
   type RunFilter,
@@ -471,6 +472,7 @@ function LockedState({ onOpenSignIn }: { onOpenSignIn?: () => void }) {
       <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
         {t("cookieBot.locked.hint")}
       </p>
+      <CommunityNotice className="max-w-sm" />
       <div className="mt-1 flex flex-wrap justify-center gap-2">
         <Button
           size="sm"

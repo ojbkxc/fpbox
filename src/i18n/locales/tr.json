@@ -5483,5 +5483,9 @@
       "stoppedLateKept": "{{name}} zaten oluşturulmuştu ve silinemedi",
       "downloadFailed": "Wayfern indirmesi durdu, bu yüzden {{name}} oluşturulmadı"
     }
+  },
+  "community": {
+    "badge": "Cloud",
+    "officialCloudOnly": "This feature needs the official Donut cloud service and is unavailable in this community build. Local features keep working without signing in."
   }
 }

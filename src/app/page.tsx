@@ -389,10 +389,14 @@ export default function Home() {
     user: cloudUser,
     loggedInAt: cloudLoggedInAt,
     isLoading: cloudAuthLoading,
+    communityMode,
   } = useCloudAuth();
   const crossOsUnlocked = getEntitlements(cloudUser).crossOsFingerprints;
   // Shown once when the commercial trial runs out; modal, so it goes first.
+  // Not in community mode: this build sells nothing, so a trial-expired sale
+  // pitch would describe a product the install cannot buy into.
   const commercialTrialModalOpen =
+    !communityMode &&
     !termsLoading &&
     termsAccepted === true &&
     trialStatus?.type === "Expired" &&

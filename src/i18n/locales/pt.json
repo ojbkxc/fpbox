@@ -5539,5 +5539,9 @@
       "stoppedLateKept": "{{name}} já estava criado e não pôde ser excluído",
       "downloadFailed": "O download do Wayfern parou, então {{name}} não foi criado"
     }
+  },
+  "community": {
+    "badge": "Cloud",
+    "officialCloudOnly": "This feature needs the official Donut cloud service and is unavailable in this community build. Local features keep working without signing in."
   }
 }

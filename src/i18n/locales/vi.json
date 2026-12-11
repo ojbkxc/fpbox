@@ -5483,5 +5483,9 @@
       "stoppedLateKept": "{{name}} đã được tạo và không thể xóa",
       "downloadFailed": "Quá trình tải Wayfern đã dừng, nên {{name}} chưa được tạo"
     }
+  },
+  "community": {
+    "badge": "Cloud",
+    "officialCloudOnly": "This feature needs the official Donut cloud service and is unavailable in this community build. Local features keep working without signing in."
   }
 }

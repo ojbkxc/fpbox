@@ -5483,5 +5483,9 @@
       "stoppedLateKept": "{{name}} はすでに作成されており、削除できませんでした",
       "downloadFailed": "Wayfern のダウンロードが停止したため、{{name}} は作成されませんでした"
     }
+  },
+  "community": {
+    "badge": "Cloud",
+    "officialCloudOnly": "This feature needs the official Donut cloud service and is unavailable in this community build. Local features keep working without signing in."
   }
 }

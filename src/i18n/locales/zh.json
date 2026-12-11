@@ -5483,5 +5483,9 @@
       "stoppedLateKept": "{{name}} 已创建，且无法删除",
       "downloadFailed": "Wayfern 下载已停止，因此 {{name}} 未创建"
     }
+  },
+  "community": {
+    "badge": "云端",
+    "officialCloudOnly": "该功能依赖 Donut 官方云服务，社区版不可用；本地功能无需登录即可使用。"
   }
 }

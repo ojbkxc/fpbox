@@ -16,6 +16,8 @@ export interface AppSettings extends SoundFields {
   api_enabled: boolean;
   api_port: number;
   api_token?: string;
+  /** Community mode; read by `get_community_mode`, echoed back on saves. */
+  community_mode?: boolean;
   disable_auto_updates?: boolean;
   keep_decrypted_profiles_in_ram?: boolean;
   fingerprint_gate_disabled?: boolean;

@@ -328,11 +328,12 @@ use downloaded_browsers_registry::{
 use downloader::{cancel_download, download_browser};
 
 use settings_manager::{
-  complete_onboarding, dismiss_window_resize_warning, get_app_settings, get_onboarding_completed,
-  get_sync_settings, get_system_info, get_system_language, get_table_preferences, get_tips_state,
-  get_window_resize_warning_dismissed, mark_tip_seen, note_tip_feature_used, observe_cloud_plan,
-  open_log_directory, read_log_files, release_inline_tip, save_app_settings, save_sync_settings,
-  save_table_preferences, set_tips_auto_show, show_inline_tip,
+  complete_onboarding, dismiss_window_resize_warning, get_app_settings, get_community_mode,
+  get_onboarding_completed, get_sync_settings, get_system_info, get_system_language,
+  get_table_preferences, get_tips_state, get_window_resize_warning_dismissed, mark_tip_seen,
+  note_tip_feature_used, observe_cloud_plan, open_log_directory, read_log_files,
+  release_inline_tip, save_app_settings, save_sync_settings, save_table_preferences,
+  set_tips_auto_show, show_inline_tip,
 };
 
 use sync::{
@@ -3624,6 +3625,7 @@ pub fn run_with_builder(
       network_capture::get_network_request,
       rename_profile,
       get_app_settings,
+      get_community_mode,
       settings_manager::set_interface_zoom,
       main_window::main_window_ready,
       save_app_settings,

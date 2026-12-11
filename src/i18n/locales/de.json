@@ -5483,5 +5483,9 @@
       "stoppedLateKept": "{{name}} war schon erstellt und konnte nicht gelöscht werden",
       "downloadFailed": "Der Wayfern-Download wurde beendet, daher wurde {{name}} nicht erstellt"
     }
+  },
+  "community": {
+    "badge": "Cloud",
+    "officialCloudOnly": "This feature needs the official Donut cloud service and is unavailable in this community build. Local features keep working without signing in."
   }
 }

@@ -30,7 +30,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { translateBackendError } from "@/lib/backend-errors";
-import { effectivePlanOf } from "@/lib/entitlements";
+import { effectivePlanOf, isCommunityMode } from "@/lib/entitlements";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
 import type { SyncServerCheck, SyncSettings, SyncSourceState } from "@/types";
@@ -166,7 +166,9 @@ export function SyncConfigDialog({
     }
   }, [isOpen, loadSettings]);
 
-  // Auto-select the appropriate tab based on connection state
+  // Auto-select the appropriate tab based on connection state. A signed-out
+  // community install lands on the self-hosted tab: its backup path is a
+  // donut-sync server it runs itself, not a Donut cloud account.
   useEffect(() => {
     if (isCloudLoading) return;
     if (isLoggedIn) {
@@ -174,7 +176,7 @@ export function SyncConfigDialog({
     } else if (serverUrl && token) {
       setActiveTab("self-hosted");
     } else {
-      setActiveTab("cloud");
+      setActiveTab(isCommunityMode() ? "self-hosted" : "cloud");
     }
   }, [isCloudLoading, isLoggedIn, serverUrl, token]);
 

@@ -248,6 +248,82 @@ fn derive_entitlements(
   }
 }
 
+/// The capability set a signed-out install works with in community mode:
+/// exactly what this app implements locally, and nothing that needs Donut's
+/// own infrastructure.
+///
+/// Off, deliberately and honestly:
+/// - `cross_os_fingerprints`: the Wayfern engine checks a cloud plan token
+///   before it applies a non-native OS identity; no local flag can grant it.
+/// - `cookie_bot`, `remote_interactive`, `remote_control`: schedules run on
+///   Donut's hosts, and the desktop calls the cloud API to lease them.
+/// - `team_collaboration`: teams exist only on Donut cloud.
+/// - `scheduled_automation`, `agent`, `agent_integrations`: server-run agents
+///   and the rollout flags the server grants.
+/// - `cloud_backup`: profile backup in community mode goes through a
+///   self-hosted donut-sync server (`settings.sync_server_url` + SYNC_TOKEN),
+///   not through this flag; `sync::engine` already falls back to it.
+///
+/// `profile_limit` stays 0: nothing in the client enforces a profile count,
+/// and the Wayfern engine's own creation allowance is keyed to the cloud token
+/// it was launched with. Nothing here fakes a token or an entitlement the
+/// server has not sent.
+fn community_entitlements() -> Entitlements {
+  Entitlements {
+    active: true,
+    browser_automation: true,
+    cross_os_fingerprints: false,
+    cloud_backup: false,
+    team_collaboration: false,
+    cookie_bot: false,
+    remote_interactive: false,
+    remote_control: false,
+    scheduled_automation: false,
+    agent: false,
+    agent_integrations: false,
+    profile_limit: 0,
+    requests_per_hour: DEFAULT_REQUESTS_PER_HOUR,
+    remote_browser_hours: 0,
+  }
+}
+
+/// Whether this install runs in community mode. Read once from settings and
+/// remembered: the gates that call it run per automation request, and the
+/// settings file must not be parsed on that path. Changing the key therefore
+/// takes effect on the next start — the same as most settings.
+/// `0` = not read yet, `1` = on, `2` = off.
+static COMMUNITY_MODE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+fn community_mode_enabled() -> bool {
+  use std::sync::atomic::Ordering;
+  match COMMUNITY_MODE.load(Ordering::Relaxed) {
+    1 => true,
+    2 => false,
+    _ => {
+      let enabled = SettingsManager::instance()
+        .load_settings()
+        .map(|settings| settings.community_mode)
+        .unwrap_or(true);
+      COMMUNITY_MODE.store(if enabled { 1 } else { 2 }, Ordering::Relaxed);
+      enabled
+    }
+  }
+}
+
+/// Resolve the effective entitlement set.
+///
+/// A session's entitlements — server-sent, or derived from the plan fields it
+/// sent — always win verbatim; community mode never edits or augments them,
+/// so the login and subscription paths behave exactly as upstream. Only a
+/// signed-out install in community mode gets the community set.
+fn resolve_entitlements(server: Option<Entitlements>, community: bool) -> Option<Entitlements> {
+  match server {
+    Some(entitlements) => Some(entitlements),
+    None if community => Some(community_entitlements()),
+    None => None,
+  }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CloudUser {
   pub id: String,
@@ -1377,10 +1453,23 @@ impl CloudAuthManager {
     state.is_some()
   }
 
-  /// Resolve this session's entitlements (server-sent or locally derived).
+  /// Resolve this session's effective entitlements.
+  ///
+  /// Signed in, this is whatever the server said (or the local mirror of its
+  /// plan matrix for older payloads) — community mode never touches it. Signed
+  /// out in community mode it is [`community_entitlements`]; signed out with
+  /// community mode off it is `None`, exactly as upstream.
   pub async fn entitlements(&self) -> Option<Entitlements> {
-    let state = self.state.lock().await;
-    state.as_ref().map(|auth| auth.user.entitlements())
+    let server = {
+      let state = self.state.lock().await;
+      state.as_ref().map(|auth| auth.user.entitlements())
+    };
+    // A session's set wins before community mode is even consulted, so the
+    // settings file is not read on the signed-in hot path.
+    if server.is_some() {
+      return server;
+    }
+    resolve_entitlements(None, community_mode_enabled())
   }
 
   /// Account is in a paid/active state. Used for the "any active plan" gates
@@ -1399,8 +1488,15 @@ impl CloudAuthManager {
   /// Reads the entitlement directly rather than going through
   /// `can_use_browser_automation`, whose e2e override would send the browser
   /// suite off to the live API for a token it already has as a test value.
+  ///
+  /// A signed-in session only: the Wayfern token is issued by the official
+  /// API, so community mode (signed out) must never claim an entitlement to
+  /// request one.
   pub async fn is_entitled_to_wayfern_token(&self) -> bool {
-    self.entitlements().await.is_some_and(|e| e.active)
+    let state = self.state.lock().await;
+    state
+      .as_ref()
+      .is_some_and(|auth| auth.user.entitlements().active)
   }
 
   /// Non-async version that uses try_lock, defaults to false if lock can't be acquired.
@@ -1496,9 +1592,14 @@ impl CloudAuthManager {
       }
     }
 
-    let state = self.get_user().await?;
-    let limit = state.user.entitlements().requests_per_hour;
-    (limit > 0).then_some((state.user.id, limit as u64))
+    if let Some(state) = self.get_user().await {
+      let limit = state.user.entitlements().requests_per_hour;
+      return (limit > 0).then_some((state.user.id, limit as u64));
+    }
+    // Signed out in community mode: the local API and MCP are open, so keep
+    // the same per-hour guard they run under on a paid plan (`community` is a
+    // stable identity — there is no account id to key on).
+    community_mode_enabled().then_some(("community".to_string(), DEFAULT_REQUESTS_PER_HOUR as u64))
   }
 
   pub async fn is_fingerprint_os_allowed(&self, fingerprint_os: Option<&str>) -> bool {
@@ -2921,5 +3022,62 @@ mod tests {
       assert!(body.contains(".usable_access_token()"), "{owner}");
       assert!(body.contains("refresh_after_rejection("), "{owner}");
     }
+  }
+
+  #[test]
+  fn community_mode_serves_locally_implemented_capabilities_only() {
+    let community = community_entitlements();
+    assert!(community.active);
+    assert!(
+      community.browser_automation,
+      "the local REST API and MCP drive profiles with in-process code"
+    );
+    assert!(
+      community.requests_per_hour > 0,
+      "the shared limiter must stay on, not degrade to unlimited"
+    );
+    assert_eq!(community.profile_limit, 0, "nothing local enforces a count");
+    for (name, flag) in [
+      ("cross_os_fingerprints", community.cross_os_fingerprints),
+      ("cloud_backup", community.cloud_backup),
+      ("team_collaboration", community.team_collaboration),
+      ("cookie_bot", community.cookie_bot),
+      ("remote_interactive", community.remote_interactive),
+      ("remote_control", community.remote_control),
+      ("scheduled_automation", community.scheduled_automation),
+      ("agent", community.agent),
+      ("agent_integrations", community.agent_integrations),
+    ] {
+      assert!(
+        !flag,
+        "{name} runs on Donut's own infrastructure and must stay off"
+      );
+    }
+  }
+
+  #[test]
+  fn a_signed_in_session_always_wins_over_community_mode() {
+    // A free account on the official cloud: the server (or its plan mirror)
+    // says nothing is active, and community mode must not overrule it.
+    let free = derive_entitlements("free", None, "active", 3);
+    let resolved = resolve_entitlements(Some(free), true).expect("the session's set");
+    assert!(!resolved.active);
+    assert!(!resolved.browser_automation);
+
+    // A paid account's set is returned verbatim, including what community
+    // mode would have refused (e.g. its cloud-backed cookie bot).
+    let pro = derive_entitlements("pro", Some("monthly"), "active", 20);
+    let resolved = resolve_entitlements(Some(pro), true).expect("the session's set");
+    assert!(resolved.active && resolved.cookie_bot && resolved.cloud_backup);
+
+    // Signed out: community mode decides.
+    assert!(
+      resolve_entitlements(None, true).is_some_and(|e| e.browser_automation),
+      "a signed-out community install gets the local set"
+    );
+    assert!(
+      resolve_entitlements(None, false).is_none(),
+      "community mode off restores upstream exactly"
+    );
   }
 }

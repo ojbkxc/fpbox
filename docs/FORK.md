@@ -100,3 +100,19 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 需整体替换为新仓库的目标与凭据，而不是简单删除守卫。
 
 > 注意：fork 仓库默认不运行 workflow；若在 GitHub 上手动启用 Actions，请先确认上述禁用未被撤销。
+
+## 7. 社区/自托管能力模式（entitlement 门控）
+
+本 fork 构建默认启用**社区模式**（`settings.json` → `community_mode`，默认 `true`）：未登录/无云状态不再把
+本地已实现的能力锁在官方云套餐后面，同时**不伪造任何官方云鉴权**。
+
+- 单一入口：后端 `cloud_auth.rs::entitlements()` / 前端 `src/lib/entitlements.ts::getEntitlements()`。
+  已登录时服务端下发的 entitlements 永远原样生效（社区模式不修改、不增补）；只有未登录安装拿到社区能力集。
+- 放开（本地实现）：本地 REST API / MCP 自动化（`browserAutomation`）与其限流（100 次/小时）。
+- 自托管：资料备份走官方支持自助部署的 `donut-sync/`（配置入口：同步设置 → Self-Hosted，
+  `sync_server_url` + `SYNC_TOKEN`），未登录即可用。
+- 保持关闭（只能官方云）：跨 OS 指纹（Wayfern 引擎凭官方 token 校验）、Cookie Bot、远程会话/远程控制、
+  团队、云端定时任务、agent 及其集成、云代理与设备管理。相关 UI 给出中英文提示（`community.*` i18n 键）。
+- 回退：把 `community_mode` 置 `false` 并重启即逐字节恢复上游门控，无需改代码。
+
+完整门控清单与三分类（本地可解锁 / 可自托管 / 只能官方云）见 [`docs/entitlement-gates.md`](entitlement-gates.md)。

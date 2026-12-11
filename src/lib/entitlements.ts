@@ -29,6 +29,45 @@ const NONE: Entitlements = {
   remoteBrowserHours: 0,
 };
 
+/**
+ * What a signed-out install works with in community mode (docs/entitlement-gates.md).
+ * Mirrors `community_entitlements()` in `src-tauri/src/cloud_auth.rs`: every
+ * capability this app implements locally, and nothing that needs Donut's own
+ * infrastructure. Keep the two in sync.
+ */
+const COMMUNITY: Entitlements = {
+  active: true,
+  browserAutomation: true,
+  crossOsFingerprints: false,
+  cloudBackup: false,
+  teamCollaboration: false,
+  cookieBot: false,
+  remoteInteractive: false,
+  remoteControl: false,
+  scheduledAutomation: false,
+  agent: false,
+  profileLimit: 0,
+  requestsPerHour: 100,
+  remoteBrowserHours: 0,
+};
+
+/**
+ * Community mode, as the backend reports it (`get_community_mode`). Off until
+ * the app has heard back, so an upstream build — where the backend answers
+ * `false` — never renders the community set even for one frame.
+ */
+let communityMode = false;
+
+/** Called once per app load by `useCloudAuth`; see `getEntitlements`. */
+export function setCommunityMode(enabled: boolean): void {
+  communityMode = enabled;
+}
+
+/** Whether this install resolves signed-out capabilities as community mode. */
+export function isCommunityMode(): boolean {
+  return communityMode;
+}
+
 // Mirror of the plan capability matrix the API resolves. Keep in sync — a new
 // plan must be declared here too, or it falls back to DEFAULT_PAID.
 const PLAN_CAPABILITIES: Record<string, Capabilities> = {
@@ -126,7 +165,7 @@ export function getEntitlements(
       remoteBrowserHours: server.remoteBrowserHours ?? 0,
     };
   }
-  if (!user) return NONE;
+  if (!user) return communityMode ? COMMUNITY : NONE;
 
   const active =
     user.plan !== "free" &&
