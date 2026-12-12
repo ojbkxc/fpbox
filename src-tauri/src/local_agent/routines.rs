@@ -467,8 +467,10 @@ pub fn record_report(run_id: &str, patch: &Value) -> Result<(), String> {
   Ok(())
 }
 
-/// Mark every run whose lease survived a previous process as interrupted, so
-/// a crash mid-run does not leave the profile blocked forever.
+/// Mark every run a previous process left in flight as interrupted, and free
+/// the profile leases it held. Batches do not survive a restart, so a pending
+/// or running row at startup belongs to a process that is gone — whether or
+/// not it managed to take the profile's lease.
 pub fn recover_stale() -> Result<(), String> {
   let mut connection = store::connect()?;
   let transaction = connection
@@ -478,8 +480,7 @@ pub fn recover_stale() -> Result<(), String> {
   let interrupted = transaction
     .execute(
       "UPDATE routine_runs SET status = 'failed', error = 'interrupted', finished_at = ?1
-       WHERE status IN ('pending', 'running')
-         AND id IN (SELECT run_id FROM active_runs)",
+       WHERE status IN ('pending', 'running')",
       params![now],
     )
     .map_err(|e| format!("mark interrupted local runs: {e}"))?;
@@ -724,10 +725,29 @@ mod tests {
     let (_dir, _data) = test_store();
     let routine = save(None, draft("Morning check", Some("30 9 * * 1-5"))).unwrap();
     start_runs(&routine.id, &["p1".to_string()], None).unwrap();
+    // A row whose profile was busy at claim time holds no lease, but a
+    // restart killed it just the same; it must not linger as pending.
+    insert_run_row(
+      "unleased-run",
+      &routine.id,
+      Some("batch-x"),
+      Some("p2"),
+      "pending",
+      None,
+      &store::now(),
+      None,
+    )
+    .unwrap();
     recover_stale().unwrap();
     let back = runs(&routine.id).unwrap();
     assert_eq!(back[0].status, "failed");
     assert_eq!(back[0].error.as_deref(), Some("interrupted"));
+    let unleased = back
+      .iter()
+      .find(|run| run.run_id == "unleased-run")
+      .expect("the unleased row is kept");
+    assert_eq!(unleased.status, "failed");
+    assert_eq!(unleased.error.as_deref(), Some("interrupted"));
     assert!(
       store::claim_active("p1", "probe").unwrap(),
       "the sweep freed the profile"
