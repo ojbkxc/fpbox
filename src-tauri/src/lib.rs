@@ -4214,12 +4214,6 @@ mod tests {
       // suite; the Integrations page mints and rotates but has no Forget
       // action yet.
       "forget_mcp_remote_credential",
-      // The relay pairing surface: the commands land with the backend slice
-      // and are wired into the Community services card by W5.4.
-      "local_relay_pair",
-      "local_relay_unpair",
-      "local_relay_status",
-      "local_relay_test",
       // Permanent deletes. The UI moves these entities to the trash; REST,
       // the E2E suites and sync tests still delete at once.
       "delete_stored_proxy",

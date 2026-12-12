@@ -307,6 +307,21 @@ export type BackendErrorCode =
   // local install off the official wire).
   | "LOCAL_AGENT_STEP_LIMIT"
   | "LOCAL_CAPABILITY_UNAVAILABLE"
+  // The install's own relay. Selection and pairing are separate: an enabled
+  // switch with no address, an address with no pairing, a refused code, a
+  // refused token and an unreachable host each ask the person to fix a
+  // different thing, so each keeps its own sentence.
+  | "LOCAL_RELAY_NOT_CONFIGURED"
+  | "LOCAL_RELAY_NOT_PAIRED"
+  | "LOCAL_RELAY_PAIRING_REFUSED"
+  | "LOCAL_RELAY_UNAUTHORIZED"
+  | "LOCAL_RELAY_UNREACHABLE"
+  | "LOCAL_RELAY_PROTOCOL"
+  | "LOCAL_RELAY_NO_HOST"
+  // The relay's refusals on the session plane, plus the one profile-side
+  // precondition a self-hosted session still shares with the official fleet.
+  | "LOCAL_REMOTE_SESSION_REFUSED"
+  | "LOCAL_REMOTE_REQUIRES_SYNC"
   // The local bot drives a real Wayfern instance; a profile of another browser
   // has no CDP endpoint to warm.
   | "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN"
@@ -1199,6 +1214,24 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.localAgentStepLimit");
     case "LOCAL_CAPABILITY_UNAVAILABLE":
       return t("backendErrors.localCapabilityUnavailable");
+    case "LOCAL_RELAY_NOT_CONFIGURED":
+      return t("backendErrors.localRelayNotConfigured");
+    case "LOCAL_RELAY_NOT_PAIRED":
+      return t("backendErrors.localRelayNotPaired");
+    case "LOCAL_RELAY_PAIRING_REFUSED":
+      return t("backendErrors.localRelayPairingRefused");
+    case "LOCAL_RELAY_UNAUTHORIZED":
+      return t("backendErrors.localRelayUnauthorized");
+    case "LOCAL_RELAY_UNREACHABLE":
+      return t("backendErrors.localRelayUnreachable");
+    case "LOCAL_RELAY_PROTOCOL":
+      return t("backendErrors.localRelayProtocol");
+    case "LOCAL_RELAY_NO_HOST":
+      return t("backendErrors.localRelayNoHost");
+    case "LOCAL_REMOTE_SESSION_REFUSED":
+      return t("backendErrors.localRemoteSessionRefused");
+    case "LOCAL_REMOTE_REQUIRES_SYNC":
+      return t("backendErrors.localRemoteRequiresSync");
     case "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN":
       return t("backendErrors.cookieBotLocalRequiresWayfern");
     case "COOKIE_BOT_LOCAL_TEMPLATE_UNSUPPORTED":

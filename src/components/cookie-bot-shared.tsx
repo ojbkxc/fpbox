@@ -22,6 +22,7 @@ import {
 } from "react-icons/lu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LocalBadge } from "@/components/ui/local-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Tooltip,
@@ -1054,6 +1055,27 @@ export function RemoteHoursMeter({
 }) {
   const { t } = useTranslation();
   const reduceMotion = useReducedMotion();
+  // This install's own relay meters nothing, so there is no ratio to draw. The
+  // inline variant has no room for the sentence and simply renders nothing.
+  if (quota?.unlimited) {
+    if (variant === "inline") return null;
+    return (
+      <div
+        data-slot="remote-hours-meter"
+        data-unlimited="true"
+        className={cn(
+          "flex w-44 items-center gap-2",
+          variant === "full" && "w-full",
+          className,
+        )}
+      >
+        <LocalBadge />
+        <span className="text-xs text-muted-foreground">
+          {t("cookieBot.hours.unlimitedLocal")}
+        </span>
+      </div>
+    );
+  }
   const granted = quota?.granted_hours ?? 0;
   const used = quota?.used_hours ?? 0;
   const remaining = quota?.remaining_hours ?? 0;

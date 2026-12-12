@@ -1760,7 +1760,8 @@
       "runRemote": "Chạy {{name}} trên đám mây",
       "moreActions": "Thao tác khác cho {{name}}",
       "close": "Đóng chi tiết của {{name}}",
-      "copyId": "Sao chép ID của {{name}}"
+      "copyId": "Sao chép ID của {{name}}",
+      "runRemoteLocal": "Chạy {{name}} trên máy chủ tự lưu trữ của bạn"
     },
     "runningBanner": "Dừng hồ sơ để chỉnh sửa.",
     "debug": {
@@ -2457,7 +2458,8 @@
       "askAgent": "Hỏi tác tử",
       "showWindow": "Hiện cửa sổ",
       "pin": "Ghim",
-      "unpin": "Bỏ ghim"
+      "unpin": "Bỏ ghim",
+      "runRemoteLocal": "Chạy trên máy chủ tự lưu trữ của bạn"
     },
     "emptyGroupTitle": "Nhóm này đang trống",
     "emptyGroupHint": "Tạo một hồ sơ trong nhóm này hoặc chuyển các hồ sơ hiện có vào đây.",
@@ -3013,7 +3015,16 @@
     "cookieBotLocalRequiresWayfern": "Cookie Bot cục bộ chỉ hoạt động với hồ sơ Wayfern.",
     "cookieBotLocalTemplateUnsupported": "Danh sách trang tích hợp không khả dụng ở chế độ cục bộ. Hãy dùng danh sách của bạn hoặc danh sách đã lưu.",
     "cookieBotInvalidTemplate": "Danh sách đã lưu này không dùng được. Hãy đặt tên và ít nhất một trang hợp lệ.",
-    "cookieBotTemplateNotFound": "Danh sách đã lưu đó không còn nữa. Hãy chọn danh sách khác."
+    "cookieBotTemplateNotFound": "Danh sách đã lưu đó không còn nữa. Hãy chọn danh sách khác.",
+    "localRelayNotConfigured": "Bản cài này chưa cấu hình địa chỉ relay.",
+    "localRelayNotPaired": "Bản cài này chưa ghép nối với relay của nó.",
+    "localRelayPairingRefused": "Relay đã từ chối mã ghép nối đó.",
+    "localRelayUnauthorized": "Relay đã từ chối token ghép nối của bản cài này.",
+    "localRelayUnreachable": "Relay không phản hồi.",
+    "localRelayProtocol": "Relay trả về nội dung mà bản dựng này không đọc được.",
+    "localRelayNoHost": "Chưa có máy chủ nào được đăng ký trên relay.",
+    "localRemoteSessionRefused": "Relay đã từ chối yêu cầu phiên.",
+    "localRemoteRequiresSync": "Phiên từ xa tự lưu trữ cần đồng bộ đám mây cho hồ sơ này."
   },
   "rail": {
     "profiles": "Profile",
@@ -3467,7 +3478,8 @@
       "estimate": "Khoảng {{hours}} giờ mỗi tuần · còn {{remaining}} giờ trong chu kỳ này",
       "estimateOverBudget": "Cần khoảng {{hours}} giờ mỗi tuần, chỉ còn {{remaining}} giờ",
       "estimateOnly": "Khoảng {{hours}} giờ mỗi tuần",
-      "left": "Còn {{hours}} giờ"
+      "left": "Còn {{hours}} giờ",
+      "unlimitedLocal": "Không giới hạn trên relay của bạn"
     },
     "enrolled": {
       "columnProfile": "Hồ sơ",
@@ -5567,7 +5579,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "Chạy Cookie Bot cục bộ ẩn cửa sổ",
-      "cookieBotHeadlessDescription": "Cookie Bot cục bộ mở mỗi hồ sơ trong cửa sổ ẩn theo mặc định. Tắt tùy chọn này để theo dõi các lần chạy, đổi lại cửa sổ trình duyệt sẽ hiện trên màn hình trong suốt mỗi lần chạy."
+      "cookieBotHeadlessDescription": "Cookie Bot cục bộ mở mỗi hồ sơ trong cửa sổ ẩn theo mặc định. Tắt tùy chọn này để theo dõi các lần chạy, đổi lại cửa sổ trình duyệt sẽ hiện trên màn hình trong suốt mỗi lần chạy.",
+      "relayTitle": "Ghép nối relay",
+      "relayDescription": "Ghép nối bản cài này với relay ở trên. Quá trình ghép nối đổi mã dùng một lần từ trang quản trị relay lấy một token được niêm phong trên máy tính này.",
+      "relayStatusUnconfigured": "Hãy nhập địa chỉ relay ở trên trước.",
+      "relayStatusNotPaired": "Chưa ghép nối với {{url}}.",
+      "relayStatusPaired": "Đã ghép nối với {{name}}.",
+      "relayCode": "Mã ghép nối",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "Tên thiết bị",
+      "relayDeviceNamePlaceholder": "Tên máy tính này",
+      "relayPair": "Ghép nối",
+      "relayPairing": "Đang ghép nối…",
+      "relayUnpair": "Bỏ ghép nối",
+      "relayTest": "Kiểm tra relay",
+      "relayTesting": "Đang kiểm tra…",
+      "relayPaired": "Đã ghép nối với relay",
+      "relayUnpaired": "Đã bỏ ghép nối",
+      "relayTestOk": "Relay phản hồi trong {{ms}} ms",
+      "relayTestFailed": "Không có phản hồi: {{detail}}",
+      "relayHosts": "Có {{count}} máy chủ khả dụng",
+      "relayHostsUnknown": "Không rõ số lượng máy chủ",
+      "relayPairingField": "ghép nối relay",
+      "relayHealthOk": "Relay có thể truy cập"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5584,6 +5618,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "Tự lưu trữ"
   }
 }

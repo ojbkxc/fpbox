@@ -8,11 +8,13 @@ import {
   LuMonitor,
   LuTriangleAlert,
 } from "react-icons/lu";
+import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { MOTION_EASE_OUT } from "@/lib/motion";
 import type { RemoteHandoffState } from "@/lib/remote-sessions";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
+import { LocalBadge } from "./ui/local-badge";
 
 interface ProfileHandoffStatusProps {
   profileId: string;
@@ -31,6 +33,7 @@ export function ProfileHandoffStatus({
 }: ProfileHandoffStatusProps) {
   const { t } = useTranslation();
   const motionAllowed = useMotionAllowed();
+  const localRemote = useLocalCapabilityReady("remoteSession");
   const [observed, setObserved] = useState({
     profileId,
     state,
@@ -97,11 +100,12 @@ export function ProfileHandoffStatus({
           <p
             role="status"
             className={cn(
-              "text-sm font-medium",
+              "flex items-center gap-2 text-sm font-medium",
               failed && "text-destructive-text",
             )}
           >
             {label}
+            {localRemote && state === "running" && <LocalBadge />}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {failed

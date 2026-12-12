@@ -1782,7 +1782,8 @@
       "runRemote": "Запустить {{name}} в облаке",
       "moreActions": "Другие действия для {{name}}",
       "close": "Закрыть сведения о {{name}}",
-      "copyId": "Скопировать ID {{name}}"
+      "copyId": "Скопировать ID {{name}}",
+      "runRemoteLocal": "Запустить {{name}} на вашем хосте"
     },
     "runningBanner": "Остановите профиль, чтобы изменить его.",
     "debug": {
@@ -2495,7 +2496,8 @@
       "askAgent": "Спросить агента",
       "showWindow": "Показать окно",
       "pin": "Закрепить",
-      "unpin": "Открепить"
+      "unpin": "Открепить",
+      "runRemoteLocal": "Запустить на вашем хосте"
     },
     "emptyGroupTitle": "Эта группа пуста",
     "emptyGroupHint": "Создайте профиль в этой группе или переместите в неё существующие профили.",
@@ -3053,7 +3055,16 @@
     "cookieBotLocalRequiresWayfern": "Локальный Cookie Bot работает только с профилями Wayfern.",
     "cookieBotLocalTemplateUnsupported": "Встроенные списки сайтов локально недоступны. Используйте собственный или сохранённый список.",
     "cookieBotInvalidTemplate": "Этот сохранённый список нельзя использовать. Задайте имя и хотя бы один корректный сайт.",
-    "cookieBotTemplateNotFound": "Этот сохранённый список больше не существует. Выберите другой."
+    "cookieBotTemplateNotFound": "Этот сохранённый список больше не существует. Выберите другой.",
+    "localRelayNotConfigured": "Для этой установки не задан адрес релея.",
+    "localRelayNotPaired": "Эта установка ещё не сопряжена со своим релеем.",
+    "localRelayPairingRefused": "Релей отклонил этот код сопряжения.",
+    "localRelayUnauthorized": "Релей отклонил токен сопряжения этой установки.",
+    "localRelayUnreachable": "Релей не ответил.",
+    "localRelayProtocol": "Релей вернул ответ, который эта сборка не может разобрать.",
+    "localRelayNoHost": "На релее пока нет зарегистрированных хостов.",
+    "localRemoteSessionRefused": "Релей отклонил запрос сеанса.",
+    "localRemoteRequiresSync": "Самостоятельному удалённому сеансу нужна облачная синхронизация этого профиля."
   },
   "rail": {
     "profiles": "Профили",
@@ -3511,7 +3522,8 @@
       "estimate": "Около {{hours}} ч в неделю · осталось {{remaining}} ч в этом цикле",
       "estimateOverBudget": "Нужно около {{hours}} ч в неделю, осталось всего {{remaining}} ч",
       "estimateOnly": "Около {{hours}} ч в неделю",
-      "left": "Осталось {{hours}} ч"
+      "left": "Осталось {{hours}} ч",
+      "unlimitedLocal": "Неограниченно на вашем релее"
     },
     "enrolled": {
       "columnProfile": "Профиль",
@@ -5689,7 +5701,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "Запускать локальный Cookie Bot без окна",
-      "cookieBotHeadlessDescription": "Локальный Cookie Bot по умолчанию открывает каждый профиль в скрытом окне. Отключите, чтобы наблюдать за запусками — тогда окно браузера останется на экране на всё время запуска."
+      "cookieBotHeadlessDescription": "Локальный Cookie Bot по умолчанию открывает каждый профиль в скрытом окне. Отключите, чтобы наблюдать за запусками — тогда окно браузера останется на экране на всё время запуска.",
+      "relayTitle": "Сопряжение с релеем",
+      "relayDescription": "Сопрягите эту установку с релеем, указанным выше. При сопряжении одноразовый код со страницы администратора релея обменивается на токен, запечатанный на этом компьютере.",
+      "relayStatusUnconfigured": "Сначала укажите адрес релея выше.",
+      "relayStatusNotPaired": "Ещё нет сопряжения с {{url}}.",
+      "relayStatusPaired": "Сопряжено с {{name}}.",
+      "relayCode": "Код сопряжения",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "Имя устройства",
+      "relayDeviceNamePlaceholder": "Имя этого компьютера",
+      "relayPair": "Сопряжение",
+      "relayPairing": "Сопряжение…",
+      "relayUnpair": "Отменить сопряжение",
+      "relayTest": "Проверить релей",
+      "relayTesting": "Проверка…",
+      "relayPaired": "Сопряжено с релеем",
+      "relayUnpaired": "Сопряжение удалено",
+      "relayTestOk": "Релей ответил за {{ms}} мс",
+      "relayTestFailed": "Нет ответа: {{detail}}",
+      "relayHosts": "Доступно хостов: {{count}}",
+      "relayHostsUnknown": "Количество хостов неизвестно",
+      "relayPairingField": "сопряжение с релеем",
+      "relayHealthOk": "Релей доступен"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5706,6 +5740,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "Свой сервер"
   }
 }

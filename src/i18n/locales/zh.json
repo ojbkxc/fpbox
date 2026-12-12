@@ -1760,7 +1760,8 @@
       "runRemote": "在云端运行 {{name}}",
       "moreActions": "{{name}} 的更多操作",
       "close": "关闭 {{name}} 的详情",
-      "copyId": "复制 {{name}} 的 ID"
+      "copyId": "复制 {{name}} 的 ID",
+      "runRemoteLocal": "在自托管主机上运行 {{name}}"
     },
     "runningBanner": "停止该配置文件后才能编辑。",
     "debug": {
@@ -2457,7 +2458,8 @@
       "askAgent": "询问智能体",
       "showWindow": "显示窗口",
       "pin": "置顶",
-      "unpin": "取消置顶"
+      "unpin": "取消置顶",
+      "runRemoteLocal": "在自托管主机上运行"
     },
     "emptyGroupTitle": "此分组为空",
     "emptyGroupHint": "在此分组中创建配置文件，或将现有配置文件移到这里。",
@@ -3013,7 +3015,16 @@
     "cookieBotLocalRequiresWayfern": "本地 Cookie Bot 仅支持 Wayfern 配置文件。",
     "cookieBotLocalTemplateUnsupported": "内置站点列表在本地不可用。请使用自己的列表或已保存的列表。",
     "cookieBotInvalidTemplate": "该已保存列表不可用。请给它命名并至少添加一个有效站点。",
-    "cookieBotTemplateNotFound": "该已保存列表已不存在。请选择其他列表。"
+    "cookieBotTemplateNotFound": "该已保存列表已不存在。请选择其他列表。",
+    "localRelayNotConfigured": "本安装尚未配置 relay 地址。",
+    "localRelayNotPaired": "本安装尚未与 relay 配对。",
+    "localRelayPairingRefused": "relay 拒绝了这个配对码。",
+    "localRelayUnauthorized": "relay 拒绝了本安装的配对令牌。",
+    "localRelayUnreachable": "relay 没有响应。",
+    "localRelayProtocol": "relay 的响应此版本无法识别。",
+    "localRelayNoHost": "relay 上还没有注册主机。",
+    "localRemoteSessionRefused": "relay 拒绝了该会话请求。",
+    "localRemoteRequiresSync": "自托管远程会话需要为这个配置文件开启云同步。"
   },
   "rail": {
     "profiles": "配置文件",
@@ -3467,7 +3478,8 @@
       "estimate": "每周约 {{hours}} 小时 · 本周期还剩 {{remaining}} 小时",
       "estimateOverBudget": "每周约需 {{hours}} 小时，但只剩 {{remaining}} 小时",
       "estimateOnly": "每周约 {{hours}} 小时",
-      "left": "剩余 {{hours}} 小时"
+      "left": "剩余 {{hours}} 小时",
+      "unlimitedLocal": "自托管 relay 不限时"
     },
     "enrolled": {
       "columnProfile": "配置文件",
@@ -5567,7 +5579,29 @@
       "check": "立即检查",
       "checkDescription": "重新检查每个已启用能力的健康状态。只有状态为就绪时，能力才会真正开放。",
       "cookieBotHeadless": "本地 Cookie Bot 以隐藏窗口运行",
-      "cookieBotHeadlessDescription": "本地 Cookie Bot 默认在隐藏窗口中打开每个配置文件。关闭后可以观察运行过程，但每次运行期间浏览器窗口会留在桌面上。"
+      "cookieBotHeadlessDescription": "本地 Cookie Bot 默认在隐藏窗口中打开每个配置文件。关闭后可以观察运行过程，但每次运行期间浏览器窗口会留在桌面上。",
+      "relayTitle": "relay 配对",
+      "relayDescription": "将本安装与上面的 relay 配对。配对会用 relay 管理页生成的一次性代码换取一枚密封保存在本机的令牌。",
+      "relayStatusUnconfigured": "请先填写上面的 relay 地址。",
+      "relayStatusNotPaired": "尚未与 {{url}} 配对。",
+      "relayStatusPaired": "已与 {{name}} 配对。",
+      "relayCode": "配对码",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "设备名称",
+      "relayDeviceNamePlaceholder": "本机名称",
+      "relayPair": "配对",
+      "relayPairing": "配对中…",
+      "relayUnpair": "解除配对",
+      "relayTest": "测试 relay",
+      "relayTesting": "测试中…",
+      "relayPaired": "已与 relay 配对",
+      "relayUnpaired": "已解除配对",
+      "relayTestOk": "relay 已在 {{ms}} 毫秒内响应",
+      "relayTestFailed": "无响应：{{detail}}",
+      "relayHosts": "{{count}} 台主机可用",
+      "relayHostsUnknown": "主机数量未知",
+      "relayPairingField": "relay 配对",
+      "relayHealthOk": "relay 可达"
     },
     "local": {
       "cookieBot": "本地 Cookie Bot",
@@ -5584,6 +5618,7 @@
       "unavailable": "当前构建尚未包含本地实现",
       "degraded": "已配置，但当前不可用",
       "unreachable": "无法连接服务"
-    }
+    },
+    "localBadge": "自托管"
   }
 }

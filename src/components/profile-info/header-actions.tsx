@@ -126,7 +126,13 @@ export function useCanRunRemote(
 export function RunInCloudButton({ profile }: { profile: BrowserProfile }) {
   const { t } = useTranslation();
   const [starting, setStarting] = React.useState(false);
-  const label = t("profileInfo.aria.runRemote", { name: profile.name });
+  // The same gate that opened the button: when the session plane is this
+  // install's relay, the action says so instead of promising Donut cloud.
+  const local = useLocalCapabilityReady("remoteSession");
+  const label = t(
+    local ? "profileInfo.aria.runRemoteLocal" : "profileInfo.aria.runRemote",
+    { name: profile.name },
+  );
 
   const start = async () => {
     setStarting(true);
@@ -159,7 +165,13 @@ export function RunInCloudButton({ profile }: { profile: BrowserProfile }) {
           )}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{t("profileTable.menu.runRemote")}</TooltipContent>
+      <TooltipContent>
+        {t(
+          local
+            ? "profileTable.menu.runRemoteLocal"
+            : "profileTable.menu.runRemote",
+        )}
+      </TooltipContent>
     </Tooltip>
   );
 }

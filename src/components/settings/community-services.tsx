@@ -15,6 +15,7 @@ import type {
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LocalBadge } from "@/components/ui/local-badge";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import {
   checkLocalCapabilities,
@@ -32,6 +33,14 @@ import {
   type CapabilityState,
   type LocalCapabilityName,
 } from "@/lib/local-capabilities";
+import {
+  getLocalRelayStatus,
+  type LocalRelayStatus,
+  type LocalRelayTest,
+  pairLocalRelay,
+  testLocalRelay,
+  unpairLocalRelay,
+} from "@/lib/local-relay";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 
 const DEFAULTS: CommunityServicesSettings = {
@@ -84,6 +93,30 @@ const ENDPOINTS: Array<{ field: EndpointField; labelKey: string }> = [
   { field: "agent_llm_model", labelKey: "community.services.agentLlmModel" },
 ];
 
+/** A degraded state with a code this screen can name gets its own sentence. */
+const DEGRADED_ERROR_KEYS: Record<string, string> = {
+  LOCAL_CAPABILITY_UNAVAILABLE: "community.capability.unavailable",
+  LOCAL_RELAY_NO_HOST: "backendErrors.localRelayNoHost",
+  LOCAL_RELAY_UNAUTHORIZED: "backendErrors.localRelayUnauthorized",
+  LOCAL_RELAY_UNREACHABLE: "backendErrors.localRelayUnreachable",
+};
+
+/**
+ * Readable names for the fields a local capability can report missing. Only
+ * the relay names are translated; every other wave's tokens stay verbatim, as
+ * they always have.
+ */
+function missingFieldLabel(t: TFunction, field: string): string {
+  switch (field) {
+    case "relayUrl":
+      return t("community.services.relayUrl");
+    case "relayPairing":
+      return t("community.services.relayPairingField");
+    default:
+      return field;
+  }
+}
+
 function stateText(t: TFunction, state: CapabilityState): string {
   switch (state.state) {
     case "off":
@@ -92,11 +125,13 @@ function stateText(t: TFunction, state: CapabilityState): string {
       return t("community.capability.ready");
     case "needsSetup":
       return t("community.capability.missing", {
-        fields: state.missing.join(", "),
+        fields: state.missing
+          .map((field) => missingFieldLabel(t, field))
+          .join(", "),
       });
     case "degraded":
-      return state.code === "LOCAL_CAPABILITY_UNAVAILABLE"
-        ? t("community.capability.unavailable")
+      return DEGRADED_ERROR_KEYS[state.code]
+        ? t(DEGRADED_ERROR_KEYS[state.code])
         : t("community.capability.degraded");
     case "unreachable":
       return t("community.capability.unreachable");
@@ -136,6 +171,52 @@ export function CommunityServicesSettings({
     | { ok: false; detail: string }
     | null
   >(null);
+
+  // The relay card. Pairing answers with the stored status; the health answer
+  // is a cache the backend refreshes on demand, so this card never probes the
+  // relay by merely rendering.
+  const [relayStatus, setRelayStatus] = useState<LocalRelayStatus | null>(null);
+  const [pairCode, setPairCode] = useState("");
+  const [deviceName, setDeviceName] = useState("");
+  const [relayBusy, setRelayBusy] = useState<"pair" | "unpair" | "test" | null>(
+    null,
+  );
+  const [relayTest, setRelayTest] = useState<LocalRelayTest | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getLocalRelayStatus()
+      .then((status) => {
+        if (!cancelled) setRelayStatus(status);
+      })
+      .catch((error: unknown) => {
+        console.warn("Failed to read the relay pairing status:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // The relay address is autosaved after a short pause. Re-read the backend's
+  // view once that pause has passed, so "configured" follows the draft instead
+  // of the value from when the page opened.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the address is the trigger
+  useEffect(() => {
+    let cancelled = false;
+    const handle = setTimeout(() => {
+      getLocalRelayStatus()
+        .then((status) => {
+          if (!cancelled) setRelayStatus(status);
+        })
+        .catch(() => {
+          // The mount read already logged; a stale status is not worth a toast.
+        });
+    }, 500);
+    return () => {
+      cancelled = true;
+      clearTimeout(handle);
+    };
+  }, [services.relay_url]);
 
   useEffect(() => {
     let cancelled = false;
@@ -197,6 +278,88 @@ export function CommunityServicesSettings({
       setKeyBusy(null);
     }
   };
+
+  const pairRelay = async () => {
+    const code = pairCode.trim();
+    if (!code) return;
+    setRelayBusy("pair");
+    try {
+      setRelayStatus(await pairLocalRelay(code, deviceName));
+      setRelayTest(null);
+      setPairCode("");
+      showSuccessToast(t("community.services.relayPaired"));
+    } catch (error) {
+      showErrorToast(translateBackendError(t, error));
+    } finally {
+      setRelayBusy(null);
+    }
+  };
+
+  const unpairRelay = async () => {
+    setRelayBusy("unpair");
+    try {
+      setRelayStatus(await unpairLocalRelay());
+      setRelayTest(null);
+      showSuccessToast(t("community.services.relayUnpaired"));
+    } catch (error) {
+      showErrorToast(translateBackendError(t, error));
+    } finally {
+      setRelayBusy(null);
+    }
+  };
+
+  const testRelay = async () => {
+    setRelayBusy("test");
+    setRelayTest(null);
+    try {
+      const result = await testLocalRelay();
+      setRelayTest(result);
+      // The test also refreshes the cached health answer, so the status line
+      // and the receipt cannot disagree after one click.
+      setRelayStatus(await getLocalRelayStatus());
+    } catch (error) {
+      showErrorToast(translateBackendError(t, error));
+    } finally {
+      setRelayBusy(null);
+    }
+  };
+
+  const relayHealth = relayStatus?.health ?? null;
+  const relayStateText = !relayStatus
+    ? null
+    : !relayStatus.configured
+      ? t("community.services.relayStatusUnconfigured")
+      : !relayStatus.bound
+        ? t("community.services.relayStatusNotPaired", {
+            url: relayStatus.relayUrl ?? "",
+          })
+        : t("community.services.relayStatusPaired", {
+            name: relayStatus.relayName ?? relayStatus.relayUrl ?? "",
+          });
+  const relayHostsText =
+    relayHealth === null
+      ? null
+      : relayHealth.hosts === null
+        ? t("community.services.relayHostsUnknown")
+        : relayHealth.hosts === 0
+          ? t("backendErrors.localRelayNoHost")
+          : t("community.services.relayHosts", { count: relayHealth.hosts });
+  const relayHealthText =
+    relayHealth === null
+      ? null
+      : !relayHealth.reachable
+        ? t("backendErrors.localRelayUnreachable")
+        : relayHealth.authorized === false
+          ? t("backendErrors.localRelayUnauthorized")
+          : t("community.services.relayHealthOk");
+  const testHostsText =
+    relayTest === null
+      ? null
+      : relayTest.hosts === null
+        ? t("community.services.relayHostsUnknown")
+        : relayTest.hosts === 0
+          ? t("backendErrors.localRelayNoHost")
+          : t("community.services.relayHosts", { count: relayTest.hosts });
 
   const set = <K extends keyof CommunityServicesSettings>(
     field: K,
@@ -328,6 +491,129 @@ export function CommunityServicesSettings({
                     })
                   : t("community.services.agentLlmTestFailed", {
                       detail: keyTest.detail,
+                    })}
+              </p>
+            )}
+          </div>
+        </SettingBlock>
+      </SettingsCard>
+
+      <SettingsCard>
+        <SettingRow
+          slot="local-relay-title"
+          label={
+            <span className="flex items-center gap-2">
+              {t("community.services.relayTitle")}
+              {relayStatus?.bound && <LocalBadge />}
+            </span>
+          }
+          description={t("community.services.relayDescription")}
+        >
+          <span
+            data-slot="local-relay-state"
+            className="max-w-64 text-right text-xs text-muted-foreground"
+          >
+            {relayStateText}
+          </span>
+        </SettingRow>
+        <SettingBlock label={t("community.services.relayCode")}>
+          <div className="flex flex-col gap-2">
+            <Input
+              variant="soft"
+              value={pairCode}
+              disabled={signedIn || relayBusy !== null}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={t("community.services.relayCode")}
+              placeholder={t("community.services.relayCodePlaceholder")}
+              data-slot="local-relay-code"
+              onChange={(event) => setPairCode(event.target.value)}
+            />
+            <Input
+              variant="soft"
+              value={deviceName}
+              disabled={signedIn || relayBusy !== null}
+              autoComplete="off"
+              spellCheck={false}
+              aria-label={t("community.services.relayDeviceName")}
+              placeholder={t("community.services.relayDeviceNamePlaceholder")}
+              data-slot="local-relay-device-name"
+              onChange={(event) => setDeviceName(event.target.value)}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={
+                  signedIn ||
+                  relayBusy !== null ||
+                  !relayStatus?.configured ||
+                  !pairCode.trim()
+                }
+                data-slot="local-relay-pair"
+                onClick={() => void pairRelay()}
+              >
+                {relayBusy === "pair"
+                  ? t("community.services.relayPairing")
+                  : t("community.services.relayPair")}
+              </Button>
+              {relayStatus?.bound && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  disabled={signedIn || relayBusy !== null}
+                  data-slot="local-relay-unpair"
+                  onClick={() => void unpairRelay()}
+                >
+                  {t("community.services.relayUnpair")}
+                </Button>
+              )}
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={
+                  signedIn || relayBusy !== null || !relayStatus?.configured
+                }
+                data-slot="local-relay-test"
+                onClick={() => void testRelay()}
+              >
+                {relayBusy === "test"
+                  ? t("community.services.relayTesting")
+                  : t("community.services.relayTest")}
+              </Button>
+            </div>
+            {relayStatus?.bound && relayHealthText && (
+              <p
+                data-slot="local-relay-health"
+                className={
+                  relayHealth?.reachable && relayHealth.authorized !== false
+                    ? "text-xs text-muted-foreground"
+                    : "text-xs text-destructive-text"
+                }
+              >
+                {relayHealthText}
+                {relayHealth?.reachable &&
+                  relayHealth.authorized !== false &&
+                  relayHostsText && <> · {relayHostsText}</>}
+              </p>
+            )}
+            {relayTest && (
+              <p
+                data-slot="local-relay-test-result"
+                className={
+                  relayTest.reachable && relayTest.authorized !== false
+                    ? "text-xs text-muted-foreground"
+                    : "text-xs text-destructive-text"
+                }
+              >
+                {relayTest.reachable && relayTest.authorized !== false
+                  ? [t("community.services.relayTestOk", { ms: relayTest.ms })]
+                      .concat(testHostsText ? [testHostsText] : [])
+                      .join(" · ")
+                  : t("community.services.relayTestFailed", {
+                      detail: relayTest.error
+                        ? translateBackendError(t, relayTest.error)
+                        : t("backendErrors.localRelayUnreachable"),
                     })}
               </p>
             )}

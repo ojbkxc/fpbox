@@ -1771,7 +1771,8 @@
       "runRemote": "Ejecutar {{name}} en la nube",
       "moreActions": "Más acciones para {{name}}",
       "close": "Cerrar los detalles de {{name}}",
-      "copyId": "Copiar el ID de {{name}}"
+      "copyId": "Copiar el ID de {{name}}",
+      "runRemoteLocal": "Ejecutar {{name}} en tu host autoalojado"
     },
     "runningBanner": "Detén el perfil para editarlo.",
     "debug": {
@@ -2476,7 +2477,8 @@
       "askAgent": "Preguntar al agente",
       "showWindow": "Mostrar ventana",
       "pin": "Fijar",
-      "unpin": "Dejar de fijar"
+      "unpin": "Dejar de fijar",
+      "runRemoteLocal": "Ejecutar en tu host autoalojado"
     },
     "emptyGroupTitle": "Este grupo está vacío",
     "emptyGroupHint": "Crea un perfil en este grupo o mueve aquí perfiles existentes.",
@@ -3033,7 +3035,16 @@
     "cookieBotLocalRequiresWayfern": "El Cookie Bot local solo funciona con perfiles Wayfern.",
     "cookieBotLocalTemplateUnsupported": "Las listas de sitios integradas no están disponibles en local. Usa tu propia lista o una lista guardada.",
     "cookieBotInvalidTemplate": "Esa lista guardada no se puede usar. Ponle un nombre y al menos un sitio válido.",
-    "cookieBotTemplateNotFound": "Esa lista guardada ya no existe. Elige otra."
+    "cookieBotTemplateNotFound": "Esa lista guardada ya no existe. Elige otra.",
+    "localRelayNotConfigured": "Esta instalación no tiene configurada una dirección de relay.",
+    "localRelayNotPaired": "Esta instalación aún no está emparejada con su relay.",
+    "localRelayPairingRefused": "El relay rechazó ese código de emparejamiento.",
+    "localRelayUnauthorized": "El relay rechazó el token de emparejamiento de esta instalación.",
+    "localRelayUnreachable": "El relay no respondió.",
+    "localRelayProtocol": "El relay respondió algo que esta versión no puede leer.",
+    "localRelayNoHost": "Aún no hay ningún host registrado en el relay.",
+    "localRemoteSessionRefused": "El relay rechazó la solicitud de sesión.",
+    "localRemoteRequiresSync": "Una sesión remota autoalojada necesita sincronización en la nube para este perfil."
   },
   "rail": {
     "profiles": "Perfiles",
@@ -3488,7 +3499,8 @@
       "estimate": "Unas {{hours}} h por semana · quedan {{remaining}} h en este ciclo",
       "estimateOverBudget": "Necesita unas {{hours}} h por semana: solo quedan {{remaining}} h",
       "estimateOnly": "Unas {{hours}} h por semana",
-      "left": "Quedan {{hours}} h"
+      "left": "Quedan {{hours}} h",
+      "unlimitedLocal": "Sin límite en tu relay"
     },
     "enrolled": {
       "columnProfile": "Perfil",
@@ -5623,7 +5635,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "Ejecutar el Cookie Bot local de forma invisible",
-      "cookieBotHeadlessDescription": "El Cookie Bot local abre cada perfil en una ventana oculta de forma predeterminada. Desactívalo para observar las ejecuciones, a costa de una ventana del navegador en pantalla durante cada ejecución."
+      "cookieBotHeadlessDescription": "El Cookie Bot local abre cada perfil en una ventana oculta de forma predeterminada. Desactívalo para observar las ejecuciones, a costa de una ventana del navegador en pantalla durante cada ejecución.",
+      "relayTitle": "Emparejamiento del relay",
+      "relayDescription": "Empareja esta instalación con el relay indicado arriba. El emparejamiento canjea un código de un solo uso de la página de administración del relay por un token sellado en este ordenador.",
+      "relayStatusUnconfigured": "Primero indica la dirección del relay arriba.",
+      "relayStatusNotPaired": "Aún no está emparejado con {{url}}.",
+      "relayStatusPaired": "Emparejado con {{name}}.",
+      "relayCode": "Código de emparejamiento",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "Nombre del dispositivo",
+      "relayDeviceNamePlaceholder": "Nombre de este ordenador",
+      "relayPair": "Emparejar",
+      "relayPairing": "Emparejando…",
+      "relayUnpair": "Desemparejar",
+      "relayTest": "Probar relay",
+      "relayTesting": "Probando…",
+      "relayPaired": "Emparejado con el relay",
+      "relayUnpaired": "Emparejamiento eliminado",
+      "relayTestOk": "El relay respondió en {{ms}} ms",
+      "relayTestFailed": "Sin respuesta: {{detail}}",
+      "relayHosts": "{{count}} hosts disponibles",
+      "relayHostsUnknown": "Número de hosts no disponible",
+      "relayPairingField": "emparejamiento del relay",
+      "relayHealthOk": "Relay accesible"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5640,6 +5674,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "Autoalojado"
   }
 }

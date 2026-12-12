@@ -1771,7 +1771,8 @@
       "runRemote": "Exécuter {{name}} dans le cloud",
       "moreActions": "Plus d'actions pour {{name}}",
       "close": "Fermer les détails de {{name}}",
-      "copyId": "Copier l'ID de {{name}}"
+      "copyId": "Copier l'ID de {{name}}",
+      "runRemoteLocal": "Exécuter {{name}} sur votre hôte auto-hébergé"
     },
     "runningBanner": "Arrêtez le profil pour le modifier.",
     "debug": {
@@ -2476,7 +2477,8 @@
       "askAgent": "Demander à l’agent",
       "showWindow": "Afficher la fenêtre",
       "pin": "Épingler",
-      "unpin": "Désépingler"
+      "unpin": "Désépingler",
+      "runRemoteLocal": "Exécuter sur votre hôte auto-hébergé"
     },
     "emptyGroupTitle": "Ce groupe est vide",
     "emptyGroupHint": "Créez un profil dans ce groupe ou déplacez-y des profils existants.",
@@ -3033,7 +3035,16 @@
     "cookieBotLocalRequiresWayfern": "Le Cookie Bot local ne fonctionne qu'avec des profils Wayfern.",
     "cookieBotLocalTemplateUnsupported": "Les listes de sites intégrées ne sont pas disponibles en local. Utilisez votre propre liste ou une liste enregistrée.",
     "cookieBotInvalidTemplate": "Cette liste enregistrée est inutilisable. Donnez-lui un nom et au moins un site valide.",
-    "cookieBotTemplateNotFound": "Cette liste enregistrée n'existe plus. Choisissez-en une autre."
+    "cookieBotTemplateNotFound": "Cette liste enregistrée n'existe plus. Choisissez-en une autre.",
+    "localRelayNotConfigured": "Aucune adresse de relais n'est configurée pour cette installation.",
+    "localRelayNotPaired": "Cette installation n'est pas encore appairée à son relais.",
+    "localRelayPairingRefused": "Le relais a refusé ce code d'appairage.",
+    "localRelayUnauthorized": "Le relais a refusé le jeton d'appairage de cette installation.",
+    "localRelayUnreachable": "Le relais n'a pas répondu.",
+    "localRelayProtocol": "Le relais a répondu quelque chose que cette version ne sait pas lire.",
+    "localRelayNoHost": "Aucun hôte n'est encore enregistré sur le relais.",
+    "localRemoteSessionRefused": "Le relais a refusé la demande de session.",
+    "localRemoteRequiresSync": "Une session distante auto-hébergée nécessite la synchronisation cloud pour ce profil."
   },
   "rail": {
     "profiles": "Profils",
@@ -3488,7 +3499,8 @@
       "estimate": "Environ {{hours}} h par semaine · {{remaining}} h restantes sur ce cycle",
       "estimateOverBudget": "Demande environ {{hours}} h par semaine : il ne reste que {{remaining}} h",
       "estimateOnly": "Environ {{hours}} h par semaine",
-      "left": "{{hours}} h restantes"
+      "left": "{{hours}} h restantes",
+      "unlimitedLocal": "Illimité sur votre relais"
     },
     "enrolled": {
       "columnProfile": "Profil",
@@ -5623,7 +5635,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "Exécuter le Cookie Bot local sans fenêtre",
-      "cookieBotHeadlessDescription": "Le Cookie Bot local ouvre chaque profil dans une fenêtre masquée par défaut. Désactivez cette option pour suivre les exécutions, au prix d'une fenêtre de navigateur visible pendant chaque exécution."
+      "cookieBotHeadlessDescription": "Le Cookie Bot local ouvre chaque profil dans une fenêtre masquée par défaut. Désactivez cette option pour suivre les exécutions, au prix d'une fenêtre de navigateur visible pendant chaque exécution.",
+      "relayTitle": "Appairage du relais",
+      "relayDescription": "Appariez cette installation au relais indiqué ci-dessus. L'appairage échange un code à usage unique de la page d'administration du relais contre un jeton scellé sur cet ordinateur.",
+      "relayStatusUnconfigured": "Renseignez d'abord l'adresse du relais ci-dessus.",
+      "relayStatusNotPaired": "Pas encore appairé avec {{url}}.",
+      "relayStatusPaired": "Appairé avec {{name}}.",
+      "relayCode": "Code d'appairage",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "Nom de l'appareil",
+      "relayDeviceNamePlaceholder": "Nom de cet ordinateur",
+      "relayPair": "Appairer",
+      "relayPairing": "Appairage…",
+      "relayUnpair": "Dissocier",
+      "relayTest": "Tester le relais",
+      "relayTesting": "Test en cours…",
+      "relayPaired": "Appairé au relais",
+      "relayUnpaired": "Appairage supprimé",
+      "relayTestOk": "Le relais a répondu en {{ms}} ms",
+      "relayTestFailed": "Aucune réponse : {{detail}}",
+      "relayHosts": "{{count}} hôtes disponibles",
+      "relayHostsUnknown": "Nombre d'hôtes indisponible",
+      "relayPairingField": "appairage du relais",
+      "relayHealthOk": "Relais joignable"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5640,6 +5674,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "Auto-hébergé"
   }
 }

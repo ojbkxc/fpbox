@@ -59,6 +59,16 @@ export const commandCoverage = {
       "local_agent::llm::test_agent_llm_connection",
     ],
   },
+  localRelay: {
+    suite: "entities",
+    level: "integration",
+    commands: [
+      "local_relay::local_relay_status",
+      "local_relay::local_relay_pair",
+      "local_relay::local_relay_unpair",
+      "local_relay::local_relay_test",
+    ],
+  },
   profileEntities: {
     suite: "entities",
     level: "integration",

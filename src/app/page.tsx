@@ -133,7 +133,11 @@ import { stepInterfaceZoom } from "@/lib/interface-zoom";
 import { lazyNamed, preloadLazyChunks } from "@/lib/lazy-named";
 import { type ProfileSearchContext } from "@/lib/profile-search";
 import { useProxyCountries } from "@/lib/proxy-check-store";
-import { startRemoteSession } from "@/lib/remote-sessions";
+import {
+  startRemoteSession,
+  startRemoteSessionEvents,
+  stopRemoteSessionEvents,
+} from "@/lib/remote-sessions";
 import {
   matchesGroupDigit,
   matchesShortcut,
@@ -416,6 +420,27 @@ export default function Home() {
   // themselves never carry it.
   const localCookieBot = useLocalCapabilityReady("cookieBot");
   const localRemoteControl = useLocalCapabilityReady("remoteControl");
+  const localRemoteSession = useLocalCapabilityReady("remoteSession");
+  // The shared Cookie Bot store opens the official session stream, but only
+  // while its own gate is on. A self-hosted session plane has no account and
+  // no Cookie Bot switch, so nothing else would subscribe: a session started
+  // from the profile dialog would then never leave `provisioning` in the UI.
+  useEffect(() => {
+    if (!localRemoteSession) return;
+    void startRemoteSessionEvents().catch((error: unknown) => {
+      // A relay that is still being paired refuses the subscription; the
+      // capability row already names why, so this is not a toast.
+      console.error("Failed to subscribe to relay session events:", error);
+    });
+    return () => {
+      void stopRemoteSessionEvents().catch((error: unknown) => {
+        console.error(
+          "Failed to unsubscribe from relay session events:",
+          error,
+        );
+      });
+    };
+  }, [localRemoteSession]);
   const {
     liveSessions: cookieBotLiveSessions,
     schedules: cookieBotSchedules,

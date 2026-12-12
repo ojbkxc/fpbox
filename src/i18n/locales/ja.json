@@ -1760,7 +1760,8 @@
       "runRemote": "{{name}} をクラウドで実行",
       "moreActions": "{{name}} のその他の操作",
       "close": "{{name}} の詳細を閉じる",
-      "copyId": "{{name}} の ID をコピー"
+      "copyId": "{{name}} の ID をコピー",
+      "runRemoteLocal": "セルフホストのホストで {{name}} を実行"
     },
     "runningBanner": "編集するにはプロファイルを停止してください。",
     "debug": {
@@ -2457,7 +2458,8 @@
       "askAgent": "エージェントに依頼",
       "showWindow": "ウィンドウを表示",
       "pin": "ピン留め",
-      "unpin": "ピン留めを解除"
+      "unpin": "ピン留めを解除",
+      "runRemoteLocal": "セルフホストのホストで実行"
     },
     "emptyGroupTitle": "このグループは空です",
     "emptyGroupHint": "このグループにプロファイルを作成するか、既存のプロファイルを移動してください。",
@@ -3013,7 +3015,16 @@
     "cookieBotLocalRequiresWayfern": "ローカル Cookie Bot は Wayfern プロファイルでのみ動作します。",
     "cookieBotLocalTemplateUnsupported": "内蔵のサイト一覧はローカルでは利用できません。独自のリストか保存済みリストを使ってください。",
     "cookieBotInvalidTemplate": "この保存済みリストは使えません。名前と有効なサイトを 1 件以上設定してください。",
-    "cookieBotTemplateNotFound": "その保存済みリストはもう存在しません。別のリストを選んでください。"
+    "cookieBotTemplateNotFound": "その保存済みリストはもう存在しません。別のリストを選んでください。",
+    "localRelayNotConfigured": "このインストールにはリレーのアドレスが設定されていません。",
+    "localRelayNotPaired": "このインストールはまだリレーとペアリングされていません。",
+    "localRelayPairingRefused": "リレーがこのペアリングコードを拒否しました。",
+    "localRelayUnauthorized": "リレーがこのインストールのペアリングトークンを拒否しました。",
+    "localRelayUnreachable": "リレーが応答しませんでした。",
+    "localRelayProtocol": "このビルドでは解読できない応答がリレーから返されました。",
+    "localRelayNoHost": "リレーにはまだホストが登録されていません。",
+    "localRemoteSessionRefused": "リレーがセッション要求を拒否しました。",
+    "localRemoteRequiresSync": "セルフホストのリモートセッションには、このプロファイルのクラウド同期が必要です。"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -3467,7 +3478,8 @@
       "estimate": "週あたり約 {{hours}} 時間 · 今サイクルの残り {{remaining}} 時間",
       "estimateOverBudget": "週あたり約 {{hours}} 時間が必要ですが、残りは {{remaining}} 時間のみです",
       "estimateOnly": "週あたり約 {{hours}} 時間",
-      "left": "残り {{hours}} 時間"
+      "left": "残り {{hours}} 時間",
+      "unlimitedLocal": "セルフホストのリレーでは無制限"
     },
     "enrolled": {
       "columnProfile": "プロファイル",
@@ -5567,7 +5579,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "ローカル Cookie Bot を非表示で実行",
-      "cookieBotHeadlessDescription": "ローカル Cookie Bot は既定で各プロファイルを非表示のウィンドウで開きます。オフにすると実行の様子を確認できますが、実行時間のあいだブラウザウィンドウが画面に残ります。"
+      "cookieBotHeadlessDescription": "ローカル Cookie Bot は既定で各プロファイルを非表示のウィンドウで開きます。オフにすると実行の様子を確認できますが、実行時間のあいだブラウザウィンドウが画面に残ります。",
+      "relayTitle": "リレーのペアリング",
+      "relayDescription": "このインストールを上記のリレーとペアリングします。リレーの管理ページで発行したワンタイムコードを、このコンピューターに封印保存されるトークンと交換します。",
+      "relayStatusUnconfigured": "先に上でリレーのアドレスを入力してください。",
+      "relayStatusNotPaired": "{{url}} とはまだペアリングされていません。",
+      "relayStatusPaired": "{{name}} とペアリング済みです。",
+      "relayCode": "ペアリングコード",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "デバイス名",
+      "relayDeviceNamePlaceholder": "このコンピューターの名前",
+      "relayPair": "ペアリング",
+      "relayPairing": "ペアリング中…",
+      "relayUnpair": "ペアリング解除",
+      "relayTest": "リレーをテスト",
+      "relayTesting": "テスト中…",
+      "relayPaired": "リレーとペアリングしました",
+      "relayUnpaired": "ペアリングを解除しました",
+      "relayTestOk": "リレーが {{ms}} ミリ秒で応答しました",
+      "relayTestFailed": "応答なし: {{detail}}",
+      "relayHosts": "利用可能なホスト: {{count}} 台",
+      "relayHostsUnknown": "ホスト数を取得できません",
+      "relayPairingField": "リレーのペアリング",
+      "relayHealthOk": "リレーに到達可能"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5584,6 +5618,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "セルフホスト"
   }
 }

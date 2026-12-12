@@ -1760,7 +1760,8 @@
       "runRemote": "{{name}} profilini bulutta çalıştır",
       "moreActions": "{{name}} için diğer işlemler",
       "close": "{{name}} ayrıntılarını kapat",
-      "copyId": "{{name}} kimliğini kopyala"
+      "copyId": "{{name}} kimliğini kopyala",
+      "runRemoteLocal": "{{name}} profilini kendi ana makinenizde çalıştır"
     },
     "runningBanner": "Düzenlemek için profili durdurun.",
     "debug": {
@@ -2457,7 +2458,8 @@
       "askAgent": "Ajana sor",
       "showWindow": "Pencereyi göster",
       "pin": "Sabitle",
-      "unpin": "Sabitlemeyi kaldır"
+      "unpin": "Sabitlemeyi kaldır",
+      "runRemoteLocal": "Kendi ana makinenizde çalıştır"
     },
     "emptyGroupTitle": "Bu grup boş",
     "emptyGroupHint": "Bu grupta bir profil oluşturun veya mevcut profilleri buraya taşıyın.",
@@ -3013,7 +3015,16 @@
     "cookieBotLocalRequiresWayfern": "Yerel Cookie Bot yalnızca Wayfern profilleriyle çalışır.",
     "cookieBotLocalTemplateUnsupported": "Yerleşik site listeleri yerelde kullanılamaz. Kendi listenizi veya kayıtlı bir listeyi kullanın.",
     "cookieBotInvalidTemplate": "Bu kayıtlı liste kullanılamaz. Ona bir ad ve en az bir geçerli site verin.",
-    "cookieBotTemplateNotFound": "Bu kayıtlı liste artık yok. Başka bir liste seçin."
+    "cookieBotTemplateNotFound": "Bu kayıtlı liste artık yok. Başka bir liste seçin.",
+    "localRelayNotConfigured": "Bu kurulum için bir röle adresi yapılandırılmamış.",
+    "localRelayNotPaired": "Bu kurulum henüz rölesiyle eşleştirilmedi.",
+    "localRelayPairingRefused": "Röle bu eşleştirme kodunu reddetti.",
+    "localRelayUnauthorized": "Röle bu kurulumun eşleştirme jetonunu reddetti.",
+    "localRelayUnreachable": "Röle yanıt vermedi.",
+    "localRelayProtocol": "Röle bu sürümün okuyamadığı bir yanıt verdi.",
+    "localRelayNoHost": "Rölede henüz kayıtlı ana makine yok.",
+    "localRemoteSessionRefused": "Röle oturum isteğini reddetti.",
+    "localRemoteRequiresSync": "Kendi sunucunuzdaki uzak oturum için bu profilin bulut eşitlemesi gerekir."
   },
   "rail": {
     "profiles": "Profiller",
@@ -3467,7 +3478,8 @@
       "estimate": "Haftada yaklaşık {{hours}} sa · bu döngüde {{remaining}} sa kaldı",
       "estimateOverBudget": "Haftada yaklaşık {{hours}} sa gerekiyor, yalnızca {{remaining}} sa kaldı",
       "estimateOnly": "Haftada yaklaşık {{hours}} sa",
-      "left": "{{hours}} sa kaldı"
+      "left": "{{hours}} sa kaldı",
+      "unlimitedLocal": "Kendi rölenizde sınırsız"
     },
     "enrolled": {
       "columnProfile": "Profil",
@@ -5567,7 +5579,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "Yerel Cookie Bot'u penceresiz çalıştır",
-      "cookieBotHeadlessDescription": "Yerel Cookie Bot her profili varsayılan olarak gizli bir pencerede açar. Çalıştırmaları izlemek için kapatın; bu durumda her çalıştırma boyunca bir tarayıcı penceresi ekranda kalır."
+      "cookieBotHeadlessDescription": "Yerel Cookie Bot her profili varsayılan olarak gizli bir pencerede açar. Çalıştırmaları izlemek için kapatın; bu durumda her çalıştırma boyunca bir tarayıcı penceresi ekranda kalır.",
+      "relayTitle": "Röle eşleştirme",
+      "relayDescription": "Bu kurulumu yukarıdaki röle ile eşleştirin. Eşleştirme, rölenin yönetim sayfasındaki tek kullanımlık kodu bu bilgisayarda mühürlenen bir jetonla değiştirir.",
+      "relayStatusUnconfigured": "Önce yukarıya röle adresini girin.",
+      "relayStatusNotPaired": "Henüz {{url}} ile eşleştirilmedi.",
+      "relayStatusPaired": "{{name}} ile eşleştirildi.",
+      "relayCode": "Eşleştirme kodu",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "Cihaz adı",
+      "relayDeviceNamePlaceholder": "Bu bilgisayarın adı",
+      "relayPair": "Eşleştir",
+      "relayPairing": "Eşleştiriliyor…",
+      "relayUnpair": "Eşleştirmeyi kaldır",
+      "relayTest": "Röleyi test et",
+      "relayTesting": "Test ediliyor…",
+      "relayPaired": "Röle ile eşleştirildi",
+      "relayUnpaired": "Eşleştirme kaldırıldı",
+      "relayTestOk": "Röle {{ms}} ms içinde yanıt verdi",
+      "relayTestFailed": "Yanıt yok: {{detail}}",
+      "relayHosts": "{{count}} ana makine kullanılabilir",
+      "relayHostsUnknown": "Ana makine sayısı bilinmiyor",
+      "relayPairingField": "röle eşleştirme",
+      "relayHealthOk": "Röleye ulaşılabilir"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5584,6 +5618,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "Kendi sunucunuzda"
   }
 }

@@ -8,6 +8,7 @@ import {
   realpath,
   writeFile,
 } from "node:fs/promises";
+import http from "node:http";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import test from "node:test";
@@ -2998,6 +2999,115 @@ test("local capabilities follow community mode and the per-capability switches",
     assert.equal(after.cookieBot.state, "needsSetup");
     assert.deepEqual(after.cookieBot.missing, ["cookieBotBrowser"]);
   });
+});
+
+test("local relay pairing redeems a code against the configured relay and unpaired state is clean", async () => {
+  // A stand-in relay: the contract the desktop actually speaks, and nothing
+  // more. The bearer it hands out is checked for the one property that
+  // matters — it must never reach app_settings.json.
+  const requests = [];
+  const server = http.createServer(async (request, response) => {
+    const answer = (status, body) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      response.end(JSON.stringify(body));
+    };
+    requests.push(`${request.method} ${request.url}`);
+    if (request.url === "/health") {
+      answer(200, { ok: true, protocol: "fpbox-relay/1" });
+      return;
+    }
+    if (request.url === "/api/remote-sessions/hosts") {
+      assert.match(request.headers.authorization ?? "", /^Bearer fprc_e2e/);
+      answer(200, { hosts: [{ id: "host-1" }] });
+      return;
+    }
+    if (request.url === "/api/pairing/redeem" && request.method === "POST") {
+      let body = "";
+      for await (const chunk of request) body += chunk;
+      const redeemed = JSON.parse(body);
+      if (redeemed.code !== "TEST-CODE") {
+        answer(403, { error: "refused" });
+        return;
+      }
+      assert.equal(redeemed.role, "controller");
+      answer(200, {
+        controller_id: "ctl_e2e",
+        access_token: "fprc_e2e",
+        relay_name: "E2E relay",
+        protocol: "fpbox-relay/1",
+      });
+      return;
+    }
+    answer(404, { error: "not found" });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const relayUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    await withApp("entities-local-relay", async (app) => {
+      const settings = await app.invoke("get_app_settings");
+      settings.community_services = {
+        ...settings.community_services,
+        relay_url: relayUrl,
+      };
+      await app.invoke("save_app_settings", { settings });
+
+      const before = await app.invoke("local_relay_status");
+      assert.equal(before.configured, true);
+      assert.equal(before.bound, false);
+
+      // A refused code leaves the unpaired install exactly as it was.
+      assert.match(
+        await app.invokeError("local_relay_pair", {
+          code: "WRONG-CODE",
+          name: "E2E controller",
+        }),
+        /"code":"LOCAL_RELAY_PAIRING_REFUSED"/,
+      );
+      assert.equal((await app.invoke("local_relay_status")).bound, false);
+
+      const paired = await app.invoke("local_relay_pair", {
+        code: "TEST-CODE",
+        name: "E2E controller",
+      });
+      assert.equal(paired.bound, true);
+      assert.equal(paired.configured, true);
+      assert.equal(paired.relayUrl, relayUrl);
+      assert.equal(paired.relayName, "E2E relay");
+      assert.equal(paired.deviceName, "E2E controller");
+      assert.equal(paired.deviceId, "ctl_e2e");
+      assert.equal(paired.role, "controller");
+
+      // The pairing refresh already probed both requests; the explicit test
+      // answers the receipt a person sees, hosts included.
+      const tested = await app.invoke("local_relay_test");
+      assert.equal(tested.configured, true);
+      assert.equal(tested.bound, true);
+      assert.equal(tested.reachable, true);
+      assert.equal(tested.authorized, true);
+      assert.equal(tested.httpStatus, 200);
+      assert.equal(tested.hosts, 1);
+      assert.equal(tested.protocol, "fpbox-relay/1");
+      assert.equal(tested.error, null);
+      assert.ok(requests.includes("GET /health"));
+      assert.ok(requests.includes("GET /api/remote-sessions/hosts"));
+
+      // Sealed on disk, not written into the settings file.
+      const stored = await readFile(
+        path.join(app.dataRoot, "data", "settings", "app_settings.json"),
+        "utf8",
+      );
+      assert.doesNotMatch(stored, /fprc_e2e/);
+
+      const unpaired = await app.invoke("local_relay_unpair");
+      assert.equal(unpaired.bound, false);
+      assert.equal((await app.invoke("local_relay_status")).bound, false);
+    });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });
 
 test("a ready local Cookie Bot opens its local command surface without an account", async () => {

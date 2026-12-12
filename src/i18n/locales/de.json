@@ -1760,7 +1760,8 @@
       "runRemote": "{{name}} in der Cloud ausführen",
       "moreActions": "Weitere Aktionen für {{name}}",
       "close": "Details von {{name}} schließen",
-      "copyId": "ID von {{name}} kopieren"
+      "copyId": "ID von {{name}} kopieren",
+      "runRemoteLocal": "{{name}} auf Ihrem selbst gehosteten Host ausführen"
     },
     "runningBanner": "Stoppen Sie das Profil, um es zu bearbeiten.",
     "debug": {
@@ -2457,7 +2458,8 @@
       "askAgent": "Agenten fragen",
       "showWindow": "Fenster anzeigen",
       "pin": "Anheften",
-      "unpin": "Lösen"
+      "unpin": "Lösen",
+      "runRemoteLocal": "Auf Ihrem selbst gehosteten Host ausführen"
     },
     "emptyGroupTitle": "Diese Gruppe ist leer",
     "emptyGroupHint": "Erstellen Sie ein Profil in dieser Gruppe oder verschieben Sie vorhandene Profile hierher.",
@@ -3013,7 +3015,16 @@
     "cookieBotLocalRequiresWayfern": "Der lokale Cookie Bot funktioniert nur mit Wayfern-Profilen.",
     "cookieBotLocalTemplateUnsupported": "Mitgelieferte Seitenlisten sind lokal nicht verfügbar. Verwende eine eigene oder gespeicherte Liste.",
     "cookieBotInvalidTemplate": "Diese gespeicherte Liste ist nicht verwendbar. Gib ihr einen Namen und mindestens eine gültige Seite.",
-    "cookieBotTemplateNotFound": "Diese gespeicherte Liste existiert nicht mehr. Wähle eine andere."
+    "cookieBotTemplateNotFound": "Diese gespeicherte Liste existiert nicht mehr. Wähle eine andere.",
+    "localRelayNotConfigured": "Für diese Installation ist keine Relay-Adresse konfiguriert.",
+    "localRelayNotPaired": "Diese Installation ist noch nicht mit ihrem Relay gekoppelt.",
+    "localRelayPairingRefused": "Das Relay hat diesen Kopplungscode abgelehnt.",
+    "localRelayUnauthorized": "Das Relay hat das Kopplungstoken dieser Installation abgelehnt.",
+    "localRelayUnreachable": "Das Relay hat nicht geantwortet.",
+    "localRelayProtocol": "Das Relay hat etwas geantwortet, das dieser Build nicht lesen kann.",
+    "localRelayNoHost": "Auf dem Relay ist noch kein Host registriert.",
+    "localRemoteSessionRefused": "Das Relay hat die Sitzungsanfrage abgelehnt.",
+    "localRemoteRequiresSync": "Eine selbst gehostete Remote-Sitzung benötigt Cloud-Sync für dieses Profil."
   },
   "rail": {
     "profiles": "Profile",
@@ -3467,7 +3478,8 @@
       "estimate": "Etwa {{hours}} h pro Woche · noch {{remaining}} h in diesem Zeitraum",
       "estimateOverBudget": "Benötigt etwa {{hours}} h pro Woche, aber nur noch {{remaining}} h übrig",
       "estimateOnly": "Etwa {{hours}} h pro Woche",
-      "left": "Noch {{hours}} h"
+      "left": "Noch {{hours}} h",
+      "unlimitedLocal": "Unbegrenzt über Ihr Relay"
     },
     "enrolled": {
       "columnProfile": "Profil",
@@ -5567,7 +5579,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "Lokalen Cookie Bot unsichtbar ausführen",
-      "cookieBotHeadlessDescription": "Der lokale Cookie Bot öffnet jedes Profil standardmäßig in einem verborgenen Fenster. Schalte dies aus, um Läufe zu beobachten – dann bleibt für die Dauer jedes Laufs ein Browserfenster auf dem Bildschirm."
+      "cookieBotHeadlessDescription": "Der lokale Cookie Bot öffnet jedes Profil standardmäßig in einem verborgenen Fenster. Schalte dies aus, um Läufe zu beobachten – dann bleibt für die Dauer jedes Laufs ein Browserfenster auf dem Bildschirm.",
+      "relayTitle": "Relay-Kopplung",
+      "relayDescription": "Koppeln Sie diese Installation mit dem oben genannten Relay. Die Kopplung tauscht einen Einmalcode von der Admin-Seite des Relays gegen ein Token, das auf diesem Computer versiegelt gespeichert wird.",
+      "relayStatusUnconfigured": "Tragen Sie zuerst oben die Relay-Adresse ein.",
+      "relayStatusNotPaired": "Noch nicht mit {{url}} gekoppelt.",
+      "relayStatusPaired": "Mit {{name}} gekoppelt.",
+      "relayCode": "Kopplungscode",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "Gerätename",
+      "relayDeviceNamePlaceholder": "Name dieses Computers",
+      "relayPair": "Koppeln",
+      "relayPairing": "Wird gekoppelt…",
+      "relayUnpair": "Entkoppeln",
+      "relayTest": "Relay testen",
+      "relayTesting": "Wird getestet…",
+      "relayPaired": "Mit dem Relay gekoppelt",
+      "relayUnpaired": "Kopplung entfernt",
+      "relayTestOk": "Relay antwortete in {{ms}} ms",
+      "relayTestFailed": "Keine Antwort: {{detail}}",
+      "relayHosts": "{{count}} Hosts verfügbar",
+      "relayHostsUnknown": "Host-Anzahl nicht verfügbar",
+      "relayPairingField": "Relay-Kopplung",
+      "relayHealthOk": "Relay erreichbar"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5584,6 +5618,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "Selbst gehostet"
   }
 }

@@ -1760,7 +1760,8 @@
       "runRemote": "Run {{name}} in cloud",
       "moreActions": "More actions for {{name}}",
       "close": "Close details of {{name}}",
-      "copyId": "Copy ID of {{name}}"
+      "copyId": "Copy ID of {{name}}",
+      "runRemoteLocal": "Run {{name}} on your self-hosted host"
     },
     "runningBanner": "Stop the profile to edit it.",
     "debug": {
@@ -2457,7 +2458,8 @@
       "askAgent": "Ask the agent",
       "showWindow": "Show window",
       "pin": "Pin",
-      "unpin": "Unpin"
+      "unpin": "Unpin",
+      "runRemoteLocal": "Run on your self-hosted host"
     },
     "emptyGroupTitle": "This group is empty",
     "emptyGroupHint": "Create a profile in this group, or move existing profiles into it.",
@@ -3013,7 +3015,16 @@
     "cookieBotLocalRequiresWayfern": "Local Cookie Bot only works with Wayfern profiles.",
     "cookieBotLocalTemplateUnsupported": "Built-in site lists are not available locally. Use your own list or a saved list.",
     "cookieBotInvalidTemplate": "That saved list cannot be used. Give it a name and at least one valid site.",
-    "cookieBotTemplateNotFound": "That saved list no longer exists. Pick another one."
+    "cookieBotTemplateNotFound": "That saved list no longer exists. Pick another one.",
+    "localRelayNotConfigured": "No relay address is configured for this install.",
+    "localRelayNotPaired": "This install is not paired with its relay yet.",
+    "localRelayPairingRefused": "The relay refused that pairing code.",
+    "localRelayUnauthorized": "The relay refused this install's pairing token.",
+    "localRelayUnreachable": "The relay did not answer.",
+    "localRelayProtocol": "The relay answered something this build cannot read.",
+    "localRelayNoHost": "No host is registered on the relay yet.",
+    "localRemoteSessionRefused": "The relay refused the session request.",
+    "localRemoteRequiresSync": "A self-hosted remote session needs cloud sync for this profile."
   },
   "rail": {
     "profiles": "Profiles",
@@ -3467,7 +3478,8 @@
       "estimate": "About {{hours}} h per week · {{remaining}} h left this cycle",
       "estimateOverBudget": "Needs about {{hours}} h per week, only {{remaining}} h left",
       "estimateOnly": "About {{hours}} h per week",
-      "left": "{{hours}} h left"
+      "left": "{{hours}} h left",
+      "unlimitedLocal": "Unlimited on your relay"
     },
     "enrolled": {
       "columnProfile": "Profile",
@@ -5567,7 +5579,29 @@
       "check": "Check now",
       "checkDescription": "Re-run the health checks for every enabled capability. A capability only opens a feature once it reads ready.",
       "cookieBotHeadless": "Run local Cookie Bot invisibly",
-      "cookieBotHeadlessDescription": "Local Cookie Bot opens each profile in a hidden window by default. Turn this off to watch runs happen, at the cost of a browser window on screen for the length of each run."
+      "cookieBotHeadlessDescription": "Local Cookie Bot opens each profile in a hidden window by default. Turn this off to watch runs happen, at the cost of a browser window on screen for the length of each run.",
+      "relayTitle": "Relay pairing",
+      "relayDescription": "Pair this install with the relay named above. Pairing exchanges a one-time code from the relay's admin page for a token sealed on this computer.",
+      "relayStatusUnconfigured": "Set the relay address above first.",
+      "relayStatusNotPaired": "Not paired with {{url}} yet.",
+      "relayStatusPaired": "Paired with {{name}}.",
+      "relayCode": "Pairing code",
+      "relayCodePlaceholder": "XXXX-XXXX",
+      "relayDeviceName": "Device name",
+      "relayDeviceNamePlaceholder": "This computer's name",
+      "relayPair": "Pair",
+      "relayPairing": "Pairing…",
+      "relayUnpair": "Unpair",
+      "relayTest": "Test relay",
+      "relayTesting": "Testing…",
+      "relayPaired": "Paired with the relay",
+      "relayUnpaired": "Pairing removed",
+      "relayTestOk": "Relay answered in {{ms}} ms",
+      "relayTestFailed": "No answer: {{detail}}",
+      "relayHosts": "{{count}} hosts available",
+      "relayHostsUnknown": "Host count unavailable",
+      "relayPairingField": "relay pairing",
+      "relayHealthOk": "Relay reachable"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",
@@ -5584,6 +5618,7 @@
       "unavailable": "Not included in this build yet",
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
-    }
+    },
+    "localBadge": "Self-hosted"
   }
 }
