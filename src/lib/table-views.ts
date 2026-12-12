@@ -7,6 +7,20 @@ import type { TableFilterValues, TablePreferences } from "@/lib/table-tools";
 /** Matches the Rust limit in `settings_manager.rs`. */
 export const TABLE_VIEW_LIMIT = 32;
 export const TABLE_VIEW_NAME_LIMIT = 80;
+
+/** Match Rust's Unicode scalar limit instead of splitting UTF-16 pairs. */
+export function limitTableViewName(value: string): string {
+  let limited = "";
+  let count = 0;
+  for (const character of value) {
+    if (count === TABLE_VIEW_NAME_LIMIT) break;
+    // A pasted or imported string can already contain a lone surrogate.
+    const codePoint = character.codePointAt(0) ?? 0;
+    limited += codePoint >= 0xd800 && codePoint <= 0xdfff ? "�" : character;
+    count += 1;
+  }
+  return limited;
+}
 /** Matches `TABLE_ROW_ORDER_LIMIT` in `settings_manager.rs`. */
 export const ROW_ORDER_LIMIT = 10_000;
 
@@ -64,7 +78,7 @@ export function captureTableView(
 ): SavedTableView {
   return {
     id,
-    name: name.trim().slice(0, TABLE_VIEW_NAME_LIMIT),
+    name: limitTableViewName(name.trim()),
     query: state.query.trim(),
     filters: cleanFilters(state.filters),
     sorting: state.sorting.map(({ id: column, desc }) => ({

@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   captureTableView,
   findTableViewByName,
+  limitTableViewName,
   movableColumnOrder,
   moveRows,
   moveTableColumn,
@@ -31,6 +32,13 @@ test("a captured view is trimmed and stable", () => {
   assert.deepEqual(view.filters, { proxy: [""], tag: ["a", "b"] });
   assert.deepEqual(Object.keys(view.visibility), ["dns", "note"]);
   assert.equal(captureTableView("v", "x".repeat(200), state).name.length, 80);
+});
+
+test("saved view names enforce 80 Unicode scalar values without breaking emoji", () => {
+  const name = `${"界".repeat(79)}😀`;
+  assert.equal(captureTableView("v", `  ${name}x  `, state).name, name);
+  assert.equal(limitTableViewName("😀".repeat(100)), "😀".repeat(80));
+  assert.equal(limitTableViewName("begin\ud800end"), "begin�end");
 });
 
 test("a view matches the state it was saved from, and nothing else", () => {

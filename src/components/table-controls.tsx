@@ -65,13 +65,13 @@ import {
 import {
   captureTableView,
   findTableViewByName,
+  limitTableViewName,
   movableColumnOrder,
   moveTableColumn,
   orderTableColumns,
   pruneTableViewFilters,
   type SavedTableView,
   TABLE_VIEW_LIMIT,
-  TABLE_VIEW_NAME_LIMIT,
   type TableViewState,
   tableViewMatches,
   upsertTableView,
@@ -474,9 +474,10 @@ function SavedViewsMenu({
                           title={
                             draftTaken ? t("tables.views.nameTaken") : undefined
                           }
-                          maxLength={TABLE_VIEW_NAME_LIMIT}
                           value={draft}
-                          onChange={(event) => setDraft(event.target.value)}
+                          onChange={(event) =>
+                            setDraft(limitTableViewName(event.target.value))
+                          }
                           onBlur={commitRename}
                           onKeyDown={(event) => {
                             if (event.key === "Enter") {
@@ -581,9 +582,10 @@ function SavedViewsMenu({
             variant="soft"
             aria-label={t("tables.views.nameLabel")}
             placeholder={t("tables.views.namePlaceholder")}
-            maxLength={TABLE_VIEW_NAME_LIMIT}
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) =>
+              setName(limitTableViewName(event.target.value))
+            }
             className="h-8 min-w-0 flex-1 text-xs md:text-xs"
           />
           <Button
