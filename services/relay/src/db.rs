@@ -93,6 +93,16 @@ impl Db {
       );
       CREATE INDEX IF NOT EXISTS sessions_owner ON sessions(owner, created_at);
       CREATE INDEX IF NOT EXISTS sessions_host ON sessions(host_id, state);
+      CREATE TABLE IF NOT EXISTS mcp_keys (
+        id TEXT PRIMARY KEY,
+        owner TEXT NOT NULL,
+        name TEXT NOT NULL,
+        token_hash TEXT NOT NULL UNIQUE,
+        prefix TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        revoked_at INTEGER
+      );
+      CREATE INDEX IF NOT EXISTS mcp_keys_owner ON mcp_keys(owner);
       "#,
     )?;
     Ok(Self {
@@ -352,6 +362,71 @@ impl Db {
       )
       .optional()
   }
+
+  // --- MCP keys ------------------------------------------------------------
+
+  pub fn insert_mcp_key(
+    &self,
+    id: &str,
+    owner: &str,
+    name: &str,
+    token_hash: &str,
+    prefix: &str,
+    now: u64,
+  ) -> rusqlite::Result<()> {
+    self.conn().execute(
+      "INSERT INTO mcp_keys (id, owner, name, token_hash, prefix, created_at)
+       VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+      params![id, owner, name, token_hash, prefix, now as i64],
+    )?;
+    Ok(())
+  }
+
+  /// The key's id and the controller that owns it.
+  pub fn mcp_key_by_hash(&self, token_hash: &str) -> rusqlite::Result<Option<(String, String)>> {
+    self
+      .conn()
+      .query_row(
+        "SELECT id, owner FROM mcp_keys WHERE token_hash = ?1 AND revoked_at IS NULL",
+        params![token_hash],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+      )
+      .optional()
+  }
+
+  pub fn list_mcp_keys(&self, owner: &str) -> rusqlite::Result<Vec<McpKeyRow>> {
+    let conn = self.conn();
+    let mut statement = conn.prepare(
+      "SELECT id, name, prefix, created_at FROM mcp_keys
+       WHERE owner = ?1 AND revoked_at IS NULL ORDER BY created_at ASC",
+    )?;
+    let rows = statement.query_map(params![owner], |row| {
+      Ok(McpKeyRow {
+        id: row.get(0)?,
+        name: row.get(1)?,
+        prefix: row.get(2)?,
+        created_at: row.get::<_, i64>(3)? as u64,
+      })
+    })?;
+    rows.collect()
+  }
+
+  pub fn revoke_mcp_key(&self, owner: &str, id: &str, now: u64) -> rusqlite::Result<bool> {
+    let changed = self.conn().execute(
+      "UPDATE mcp_keys SET revoked_at = ?3
+       WHERE id = ?1 AND owner = ?2 AND revoked_at IS NULL",
+      params![id, owner, now as i64],
+    )?;
+    Ok(changed > 0)
+  }
+}
+
+#[derive(Debug, Clone)]
+pub struct McpKeyRow {
+  pub id: String,
+  pub name: String,
+  pub prefix: String,
+  pub created_at: u64,
 }
 
 #[cfg(test)]
@@ -426,5 +501,26 @@ mod tests {
     );
     assert_eq!(db.session("s1").unwrap().unwrap().owner, "c1");
     assert!(db.session("missing").unwrap().is_none());
+  }
+
+  #[test]
+  fn an_mcp_key_is_listed_for_its_owner_until_revoked() {
+    let db = Db::open_memory().unwrap();
+    db.insert_mcp_key("k1", "c1", "agent", "hash", "dmk_abcdef12", 5)
+      .unwrap();
+    db.insert_mcp_key("k2", "c2", "other", "hash2", "dmk_other", 6)
+      .unwrap();
+    assert_eq!(
+      db.mcp_key_by_hash("hash").unwrap(),
+      Some(("k1".to_string(), "c1".to_string()))
+    );
+    let keys = db.list_mcp_keys("c1").unwrap();
+    assert_eq!(keys.len(), 1);
+    assert_eq!(keys[0].prefix, "dmk_abcdef12");
+    // Another owner cannot revoke it.
+    assert!(!db.revoke_mcp_key("c2", "k1", 7).unwrap());
+    assert!(db.revoke_mcp_key("c1", "k1", 8).unwrap());
+    assert!(db.mcp_key_by_hash("hash").unwrap().is_none());
+    assert!(db.list_mcp_keys("c1").unwrap().is_empty());
   }
 }

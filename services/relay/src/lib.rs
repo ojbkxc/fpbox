@@ -12,6 +12,7 @@ pub mod db;
 pub mod error;
 pub mod events;
 pub mod hosts;
+pub mod mcp_bridge;
 pub mod pairing;
 pub mod relay_ws;
 pub mod sessions;
@@ -29,6 +30,7 @@ pub use config::Config;
 pub use db::Db;
 pub use error::ApiError;
 pub use hosts::HostRegistry;
+pub use mcp_bridge::McpBridges;
 pub use relay_ws::DataPlane;
 pub use sessions::SessionManager;
 
@@ -41,6 +43,7 @@ pub struct AppState {
   pub sessions: SessionManager,
   pub hosts: HostRegistry,
   pub plane: DataPlane,
+  pub mcp: McpBridges,
 }
 
 impl AppState {
@@ -52,6 +55,7 @@ impl AppState {
       sessions,
       hosts: HostRegistry::new(),
       plane: DataPlane::default(),
+      mcp: McpBridges::default(),
     }
   }
 }
@@ -102,6 +106,19 @@ pub fn router(state: Arc<AppState>) -> Router {
     .route(paths::HOSTD, get(hosts::control))
     .route("/api/hosts/{id}", delete(hosts::revoke))
     .route("/api/controllers/{id}", delete(pairing::revoke_controller))
+    .route(paths::MCP_BRIDGE, get(mcp_bridge::bridge))
+    .route(
+      paths::MCP,
+      get(mcp_bridge::events)
+        .post(mcp_bridge::post)
+        .delete(mcp_bridge::end_session),
+    )
+    .route(paths::MCP_STATUS, get(mcp_bridge::status))
+    .route(
+      paths::MCP_KEYS,
+      get(mcp_bridge::list_keys).post(mcp_bridge::mint_key),
+    )
+    .route("/api/mcp/keys/{id}", delete(mcp_bridge::revoke_key))
     .with_state(state)
 }
 
