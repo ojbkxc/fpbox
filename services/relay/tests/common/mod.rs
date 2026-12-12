@@ -30,6 +30,7 @@ impl Server {
       public_url: None,
       db_path: ":memory:".into(),
       admin_token: Some(ADMIN.into()),
+      relay_name: None,
       ping_interval: Duration::from_secs(5),
       host_idle_timeout: Duration::from_secs(60),
       session_idle_timeout: Duration::from_secs(1800),

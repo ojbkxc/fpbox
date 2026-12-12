@@ -72,10 +72,16 @@ pub async fn mint(
 }
 
 /// `POST /api/pairing/redeem` — no authentication; the code IS the credential.
+///
+/// Answers a plain JSON object rather than the contract enum: the controller
+/// answer carries two display-only extras (`protocol`, and `relay_name` when
+/// the operator named the relay) that the desktop reads into its settings
+/// card. The host answer keeps the contract shape byte for byte, because
+/// `hostd` decodes it through `PairingRedeemResponse`.
 pub async fn redeem(
   State(state): State<Arc<AppState>>,
   Json(request): Json<PairingRedeemRequest>,
-) -> Result<Json<PairingRedeemResponse>, ApiError> {
+) -> Result<Json<serde_json::Value>, ApiError> {
   let Some(code) = normalize_code(&request.code) else {
     return Err(ApiError::bad_request(
       "PAIRING_CODE_INVALID",
@@ -117,10 +123,16 @@ pub async fn redeem(
     DeviceRole::Controller => {
       state.db.insert_controller(&id, &name, &hash, now)?;
       tracing::info!(controller = %id, name = %name, "controller paired");
-      Ok(Json(PairingRedeemResponse::Controller {
-        controller_id: id,
-        access_token: token,
-      }))
+      let mut answer = serde_json::Map::new();
+      answer.insert("controller_id".to_string(), id.into());
+      answer.insert("access_token".to_string(), token.into());
+      answer.insert("protocol".to_string(), crate::RELAY_PROTOCOL.into());
+      // Only a relay the operator named names itself; the desktop shows the
+      // field when present and a nameless relay otherwise.
+      if let Some(relay_name) = &state.config.relay_name {
+        answer.insert("relay_name".to_string(), relay_name.clone().into());
+      }
+      Ok(Json(serde_json::Value::Object(answer)))
     }
     DeviceRole::Host => {
       let platform = request.platform.unwrap_or_default();
@@ -129,10 +141,12 @@ pub async fn redeem(
         .db
         .insert_host(&id, &name, &platform, capacity, &hash, now)?;
       tracing::info!(host = %id, name = %name, platform = %platform, "host paired");
-      Ok(Json(PairingRedeemResponse::Host {
+      let answer = serde_json::to_value(PairingRedeemResponse::Host {
         host_id: id,
         device_token: token,
-      }))
+      })
+      .map_err(|error| ApiError::internal(format!("pairing answer: {error}")))?;
+      Ok(Json(answer))
     }
   }
 }
@@ -170,12 +184,17 @@ mod tests {
   use super::*;
 
   fn test_state() -> Arc<AppState> {
+    test_state_named(None)
+  }
+
+  fn test_state_named(relay_name: Option<&str>) -> Arc<AppState> {
     let config = crate::Config {
       bind: "127.0.0.1".into(),
       port: 0,
       public_url: None,
       db_path: ":memory:".into(),
       admin_token: Some("admin".into()),
+      relay_name: relay_name.map(str::to_string),
       ping_interval: std::time::Duration::from_secs(5),
       host_idle_timeout: std::time::Duration::from_secs(60),
       session_idle_timeout: std::time::Duration::from_secs(1800),
@@ -217,6 +236,45 @@ mod tests {
     let host = generate_token(DeviceRole::Host);
     assert!(host.starts_with(relay_protocol::pairing::TOKEN_PREFIX_HOST));
     assert_ne!(controller, generate_token(DeviceRole::Controller));
+  }
+
+  /// The desktop reads `protocol` for the settings card and shows
+  /// `relay_name` only when the operator named the relay.
+  #[tokio::test]
+  async fn a_controller_answer_names_the_protocol_and_only_names_a_named_relay() {
+    let anonymous = test_state();
+    anonymous
+      .db
+      .insert_code("ABCD2345", "controller", now_secs() + 600)
+      .unwrap();
+    let answer = redeem(
+      State(Arc::clone(&anonymous)),
+      Json(redeem_request("ABCD2345", DeviceRole::Controller)),
+    )
+    .await
+    .expect("a fresh code pairs")
+    .0;
+    assert_eq!(answer["protocol"], crate::RELAY_PROTOCOL);
+    assert!(
+      answer["access_token"]
+        .as_str()
+        .is_some_and(|t| !t.is_empty())
+    );
+    assert!(answer.get("relay_name").is_none());
+
+    let named = test_state_named(Some("home box"));
+    named
+      .db
+      .insert_code("WXYZ2345", "controller", now_secs() + 600)
+      .unwrap();
+    let answer = redeem(
+      State(Arc::clone(&named)),
+      Json(redeem_request("WXYZ2345", DeviceRole::Controller)),
+    )
+    .await
+    .expect("a fresh code pairs")
+    .0;
+    assert_eq!(answer["relay_name"], "home box");
   }
 
   #[tokio::test]

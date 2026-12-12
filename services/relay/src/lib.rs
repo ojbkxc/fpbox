@@ -75,14 +75,23 @@ pub fn now_rfc3339() -> String {
 struct Health {
   status: &'static str,
   version: &'static str,
+  /// What this service speaks, announced for the desktop's settings card.
+  protocol: &'static str,
   hosts_online: usize,
 }
+
+/// The protocol a relay names itself by, on `/health` and in a pairing answer.
+///
+/// The desktop reads it only for display; it is pinned here so both surfaces
+/// say the same thing.
+pub const RELAY_PROTOCOL: &str = "fpbox-relay/1";
 
 /// `GET /health` — unauthenticated, for a probe and for a person.
 async fn health(State(state): State<Arc<AppState>>) -> Json<Health> {
   Json(Health {
     status: "ok",
     version: env!("CARGO_PKG_VERSION"),
+    protocol: RELAY_PROTOCOL,
     hosts_online: state.hosts.online_count(),
   })
 }

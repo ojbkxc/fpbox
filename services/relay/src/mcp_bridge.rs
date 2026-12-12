@@ -14,7 +14,7 @@
 
 use axum::Json;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::sse::{Event, Sse};
 use axum::response::{IntoResponse, Response};
@@ -136,6 +136,7 @@ impl McpBridges {
     owner: &str,
     payload: Value,
     session_id: Option<String>,
+    toolsets: Option<Vec<String>>,
   ) -> Result<BridgeResult, ApiError> {
     let (tx, pending, in_flight) = {
       let slots = self.guard();
@@ -166,7 +167,7 @@ impl McpBridges {
         cid: cid.clone(),
         session_id,
         payload,
-        toolsets: None,
+        toolsets,
       }))
       .is_ok();
     if !sent {
@@ -452,7 +453,10 @@ pub struct KeyRequest {
 pub struct KeyResponse {
   pub id: String,
   pub key: String,
-  pub prefix: String,
+  /// The display half of `key`, spelled as the desktop's `McpKeyGrant` reads
+  /// it: a minted cloud answer names this field `token_prefix`, and the
+  /// desktop decodes both with the same type.
+  pub token_prefix: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -464,7 +468,9 @@ pub struct KeyList {
 pub struct KeyEntry {
   pub id: String,
   pub name: String,
-  pub prefix: String,
+  /// Same spelling as [`KeyResponse::token_prefix`], so one decoder reads
+  /// both the mint and the list.
+  pub token_prefix: String,
   pub created_at: u64,
 }
 
@@ -505,7 +511,7 @@ pub async fn mint_key(
     Json(KeyResponse {
       id,
       key: token,
-      prefix,
+      token_prefix: prefix,
     }),
   ))
 }
@@ -524,7 +530,7 @@ pub async fn list_keys(
       .map(|row| KeyEntry {
         id: row.id,
         name: row.name,
-        prefix: row.prefix,
+        token_prefix: row.prefix,
         created_at: row.created_at,
       })
       .collect(),
@@ -576,9 +582,34 @@ pub async fn end_session(
   Ok(StatusCode::NO_CONTENT)
 }
 
+/// What an MCP client may pin in the endpoint URL.
+///
+/// The desktop's installer writes `?toolsets=core,web` into the agent configs;
+/// the cloud forwards the named groups with every relayed call, and the
+/// desktop filters the tool list it serves by them. The local relay has to say
+/// the same thing or every client gets the unrestricted set.
+#[derive(Debug, Deserialize)]
+pub struct McpQuery {
+  #[serde(default)]
+  toolsets: Option<String>,
+}
+
+/// `?toolsets=core, web` → `["core", "web"]`. Blank names and an empty list
+/// mean "no restriction" rather than "no tools".
+fn parse_toolsets(raw: Option<&str>) -> Option<Vec<String>> {
+  let names: Vec<String> = raw?
+    .split(',')
+    .map(str::trim)
+    .filter(|name| !name.is_empty())
+    .map(str::to_string)
+    .collect();
+  (!names.is_empty()).then_some(names)
+}
+
 /// `POST /api/mcp` — one JSON-RPC request or notification.
 pub async fn post(
   State(state): State<Arc<AppState>>,
+  Query(query): Query<McpQuery>,
   headers: HeaderMap,
   body: axum::body::Bytes,
 ) -> Result<Response, ApiError> {
@@ -590,7 +621,15 @@ pub async fn post(
     .and_then(|value| value.to_str().ok())
     .map(str::to_string);
   let notification = payload.get("id").is_none();
-  let result = state.mcp.call(&owner, payload, session_id).await?;
+  let result = state
+    .mcp
+    .call(
+      &owner,
+      payload,
+      session_id,
+      parse_toolsets(query.toolsets.as_deref()),
+    )
+    .await?;
 
   if notification {
     return Ok(StatusCode::ACCEPTED.into_response());
@@ -671,5 +710,20 @@ mod tests {
     assert!(!status.connected);
     assert_eq!(status.in_flight, 0);
     assert_eq!(status.protocol, MCP_BRIDGE_PROTOCOL);
+  }
+
+  #[test]
+  fn a_toolsets_query_is_split_on_commas_trimmed_and_empties_dropped() {
+    assert_eq!(
+      parse_toolsets(Some("core,web")),
+      Some(vec!["core".to_string(), "web".to_string()])
+    );
+    assert_eq!(
+      parse_toolsets(Some(" core , ,web ")),
+      Some(vec!["core".to_string(), "web".to_string()])
+    );
+    assert_eq!(parse_toolsets(Some("")), None);
+    assert_eq!(parse_toolsets(Some(" , ")), None);
+    assert_eq!(parse_toolsets(None), None);
   }
 }

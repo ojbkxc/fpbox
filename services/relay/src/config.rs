@@ -15,6 +15,9 @@ pub struct Config {
   pub db_path: String,
   /// Guards pairing-code minting and device revocation. Unset disables minting.
   pub admin_token: Option<String>,
+  /// How this relay names itself in a pairing answer, for the settings card.
+  /// Unset omits the field; the desktop treats a nameless relay as normal.
+  pub relay_name: Option<String>,
   pub ping_interval: Duration,
   pub host_idle_timeout: Duration,
   pub session_idle_timeout: Duration,
@@ -38,6 +41,10 @@ impl Config {
         .unwrap_or_else(|_| "fpbox-relay.sqlite3".to_string()),
       admin_token: std::env::var("FPBOX_ADMIN_TOKEN")
         .ok()
+        .filter(|value| !value.is_empty()),
+      relay_name: std::env::var("FPBOX_RELAY_NAME")
+        .ok()
+        .map(|value| value.trim().to_string())
         .filter(|value| !value.is_empty()),
       ping_interval: Duration::from_secs(durable("FPBOX_PING_SECS", 15)),
       host_idle_timeout: Duration::from_secs(durable("FPBOX_HOST_IDLE_SECS", 90)),
@@ -89,6 +96,7 @@ mod tests {
       public_url: Some("https://relay.example/".into()),
       db_path: ":memory:".into(),
       admin_token: None,
+      relay_name: None,
       ping_interval: Duration::from_secs(15),
       host_idle_timeout: Duration::from_secs(90),
       session_idle_timeout: Duration::from_secs(1800),

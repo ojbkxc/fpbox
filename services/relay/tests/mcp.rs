@@ -109,11 +109,14 @@ async fn the_mcp_surface_relays_json_rpc_and_maps_every_status() {
   let key = key_body["key"].as_str().unwrap().to_string();
   assert!(key.starts_with("dmk_"));
   let key_id = key_body["id"].as_str().unwrap().to_string();
-  assert_eq!(key_body["prefix"], &key[..12]);
+  // The desktop's `McpKeyGrant` names this field `token_prefix`; the local
+  // relay must answer the same spelling or its mint cannot be decoded.
+  assert_eq!(key_body["token_prefix"], &key[..12]);
+  assert!(key_body.get("prefix").is_none());
 
   let (status, keys) = server.get_json("/api/mcp/keys", &controller_token).await;
   assert_eq!(status, 200);
-  assert_eq!(keys["keys"][0]["prefix"], &key[..12]);
+  assert_eq!(keys["keys"][0]["token_prefix"], &key[..12]);
 
   let (status, before) = server.get_json("/api/mcp/status", &controller_token).await;
   assert_eq!(status, 200);
@@ -300,6 +303,63 @@ async fn the_bridge_refuses_more_calls_than_it_accepts() {
   for handle in handles {
     assert_eq!(handle.await.unwrap(), 200);
   }
+}
+
+#[tokio::test]
+async fn a_toolsets_query_rides_along_with_the_relayed_call() {
+  let server = Server::start().await;
+  let (_controller_id, controller_token) = server.pair_controller().await;
+  let (status, key_body) = server
+    .post_json("/api/mcp/keys", &controller_token, json!({"name": "agent"}))
+    .await;
+  assert_eq!(status, 201);
+  let key = key_body["key"].as_str().unwrap().to_string();
+
+  let mut desktop = connect_desktop(&server, &controller_token, "inst-1").await;
+  let _ = recv_type(&mut desktop, "hello").await;
+
+  // The installer writes `?toolsets=core,web` into agent configs; the desktop
+  // filters its tool list by the groups the cloud forwards with each call.
+  let request = server
+    .http
+    .post(format!("{}/api/mcp?toolsets=core,,web", server.base))
+    .bearer_auth(&key)
+    .json(&json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}))
+    .send();
+  let handle = tokio::spawn(async move { request.await.expect("http").status().as_u16() });
+  let frame = recv_type(&mut desktop, "rpc").await;
+  assert_eq!(frame["toolsets"], json!(["core", "web"]), "{frame}");
+  let cid = frame["cid"].as_str().unwrap().to_string();
+  desktop
+    .send(Message::Text(
+      json!({"t": "result", "cid": cid, "status": "ok"})
+        .to_string()
+        .into(),
+    ))
+    .await
+    .unwrap();
+  assert_eq!(handle.await.unwrap(), 200);
+
+  // No query: no restriction, and no empty field on the frame either.
+  let request = server
+    .http
+    .post(format!("{}/api/mcp", server.base))
+    .bearer_auth(&key)
+    .json(&json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}))
+    .send();
+  let handle = tokio::spawn(async move { request.await.expect("http").status().as_u16() });
+  let frame = recv_type(&mut desktop, "rpc").await;
+  assert!(frame.get("toolsets").is_none(), "{frame}");
+  let cid = frame["cid"].as_str().unwrap().to_string();
+  desktop
+    .send(Message::Text(
+      json!({"t": "result", "cid": cid, "status": "ok"})
+        .to_string()
+        .into(),
+    ))
+    .await
+    .unwrap();
+  assert_eq!(handle.await.unwrap(), 200);
 }
 
 #[tokio::test]

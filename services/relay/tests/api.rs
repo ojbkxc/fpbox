@@ -33,6 +33,7 @@ impl Server {
       public_url: None,
       db_path: ":memory:".into(),
       admin_token: Some(ADMIN.into()),
+      relay_name: None,
       ping_interval: Duration::from_secs(5),
       host_idle_timeout: Duration::from_secs(60),
       session_idle_timeout: Duration::from_secs(1800),
@@ -241,6 +242,9 @@ async fn wait_for_health(server: &Server, hosts: i64) {
       .await
       .unwrap();
     let body: Value = response.json().await.unwrap();
+    // The desktop shows this on its settings card; a missing field is what
+    // the first contract review found.
+    assert_eq!(body["protocol"], fpbox_relay::RELAY_PROTOCOL);
     if body["hosts_online"].as_i64() == Some(hosts) {
       return;
     }
