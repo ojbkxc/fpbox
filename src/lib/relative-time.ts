@@ -1,3 +1,5 @@
+const UNKNOWN_TIME = "—";
+
 const AGO_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
   ["year", 31_536_000],
   ["month", 2_592_000],
@@ -45,10 +47,13 @@ export function formatTimeAgo(
   now: number,
   language: string,
 ): string {
-  const formatter = relativeFormat(language);
   const seconds = at - now;
+  if (!Number.isFinite(seconds)) return UNKNOWN_TIME;
+
+  const formatter = relativeFormat(language);
+  const elapsed = Math.abs(seconds);
   for (const [unit, size] of AGO_UNITS) {
-    if (Math.abs(seconds) >= size) {
+    if (elapsed >= size) {
       return formatter.format(Math.trunc(seconds / size), unit);
     }
   }
@@ -57,6 +62,8 @@ export function formatTimeAgo(
 
 /** "2 hr, 5 min" in the given language, to the minute. */
 export function formatDuration(seconds: number, language: string): string {
+  if (!Number.isFinite(seconds)) return UNKNOWN_TIME;
+
   const total = Math.max(0, Math.floor(seconds / 60));
   const days = Math.floor(total / 1440);
   const hours = Math.floor((total % 1440) / 60);

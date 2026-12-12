@@ -22,3 +22,13 @@ test("a duration keeps two units at most, to the minute", () => {
   );
   assert.equal(formatDuration(-10, "en"), "0 min");
 });
+
+test("invalid timestamps and durations display unknown instead of throwing or looking current", () => {
+  for (const invalid of [NaN, Infinity, -Infinity]) {
+    assert.equal(formatTimeAgo(invalid, 1_000_000, "en"), "—");
+    assert.equal(formatTimeAgo(1_000_000, invalid, "en"), "—");
+    assert.equal(formatDuration(invalid, "en"), "—");
+  }
+  assert.equal(formatTimeAgo(Number.MAX_VALUE, -Number.MAX_VALUE, "en"), "—");
+  assert.equal(formatTimeAgo(1_000_300, 1_000_000, "en"), "in 5 minutes");
+});
