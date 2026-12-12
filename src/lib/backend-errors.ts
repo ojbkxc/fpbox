@@ -287,6 +287,21 @@ export type BackendErrorCode =
   // same translator, and the fallback would show the raw identifier.
   | "LOCAL_COOKIE_BOT_NOT_READY"
   | "LOCAL_COOKIE_BOT_STORE_UNAVAILABLE"
+  // Local agent, scheduler and agent-adjacent codes from a community
+  // install's own runtime. Same contract as the two above: they reach this
+  // translator, and the fallback would show the raw machine identifier.
+  | "LOCAL_AGENT_NOT_READY"
+  | "LOCAL_AGENT_STORE_UNAVAILABLE"
+  | "LOCAL_LLM_UNREACHABLE"
+  | "LOCAL_LLM_REFUSED"
+  | "LOCAL_SCHEDULER_NOT_READY"
+  | "LOCAL_INTEGRATIONS_UNAVAILABLE"
+  | "LOCAL_AGENT_BROWSER_UNAVAILABLE"
+  // A local install cannot honour what the official service can: only plain
+  // five-field cron, no hosted webhook triggers, and no cloud recipes.
+  | "LOCAL_CRON_UNSUPPORTED"
+  | "LOCAL_HOOK_UNSUPPORTED"
+  | "LOCAL_RECIPES_UNSUPPORTED"
   // The local bot drives a real Wayfern instance; a profile of another browser
   // has no CDP endpoint to warm.
   | "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN"
@@ -1155,6 +1170,26 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.localCookieBotNotReady");
     case "LOCAL_COOKIE_BOT_STORE_UNAVAILABLE":
       return t("backendErrors.localCookieBotStoreUnavailable");
+    case "LOCAL_AGENT_NOT_READY":
+      return t("backendErrors.localAgentNotReady");
+    case "LOCAL_AGENT_STORE_UNAVAILABLE":
+      return t("backendErrors.localAgentStoreUnavailable");
+    case "LOCAL_LLM_UNREACHABLE":
+      return t("backendErrors.localLlmUnreachable");
+    case "LOCAL_LLM_REFUSED":
+      return t("backendErrors.localLlmRefused");
+    case "LOCAL_SCHEDULER_NOT_READY":
+      return t("backendErrors.localSchedulerNotReady");
+    case "LOCAL_INTEGRATIONS_UNAVAILABLE":
+      return t("backendErrors.localIntegrationsUnavailable");
+    case "LOCAL_AGENT_BROWSER_UNAVAILABLE":
+      return t("backendErrors.localAgentBrowserUnavailable");
+    case "LOCAL_CRON_UNSUPPORTED":
+      return t("backendErrors.localCronUnsupported");
+    case "LOCAL_HOOK_UNSUPPORTED":
+      return t("backendErrors.localHookUnsupported");
+    case "LOCAL_RECIPES_UNSUPPORTED":
+      return t("backendErrors.localRecipesUnsupported");
     case "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN":
       return t("backendErrors.cookieBotLocalRequiresWayfern");
     case "COOKIE_BOT_LOCAL_TEMPLATE_UNSUPPORTED":

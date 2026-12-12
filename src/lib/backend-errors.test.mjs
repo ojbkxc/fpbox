@@ -51,6 +51,24 @@ const CREDENTIAL_CODES = [
 
 const REMOTE_CODES = [...BRIDGE_CODES, ...CREDENTIAL_CODES];
 
+/**
+ * The codes a community install's own agent runtime answers. Same chain, same
+ * silent failure mode: a code without a case and a locale key renders the raw
+ * envelope to the customer.
+ */
+const LOCAL_AGENT_CODES = [
+  "LOCAL_AGENT_NOT_READY",
+  "LOCAL_AGENT_STORE_UNAVAILABLE",
+  "LOCAL_LLM_UNREACHABLE",
+  "LOCAL_LLM_REFUSED",
+  "LOCAL_SCHEDULER_NOT_READY",
+  "LOCAL_INTEGRATIONS_UNAVAILABLE",
+  "LOCAL_AGENT_BROWSER_UNAVAILABLE",
+  "LOCAL_CRON_UNSUPPORTED",
+  "LOCAL_HOOK_UNSUPPORTED",
+  "LOCAL_RECIPES_UNSUPPORTED",
+];
+
 function localeFiles() {
   return readdirSync(LOCALES)
     .filter((name) => name.endsWith(".json"))
@@ -124,6 +142,45 @@ test("each remote MCP code says something DIFFERENT, in every locale", () => {
       new Set(rendered).size,
       REMOTE_CODES.length,
       `${locale} reuses one sentence for two different remote MCP failures: ${JSON.stringify(rendered)}`,
+    );
+  }
+});
+
+test("every local agent error code resolves to a sentence in every locale", () => {
+  const locales = localeFiles();
+  for (const [locale, bundle] of locales) {
+    const t = translatorFor(bundle, locale);
+    for (const code of LOCAL_AGENT_CODES) {
+      const rendered = translateBackendError(t, JSON.stringify({ code }));
+      assert.ok(
+        rendered.length > 0,
+        `${locale}/${code} rendered an empty string`,
+      );
+      assert.ok(
+        !rendered.includes(code),
+        `${locale}/${code} fell through to the raw envelope: ${rendered}`,
+      );
+      assert.ok(
+        !rendered.startsWith("{"),
+        `${locale}/${code} rendered JSON: ${rendered}`,
+      );
+    }
+  }
+});
+
+test("each local agent code says something DIFFERENT, in every locale", () => {
+  // A scheduler that is not ready, a model that cannot be reached, a model
+  // that refused the key, a refused webhook: each asks the person to do
+  // something else. Sharing one sentence would send them to the wrong place.
+  for (const [locale, bundle] of localeFiles()) {
+    const t = translatorFor(bundle, locale);
+    const rendered = LOCAL_AGENT_CODES.map((code) =>
+      translateBackendError(t, JSON.stringify({ code })),
+    );
+    assert.equal(
+      new Set(rendered).size,
+      LOCAL_AGENT_CODES.length,
+      `${locale} reuses one sentence for two different local agent failures: ${JSON.stringify(rendered)}`,
     );
   }
 });
