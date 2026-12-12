@@ -64,6 +64,18 @@ impl Browser {
     let Some(mut child) = self.child.take() else {
       return;
     };
+    // Chromium spawns helper processes; killing only the parent leaves them
+    // holding the profile directory. On Windows the tree is what must die.
+    #[cfg(target_os = "windows")]
+    if let Some(pid) = child.id() {
+      let _ = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .await;
+    }
     // A browser that ignores the kill must not hold the session open; the
     // process is left to the OS rather than waited on for ever.
     let _ = child.start_kill();

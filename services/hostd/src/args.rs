@@ -119,7 +119,11 @@ fpbox-hostd — run remote browser sessions for a self-hosted fpbox relay
   --wayfern-bin PATH  the Wayfern executable
   --chrome-bin PATH   the Chrome/Chromium executable
   --dry-run           no browser, frames echo (CI and protocol tests)
-";
+
+This daemon cannot reproduce the desktop's Wayfern identity config: a
+Wayfern started here runs with the profile directory but WITHOUT the
+fingerprint document the desktop generates, and a Chromium fallback has
+no fingerprint at all. Do not present these sessions as fingerprint-faithful.";
 }
 
 fn default_name() -> String {
