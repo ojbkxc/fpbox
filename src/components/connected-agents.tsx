@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { CodeSnippet } from "@/components/ui/code-snippet";
 import { FadingScrollArea } from "@/components/ui/fading-scroll-area";
 import { Label } from "@/components/ui/label";
+import { LocalBadge } from "@/components/ui/local-badge";
 import {
   Popover,
   PopoverAnchor,
@@ -132,9 +133,14 @@ export function useConnectedAgents({
   }, []);
 
   const signedIn = cloudUser !== null;
+  // A community install reaches the same console through its own relay, so a
+  // missing account is only a blocker when there is no ready local control
+  // plane either.
   const blocker: "signedOut" | "plan" | null = !signedIn
-    ? "signedOut"
-    : !canUseRemoteControl(cloudUser) && !localRemoteControl
+    ? localRemoteControl
+      ? null
+      : "signedOut"
+    : !canUseRemoteControl(cloudUser)
       ? "plan"
       : null;
 
@@ -159,6 +165,7 @@ export function useConnectedAgents({
     remote,
     remoteKnown,
     blocker,
+    localControl: localRemoteControl,
     automation: getEntitlements(cloudUser).browserAutomation,
     // Solo keeps recipes for the schedules it pays for, without on-demand runs.
     scheduled: canUseScheduledAutomation(cloudUser) || localScheduler,
@@ -628,7 +635,9 @@ export function ConnectedAgentsPane({
         title={
           blocker === "plan" ? t("agent.console.title") : t(`agent.tabs.${tab}`)
         }
-      />
+      >
+        {state.localControl && <LocalBadge />}
+      </PaneHeader>
       <div className="flex min-h-0 flex-1 flex-col">{body()}</div>
     </section>
   );

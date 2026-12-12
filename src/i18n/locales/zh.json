@@ -1152,7 +1152,10 @@
       "credentialForgetTitle": "删除凭据？",
       "credentialForgetDescription": "Donut 会吊销此凭据并将其从这台电脑上删除。使用它的客户端会停止工作，直到你创建新的凭据。",
       "credentialForgotten": "凭据已删除",
-      "credentialForgetFailed": "无法删除凭据"
+      "credentialForgetFailed": "无法删除凭据",
+      "enableDescriptionLocal": "让你自己的 relay 驱动这个浏览器，agent 可通过 relay 控制它。本机不监听外部连接：应用主动拨出，并可随时挂断。",
+      "endpointDescriptionLocal": "把 MCP 客户端指向这里，并使用上面的凭据作为 bearer 令牌。relay 同时只接受一台桌面。",
+      "credentialForgetDescriptionLocal": "relay 会吊销该凭据并从本机删除。使用它的客户端会停止工作，直到你重新创建。"
     }
   },
   "import": {

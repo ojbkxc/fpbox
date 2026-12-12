@@ -1161,7 +1161,10 @@
       "credentialForgetTitle": "Oublier l'identifiant ?",
       "credentialForgetDescription": "Donut révoque l'identifiant et le supprime de cet ordinateur. Les clients qui l'utilisent ne fonctionnent plus tant que vous n'en créez pas un nouveau.",
       "credentialForgotten": "Identifiant oublié",
-      "credentialForgetFailed": "Impossible d'oublier l'identifiant"
+      "credentialForgetFailed": "Impossible d'oublier l'identifiant",
+      "enableDescriptionLocal": "Laissez votre propre relais piloter ce navigateur, afin qu'un agent puisse le contrôler via le relais. Rien n'écoute les connexions entrantes : l'application appelle et peut raccrocher à tout moment.",
+      "endpointDescriptionLocal": "Pointez un client MCP ici et utilisez l'identifiant ci-dessus comme jeton bearer. Le relais accepte un poste à la fois.",
+      "credentialForgetDescriptionLocal": "Le relais révoque l'identifiant et le supprime de cet ordinateur. Les clients qui l'utilisent cessent de fonctionner jusqu'à ce que vous en créiez un nouveau."
     }
   },
   "import": {

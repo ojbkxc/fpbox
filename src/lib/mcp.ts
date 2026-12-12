@@ -2,17 +2,6 @@
 export const REMOTE_MCP_URL = "https://api.donutbrowser.com/api/mcp";
 
 /**
- * The same endpoint on a community install's own relay, or the official one
- * when no relay is paired. Kept as a pure function so the page can pass the
- * relay URL it already reads from the pairing status; the backend's installer
- * derives the identical string (`mcp_integrations::remote_mcp_url`).
- */
-export function remoteMcpUrl(relayUrl?: string | null): string {
-  const base = relayUrl?.trim().replace(/\/+$/, "");
-  return base ? `${base}/api/mcp` : REMOTE_MCP_URL;
-}
-
-/**
  * fx refuses a literal Authorization header in its config and reads the
  * bearer token from this variable instead, so its install cannot carry the
  * credential and the user has to export it themselves.
@@ -61,6 +50,10 @@ export interface McpRemoteStatus {
   connected: boolean;
   instanceId: string;
   lastError: string | null;
+  /** `local` when this install's own relay serves remote control. */
+  source?: "local" | "official";
+  /** The MCP endpoint the agent configs are written with, for display. */
+  endpoint?: string;
 }
 
 /**

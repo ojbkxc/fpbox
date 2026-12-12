@@ -88,6 +88,7 @@ import {
 } from "@/lib/mcp";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
+import { LocalBadge } from "./ui/local-badge";
 
 interface AppSettings {
   api_enabled: boolean;
@@ -660,9 +661,12 @@ export function IntegrationsDialog({
   const exampleBearer = credentialPrefix
     ? t("integrations.remote.credentialPrefix", { prefix: credentialPrefix })
     : "${TOKEN}";
-  const remoteTarget = { baseUrl: REMOTE_MCP_URL, token: exampleBearer };
+  // The status names the endpoint the installer actually wrote into the agent
+  // configs; the official constant is only the pre-load fallback.
+  const remoteEndpoint = remote?.endpoint ?? REMOTE_MCP_URL;
+  const remoteTarget = { baseUrl: remoteEndpoint, token: exampleBearer };
   const remoteCopyTarget = {
-    baseUrl: REMOTE_MCP_URL,
+    baseUrl: remoteEndpoint,
     token: remoteKey ?? "${TOKEN}",
   };
   const remoteQuickStart = REMOTE_MCP_EXAMPLES[0].request;
@@ -741,8 +745,8 @@ export function IntegrationsDialog({
       description: t("integrations.examples.items.clientConfig.description"),
       snippets: {
         json: {
-          display: mcpClientConfig(REMOTE_MCP_URL, remoteTarget.token),
-          copy: mcpClientConfig(REMOTE_MCP_URL, remoteCopyTarget.token),
+          display: mcpClientConfig(remoteEndpoint, remoteTarget.token),
+          copy: mcpClientConfig(remoteEndpoint, remoteCopyTarget.token),
         },
       },
     },
@@ -850,7 +854,7 @@ export function IntegrationsDialog({
                 {
                   id: "endpoint",
                   label: t("integrations.tabRemote"),
-                  detail: <span className="break-all">{REMOTE_MCP_URL}</span>,
+                  detail: <span className="break-all">{remoteEndpoint}</span>,
                 },
                 {
                   id: "device",
@@ -1211,21 +1215,30 @@ export function IntegrationsDialog({
                         <LuCloud />
                       </FeatureIcon>
                       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <Label
-                          htmlFor={remoteSwitchId}
-                          className="text-sm font-medium"
-                        >
-                          {t("integrations.remote.enableLabel")}
-                        </Label>
+                        <span className="flex items-center gap-2">
+                          <Label
+                            htmlFor={remoteSwitchId}
+                            className="text-sm font-medium"
+                          >
+                            {t("integrations.remote.enableLabel")}
+                          </Label>
+                          {localRemoteControl && <LocalBadge />}
+                        </span>
                         <p className="text-xs leading-relaxed text-muted-foreground">
-                          {t("integrations.remote.enableDescription")}
+                          {t(
+                            localRemoteControl
+                              ? "integrations.remote.enableDescriptionLocal"
+                              : "integrations.remote.enableDescription",
+                          )}
                         </p>
                       </div>
                       <AnimatedSwitch
                         id={remoteSwitchId}
                         checked={remote?.enabled ?? false}
                         disabled={
-                          !termsAccepted || !isLoggedIn || isRemoteStarting
+                          !termsAccepted ||
+                          (!isLoggedIn && !localRemoteControl) ||
+                          isRemoteStarting
                         }
                         onCheckedChange={(checked) =>
                           void handleRemoteToggle(checked)
@@ -1233,7 +1246,7 @@ export function IntegrationsDialog({
                       />
                     </div>
 
-                    {!isLoggedIn && (
+                    {!isLoggedIn && !localRemoteControl && (
                       <p className="pt-3 text-xs text-warning-text @md:pl-12">
                         {t("integrations.remote.signInRequired")}
                       </p>
@@ -1376,11 +1389,13 @@ export function IntegrationsDialog({
                         <SettingsRow
                           label={t("integrations.remote.endpointLabel")}
                           description={t(
-                            "integrations.remote.endpointDescription",
+                            localRemoteControl
+                              ? "integrations.remote.endpointDescriptionLocal"
+                              : "integrations.remote.endpointDescription",
                           )}
                         >
                           <CodeSnippet
-                            code={REMOTE_MCP_URL}
+                            code={remoteEndpoint}
                             copyLabel={t("integrations.remote.endpointLabel")}
                             successMessage={t(
                               "integrations.remote.endpointCopied",
@@ -1430,7 +1445,9 @@ export function IntegrationsDialog({
                     onConfirm={handleForgetCredential}
                     title={t("integrations.remote.credentialForgetTitle")}
                     description={t(
-                      "integrations.remote.credentialForgetDescription",
+                      localRemoteControl
+                        ? "integrations.remote.credentialForgetDescriptionLocal"
+                        : "integrations.remote.credentialForgetDescription",
                     )}
                     confirmButtonText={t(
                       "integrations.remote.credentialForget",

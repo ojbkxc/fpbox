@@ -1152,7 +1152,10 @@
       "credentialForgetTitle": "Forget the credential?",
       "credentialForgetDescription": "Donut revokes the credential and removes it from this computer. Clients that use it stop working until you create a new one.",
       "credentialForgotten": "Credential forgotten",
-      "credentialForgetFailed": "Could not forget the credential"
+      "credentialForgetFailed": "Could not forget the credential",
+      "enableDescriptionLocal": "Let your own relay drive this browser, so an agent can control it through the relay. Nothing listens for incoming connections: this app dials out and can hang up at any time.",
+      "endpointDescriptionLocal": "Point an MCP client here with the credential above as its bearer token. The relay accepts one desktop at a time.",
+      "credentialForgetDescriptionLocal": "The relay revokes the credential and removes it from this computer. Clients that use it stop working until you create a new one."
     }
   },
   "import": {

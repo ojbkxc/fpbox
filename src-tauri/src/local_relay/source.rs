@@ -182,9 +182,8 @@ pub async fn session_binding() -> Result<Option<RelayBinding>, String> {
   }
 }
 
-/// The control plane's source. Used by the remote-control slice; the session
-/// plane's twin below is the one this slice calls.
-#[allow(dead_code)]
+/// The control plane's source. The remote-control slice reads the token
+/// through [`control_token`], which is built on this.
 pub async fn control_source() -> Result<RelaySource, String> {
   if !selected_control().await {
     return Ok(RelaySource::Official);
@@ -192,6 +191,17 @@ pub async fn control_source() -> Result<RelaySource, String> {
   Ok(RelaySource::Local(binding_now(true)?.ok_or_else(|| {
     crate::backend_error("LOCAL_RELAY_NOT_PAIRED")
   })?))
+}
+
+/// The control plane's bearer.
+///
+/// Separate from the session plane's accessor on purpose: the two switches are
+/// independent, and a bridge that followed the session switch would dial the
+/// relay with a session token (or the cloud with a relay token) the moment
+/// only one of them is on. The bridge URL and this token therefore derive from
+/// the control selection alone.
+pub async fn control_token() -> Result<String, String> {
+  control_source().await?.token()
 }
 
 pub async fn session_source() -> Result<RelaySource, String> {

@@ -2242,15 +2242,17 @@ pub async fn cloud_exchange_device_code(
   Ok(state)
 }
 
-/// Open the remote-control bridge if the user asked for it and is signed in.
+/// Open the remote-control bridge if the user asked for it and its plane is
+/// available.
 ///
 /// Idempotent, and safe to call from anywhere: `mcp_remote::start` returns
 /// immediately when the bridge is already up.
 ///
-/// The signed-in half matters as much as the setting. A bridge opened without a
-/// credential cannot authenticate, so it would spend its life in the terminal
-/// backoff band reporting "not signed in" on the account page: an error
-/// describing nothing the user did.
+/// "Available" is the official account, or this install's own relay when the
+/// community control switch selects it and the pairing is ready. A bridge
+/// opened without a credential cannot authenticate, so it would spend its life
+/// in the terminal backoff band reporting "not signed in" on the account page:
+/// an error describing nothing the user did.
 pub(crate) async fn ensure_remote_bridge(app_handle: &tauri::AppHandle) {
   if crate::mcp_remote::is_running() {
     return;
@@ -2263,7 +2265,10 @@ pub(crate) async fn ensure_remote_bridge(app_handle: &tauri::AppHandle) {
   if !crate::wayfern_terms::WayfernTermsManager::instance().is_terms_accepted() {
     return;
   }
-  if !CLOUD_AUTH.is_logged_in().await {
+  if crate::local_relay::ensure_control_available()
+    .await
+    .is_err()
+  {
     return;
   }
   let enabled = crate::settings_manager::SettingsManager::instance()
@@ -2271,7 +2276,7 @@ pub(crate) async fn ensure_remote_bridge(app_handle: &tauri::AppHandle) {
     .map(|settings| settings.mcp_remote_enabled)
     .unwrap_or(false);
   if enabled {
-    log::info!("Remote control bridge opening: enabled and signed in");
+    log::info!("Remote control bridge opening: enabled and its plane is available");
     crate::mcp_remote::start(app_handle.clone());
   }
 }

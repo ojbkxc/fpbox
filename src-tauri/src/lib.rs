@@ -870,12 +870,13 @@ async fn check_integration_connection(
   Ok(diagnostic)
 }
 
-/// Open the remote-control bridge to Donut cloud.
+/// Open the remote-control bridge to Donut cloud or this install's relay.
 ///
-/// Gated on being signed in and on the Wayfern terms. Everything else, whether
-/// the plan includes remote
-/// control, and whether another instance already holds the slot, is the
-/// relay's answer to give, so the app asks rather than guessing from a cached
+/// Gated on the Wayfern terms and on a usable control plane: the official
+/// account, or a community install whose control switch selects its own relay
+/// and whose pairing is ready. Everything else, whether the plan includes
+/// remote control, and whether another instance already holds the slot, is the
+/// plane's answer to give, so the app asks rather than guessing from a cached
 /// entitlement that may be a refresh cycle out of date.
 #[tauri::command]
 async fn start_mcp_remote_bridge(
@@ -884,9 +885,7 @@ async fn start_mcp_remote_bridge(
   if !wayfern_terms::WayfernTermsManager::instance().is_terms_accepted() {
     return Err(backend_error("WAYFERN_TERMS_REQUIRED"));
   }
-  if !cloud_auth::CLOUD_AUTH.is_logged_in().await {
-    return Err(backend_error("MCP_REMOTE_REQUIRES_SIGN_IN"));
-  }
+  crate::local_relay::ensure_control_available().await?;
 
   mcp_remote::start(app_handle);
 
@@ -925,14 +924,25 @@ fn get_mcp_remote_status() -> mcp_remote::McpRemoteStatus {
   mcp_remote::status()
 }
 
-/// Whether this account may drive a desktop remotely, per the SERVER.
+/// Whether this install may drive a desktop remotely, per the plane in charge.
 ///
 /// Kept separate from `get_mcp_remote_status`, which is local and instant: this
-/// one is a network call, and the UI must not block the status line on it. The
-/// local entitlements cache cannot answer this for a team member, and the
+/// one may be a network call, and the UI must not block the status line on it.
+/// The local entitlements cache cannot answer this for a team member, and the
 /// socket cannot answer it at all, see `fetch_remote_control_entitlement`.
+///
+/// A community install answers from its own relay capability and never touches
+/// the cloud: the relay's `/api/mcp/status` carries no `entitled`, because the
+/// pairing itself is the entitlement.
 #[tauri::command]
 async fn get_remote_control_entitlement() -> Result<bool, String> {
+  match crate::local_relay::control_local_ready().await {
+    Ok(true) => return Ok(true),
+    Ok(false) => {}
+    // Selected but not usable: the local code (unconfigured / not paired /
+    // unreachable) is the answer the person can act on.
+    Err(code) => return Err(code),
+  }
   cloud_auth::CLOUD_AUTH
     .fetch_remote_control_entitlement()
     .await
@@ -1010,9 +1020,55 @@ async fn get_mcp_remote_credential() -> Result<McpRemoteCredential, String> {
 
 /// Mint a new remote MCP credential, retire the one it replaces, and rewrite
 /// every remote agent config to carry it.
+///
+/// The plane in charge mints it: the official account, or the relay this
+/// install is paired with.
 #[tauri::command]
 async fn rotate_mcp_remote_credential() -> Result<McpRemoteCredentialRotation, String> {
-  mint_mcp_credential_and_reinstall().await
+  match crate::local_relay::control_local_ready().await {
+    Ok(true) => mint_local_mcp_credential_and_reinstall().await,
+    Ok(false) => mint_mcp_credential_and_reinstall().await,
+    Err(code) => Err(code),
+  }
+}
+
+/// The self-hosted twin of [`mint_mcp_credential_and_reinstall`].
+///
+/// Same storage and the same client rewrite, so a key minted here is
+/// indistinguishable to the rest of the app; only the plane that mints and
+/// revokes differs. The relay does not cap live keys, so there is no
+/// retire-and-retry arm, and the replaced key is retired best effort after the
+/// new one is stored, exactly like the cloud path.
+async fn mint_local_mcp_credential_and_reinstall() -> Result<McpRemoteCredentialRotation, String> {
+  let binding = crate::local_relay::control_binding_now()
+    .ok_or_else(|| backend_error("LOCAL_RELAY_NOT_PAIRED"))?;
+  let settings_manager = settings_manager::SettingsManager::instance();
+  let previous = settings_manager
+    .load_settings()
+    .map_err(|e| backend_error_with_detail("INTERNAL_ERROR", e))?
+    .mcp_remote_key_id;
+
+  let minted =
+    crate::local_relay::remote_control::create_key(&binding, &mcp_remote_key_label()).await?;
+  settings_manager
+    .store_mcp_remote_key(&minted.key, &minted.id)
+    .map_err(|e| backend_error_with_detail("INTERNAL_ERROR", e))?;
+
+  if let Some(old) = previous.filter(|id| id != &minted.id) {
+    if let Err(e) = crate::local_relay::remote_control::revoke_key(&binding, &old).await {
+      log::warn!("Revoking the replaced relay MCP key failed id={old} err=\"{e}\"");
+    }
+  }
+
+  log::info!(
+    "Rotated relay MCP credential key_prefix={}",
+    mcp_key_display_prefix(&minted.key)
+  );
+  let failed_clients = reinstall_mcp_agents();
+  Ok(McpRemoteCredentialRotation {
+    token_prefix: mcp_key_display_prefix(&minted.key),
+    failed_clients,
+  })
 }
 
 /// The rotation itself, shared with the sign-in restore.
@@ -1159,6 +1215,13 @@ async fn forget_mcp_remote_credential() -> Result<(), String> {
   match stored.id {
     Some(id) if cloud_auth::CLOUD_AUTH.is_logged_in().await => {
       cloud_auth::CLOUD_AUTH.revoke_mcp_key(&id).await?;
+    }
+    // A local install retires the key on its own relay, so "forgotten here"
+    // and "dead there" stay the same state.
+    Some(id) if crate::local_relay::selected_control_now() => {
+      let binding = crate::local_relay::control_binding_now()
+        .ok_or_else(|| backend_error("LOCAL_RELAY_NOT_PAIRED"))?;
+      crate::local_relay::remote_control::revoke_key(&binding, &id).await?;
     }
     Some(id) => log::warn!(
       "Forgot MCP credential while signed out id={id}; it stays valid until revoked on the account page"

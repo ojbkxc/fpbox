@@ -1161,7 +1161,10 @@
       "credentialForgetTitle": "Esquecer a credencial?",
       "credentialForgetDescription": "O Donut revoga a credencial e a remove deste computador. Os clientes que a usam param de funcionar até você criar uma nova.",
       "credentialForgotten": "Credencial esquecida",
-      "credentialForgetFailed": "Não foi possível esquecer a credencial"
+      "credentialForgetFailed": "Não foi possível esquecer a credencial",
+      "enableDescriptionLocal": "Deixe o seu próprio relay controlar este navegador, para que um agente possa comandá-lo pelo relay. Nada escuta conexões de entrada: o aplicativo disca e pode desligar a qualquer momento.",
+      "endpointDescriptionLocal": "Aponte um cliente MCP para cá e use a credencial acima como token bearer. O relay aceita um desktop por vez.",
+      "credentialForgetDescriptionLocal": "O relay revoga a credencial e a remove deste computador. Os clientes que a usam param de funcionar até você criar outra."
     }
   },
   "import": {

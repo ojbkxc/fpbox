@@ -1152,7 +1152,10 @@
       "credentialForgetTitle": "Zugangsschlüssel vergessen?",
       "credentialForgetDescription": "Donut widerruft den Zugangsschlüssel und entfernt ihn von diesem Computer. Clients, die ihn nutzen, funktionieren erst wieder, wenn du einen neuen erstellst.",
       "credentialForgotten": "Zugangsschlüssel vergessen",
-      "credentialForgetFailed": "Der Zugangsschlüssel konnte nicht vergessen werden"
+      "credentialForgetFailed": "Der Zugangsschlüssel konnte nicht vergessen werden",
+      "enableDescriptionLocal": "Lassen Sie Ihren eigenen Relay diesen Browser steuern, sodass ein Agent ihn über den Relay bedienen kann. Nichts lauscht auf eingehende Verbindungen: Die App wählt sich aus und kann jederzeit auflegen.",
+      "endpointDescriptionLocal": "Richten Sie einen MCP-Client hierher und verwenden Sie die obige Anmeldeinformation als Bearer-Token. Der Relay nimmt jeweils einen Desktop an.",
+      "credentialForgetDescriptionLocal": "Der Relay widerruft die Anmeldeinformation und entfernt sie von diesem Computer. Clients, die sie verwenden, funktionieren erst nach dem Erstellen einer neuen wieder."
     }
   },
   "import": {

@@ -1152,7 +1152,10 @@
       "credentialForgetTitle": "認証情報を削除しますか?",
       "credentialForgetDescription": "Donut は認証情報を失効させ、このコンピューターから削除します。これを使うクライアントは、新しい認証情報を作成するまで動作しません。",
       "credentialForgotten": "認証情報を削除しました",
-      "credentialForgetFailed": "認証情報を削除できませんでした"
+      "credentialForgetFailed": "認証情報を削除できませんでした",
+      "enableDescriptionLocal": "自分のリレーでこのブラウザを操作できるようにし、エージェントがリレー経由で制御できるようにします。受信接続は待ち受けません。アプリから発信し、いつでも切断できます。",
+      "endpointDescriptionLocal": "MCP クライアントをここに指定し、上記の資格情報を Bearer トークンとして使用します。リレーは同時に 1 台のデスクトップのみ受け付けます。",
+      "credentialForgetDescriptionLocal": "リレーが資格情報を取り消し、このコンピューターから削除します。使用中のクライアントは、新しく作成するまで動作しません。"
     }
   },
   "import": {

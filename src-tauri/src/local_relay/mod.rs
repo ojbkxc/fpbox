@@ -17,14 +17,15 @@
 pub mod binding;
 pub mod health;
 pub mod pair;
+pub mod remote_control;
 pub mod source;
 
 pub use binding::{ws_base, RelayBinding};
 pub use health::{probe_control, probe_session, refresh_health_if_stale, refresh_health_now};
 pub use pair::{RelayPairingStatus, RelayTest};
 pub use source::{
-  control_binding_now, official_access_token, selected_session, selected_session_now,
-  session_binding, session_binding_now,
+  control_binding_now, control_token, official_access_token, selected_control_now,
+  selected_session, selected_session_now, session_binding, session_binding_now,
 };
 
 use crate::local_capabilities::Probe;
@@ -50,7 +51,6 @@ pub fn ensure_session_ready() -> Result<(), String> {
 /// The control-plane counterpart of [`ensure_session_ready`], used by the
 /// bridge and credential commands. Wired into those commands by the remote
 /// control slice; this slice ships the gate beside its session twin.
-#[allow(dead_code)]
 pub fn ensure_control_ready() -> Result<(), String> {
   match probe_control() {
     Probe::Ready => Ok(()),
@@ -64,6 +64,65 @@ pub fn ensure_control_ready() -> Result<(), String> {
     }
     Probe::Failed { code, detail } => Err(crate::backend_error_with_detail(code, detail)),
     Probe::Unavailable => Err(crate::backend_error("LOCAL_RELAY_NOT_PAIRED")),
+  }
+}
+
+/// Which server the remote-control plane should use, before asking whether it
+/// is usable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ControlPlane {
+  /// A signed-in account always resolves through Donut cloud.
+  Official,
+  /// Community mode, the control switch and no account select the relay.
+  Local,
+  /// No account and no local selection: remote control needs a sign-in.
+  NeedsAccount,
+}
+
+/// The selection rule, split out so all four arms are testable without a
+/// settings file or a session.
+fn control_plane(signed_in: bool, selected: bool) -> ControlPlane {
+  if signed_in {
+    ControlPlane::Official
+  } else if selected {
+    ControlPlane::Local
+  } else {
+    ControlPlane::NeedsAccount
+  }
+}
+
+/// The gate every remote-control entry passes: the official account, or a
+/// local relay that is ready.
+///
+/// A selected-but-unusable relay answers its own code (unconfigured, not
+/// paired, unreachable) rather than the cloud's "sign in", because the person
+/// already chose a local plane and needs to fix that one.
+pub async fn ensure_control_available() -> Result<(), String> {
+  let plane = control_plane(
+    crate::cloud_auth::CLOUD_AUTH.is_logged_in().await,
+    source::selected_control().await,
+  );
+  match plane {
+    ControlPlane::Official => Ok(()),
+    ControlPlane::Local => ensure_control_ready(),
+    ControlPlane::NeedsAccount => Err(crate::backend_error("MCP_REMOTE_REQUIRES_SIGN_IN")),
+  }
+}
+
+/// Whether the relay is the control plane AND ready. `Ok(false)` means the
+/// official plane is in charge; `Err` carries the local code that names what
+/// a selected relay still needs, so the UI can translate it.
+pub async fn control_local_ready() -> Result<bool, String> {
+  let plane = control_plane(
+    crate::cloud_auth::CLOUD_AUTH.is_logged_in().await,
+    source::selected_control().await,
+  );
+  match plane {
+    ControlPlane::Local => {
+      ensure_control_ready()?;
+      Ok(true)
+    }
+    _ => Ok(false),
   }
 }
 
@@ -92,4 +151,23 @@ pub fn local_relay_status() -> RelayPairingStatus {
 #[tauri::command]
 pub async fn local_relay_test() -> Result<RelayTest, String> {
   pair::test().await
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn a_signed_in_install_always_resolves_through_the_official_plane() {
+    assert_eq!(control_plane(true, false), ControlPlane::Official);
+    // Even with a local selection on disk, a signed-in account wins: the two
+    // planes never split one install's credentials.
+    assert_eq!(control_plane(true, true), ControlPlane::Official);
+  }
+
+  #[test]
+  fn without_an_account_only_an_enabled_control_switch_selects_the_relay() {
+    assert_eq!(control_plane(false, true), ControlPlane::Local);
+    assert_eq!(control_plane(false, false), ControlPlane::NeedsAccount);
+  }
 }

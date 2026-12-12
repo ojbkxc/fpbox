@@ -139,6 +139,12 @@ pub struct McpRemoteStatus {
   /// are written by the server, so neither can be shown to a customer reading
   /// the app in one of the other nine languages.
   pub last_error: Option<String>,
+  /// `local` when this install's own relay is the control plane, `official`
+  /// otherwise. Read from the same selection rule as the bridge URL, so the
+  /// badge and the socket cannot disagree.
+  pub source: &'static str,
+  /// The MCP endpoint the agent configs point at, for display.
+  pub endpoint: String,
 }
 
 /// Why a connection attempt ended, which decides how hard to back off.
@@ -279,6 +285,15 @@ pub fn is_connected() -> bool {
   BRIDGE_CONNECTED.load(Ordering::SeqCst)
 }
 
+/// Which plane serves remote control, from the same rule as [`bridge_url`].
+fn control_source_label(local: bool) -> &'static str {
+  if local {
+    "local"
+  } else {
+    "official"
+  }
+}
+
 pub fn status() -> McpRemoteStatus {
   McpRemoteStatus {
     enabled: is_running(),
@@ -288,6 +303,8 @@ pub fn status() -> McpRemoteStatus {
       .lock()
       .unwrap_or_else(std::sync::PoisonError::into_inner)
       .clone(),
+    source: control_source_label(crate::local_relay::selected_control_now()),
+    endpoint: crate::mcp_integrations::remote_mcp_url(),
   }
 }
 
@@ -313,8 +330,22 @@ fn publish_state(connected: bool, error: Option<String>) {
     let mut slot = LAST_ERROR
       .lock()
       .unwrap_or_else(std::sync::PoisonError::into_inner);
-    *slot = error;
+    *slot = error.clone();
   }
+  // The relay capability answers from this handshake rather than opening a
+  // socket of its own; a refused bearer must read as refused, not merely
+  // unreachable, because the two ask the person to fix different things.
+  let error_code = error.as_deref().and_then(|raw| {
+    serde_json::from_str::<serde_json::Value>(raw)
+      .ok()
+      .and_then(|value| {
+        value
+          .get("code")
+          .and_then(serde_json::Value::as_str)
+          .map(str::to_string)
+      })
+  });
+  crate::local_relay::health::note_bridge_state(connected, error_code.as_deref());
   let _ = crate::events::emit(EVENT_MCP_REMOTE_STATUS, status());
 }
 
@@ -624,7 +655,11 @@ fn bridge_request(bearer: &str) -> Result<WsRequest, BridgeError> {
 /// Returns the token alongside the socket so `run` can later tell whether a
 /// refusal was for THIS token or for one that has since been replaced.
 async fn connect() -> Result<(BridgeStream, String), BridgeError> {
-  let token = crate::remote_session::access_token_for_cdp()
+  // The control plane's own credential, never the session plane's: the two
+  // switches are independent, and following the session switch here would dial
+  // whichever endpoint the control plane picked with the other plane's token.
+  let token = crate::local_relay::control_token()
+    .await
     .map_err(|e| BridgeError::Unauthorized(e.to_string()))?;
   let stream = dial(&token).await?;
   Ok((stream, token))
@@ -1113,6 +1148,37 @@ mod tests {
   #[test]
   fn bridge_url_is_the_websocket_scheme_of_the_cloud_api() {
     assert_eq!(bridge_url(), "wss://api.donutbrowser.com/api/mcp-bridge");
+  }
+
+  #[test]
+  fn the_bridge_dials_with_the_control_planes_token_not_the_session_switch() {
+    // The bridge URL follows the control switch; a token that followed the
+    // session switch would present one plane's credential to the other the
+    // moment only one of the two is on.
+    let source = include_str!("mcp_remote.rs");
+    let production = source.split("\n#[cfg(test)]").next().unwrap_or(source);
+    let connect = production
+      .split("async fn connect()")
+      .nth(1)
+      .expect("connect must exist");
+    let body = &connect[..connect.find("\n}").unwrap_or(connect.len())];
+    assert!(
+      body.contains("local_relay::control_token()"),
+      "the bridge must take its bearer from the control plane"
+    );
+    assert!(
+      !body.contains("access_token_for_cdp"),
+      "the bridge must not share the session plane's accessor"
+    );
+  }
+
+  #[test]
+  fn status_names_the_plane_its_url_and_endpoint_come_from() {
+    assert_eq!(control_source_label(true), "local");
+    assert_eq!(control_source_label(false), "official");
+    // The endpoint is the one the installer writes into agent configs, so the
+    // page can never advertise a URL the clients are not pointed at.
+    assert_eq!(status().endpoint, crate::mcp_integrations::remote_mcp_url());
   }
 
   #[test]

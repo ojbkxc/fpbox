@@ -1152,7 +1152,10 @@
       "credentialForgetTitle": "Quên thông tin xác thực?",
       "credentialForgetDescription": "Donut thu hồi thông tin xác thực và xóa nó khỏi máy tính này. Các ứng dụng khách dùng nó sẽ ngừng hoạt động cho đến khi bạn tạo cái mới.",
       "credentialForgotten": "Đã quên thông tin xác thực",
-      "credentialForgetFailed": "Không thể quên thông tin xác thực"
+      "credentialForgetFailed": "Không thể quên thông tin xác thực",
+      "enableDescriptionLocal": "Cho relay của bạn điều khiển trình duyệt này để một tác nhân có thể điều khiển nó qua relay. Không có kết nối đến nào được lắng nghe: ứng dụng tự gọi ra và có thể ngắt bất cứ lúc nào.",
+      "endpointDescriptionLocal": "Trỏ một ứng dụng khách MCP tới đây và dùng thông tin xác thực ở trên làm token bearer. Relay chỉ nhận một máy tính tại một thời điểm.",
+      "credentialForgetDescriptionLocal": "Relay sẽ thu hồi thông tin xác thực và xóa nó khỏi máy tính này. Các ứng dụng khách đang dùng sẽ ngừng hoạt động cho đến khi bạn tạo mới."
     }
   },
   "import": {

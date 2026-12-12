@@ -1152,7 +1152,10 @@
       "credentialForgetTitle": "Kimlik bilgisi unutulsun mu?",
       "credentialForgetDescription": "Donut kimlik bilgisini iptal eder ve bu bilgisayardan kaldırır. Onu kullanan istemciler, yenisini oluşturana kadar çalışmaz.",
       "credentialForgotten": "Kimlik bilgisi unutuldu",
-      "credentialForgetFailed": "Kimlik bilgisi unutulamadı"
+      "credentialForgetFailed": "Kimlik bilgisi unutulamadı",
+      "enableDescriptionLocal": "Kendi rölenizin bu tarayıcıyı yönetmesine izin verin; bir ajan röle üzerinden kontrol edebilsin. Gelen bağlantı dinlenmez: uygulama dışarı bağlanır ve istediğiniz zaman kapatabilir.",
+      "endpointDescriptionLocal": "Bir MCP istemcisini buraya yönlendirin ve yukarıdaki kimliği bearer jetonu olarak kullanın. Röle aynı anda tek masaüstü kabul eder.",
+      "credentialForgetDescriptionLocal": "Röle kimliği iptal eder ve bu bilgisayardan kaldırır. Kullanan istemciler yeni bir tane oluşturana kadar çalışmaz."
     }
   },
   "import": {

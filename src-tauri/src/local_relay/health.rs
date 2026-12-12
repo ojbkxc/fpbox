@@ -72,6 +72,24 @@ static REFRESHING: AtomicBool = AtomicBool::new(false);
 /// here, so the capability probe can answer without a socket of its own.
 static BRIDGE: AtomicU8 = AtomicU8::new(0);
 
+/// The state one handshake outcome records: 0 unknown, 1 connected,
+/// 2 unauthorised, 3 failed.
+///
+/// A stop and a graceful close arrive with no error code and leave the answer
+/// unknown rather than failed: the bridge was deliberately ended, and a
+/// capability that reads that as a broken relay would degrade a plane the
+/// person just switched off themselves.
+fn bridge_state(connected: bool, error_code: Option<&str>) -> u8 {
+  if connected {
+    return 1;
+  }
+  match error_code {
+    Some("MCP_REMOTE_UNAUTHORIZED" | "LOCAL_RELAY_UNAUTHORIZED") => 2,
+    Some(_) => 3,
+    None => 0,
+  }
+}
+
 /// Record how the last remote-control handshake ended. `connected` is the
 /// relay's `hello`; an error code of `MCP_REMOTE_UNAUTHORIZED` or
 /// `LOCAL_RELAY_UNAUTHORIZED` marks the pair as refused rather than merely
@@ -80,18 +98,8 @@ static BRIDGE: AtomicU8 = AtomicU8::new(0);
 /// The bridge records through this in the remote-control slice; the probe
 /// already consumes the answer, so an install that never starts the bridge
 /// simply reads "unknown".
-#[allow(dead_code)]
 pub fn note_bridge_state(connected: bool, error_code: Option<&str>) {
-  let state = if connected {
-    1
-  } else if error_code
-    .is_some_and(|code| code == "MCP_REMOTE_UNAUTHORIZED" || code == "LOCAL_RELAY_UNAUTHORIZED")
-  {
-    2
-  } else {
-    3
-  };
-  BRIDGE.store(state, Ordering::SeqCst);
+  BRIDGE.store(bridge_state(connected, error_code), Ordering::SeqCst);
 }
 
 pub fn clear_bridge_state() {
@@ -473,5 +481,15 @@ mod tests {
     assert_eq!(parse_host_count(r#"{"hosts":[]}"#), Some(0));
     assert_eq!(parse_host_count("not json"), None);
     assert_eq!(parse_host_count(r#"{"ok":true}"#), None);
+  }
+
+  #[test]
+  fn a_stopped_bridge_is_unknown_but_a_refused_one_is_failed() {
+    assert_eq!(bridge_state(true, None), 1);
+    // Deliberate stop or graceful close: nothing to fix, so nothing failed.
+    assert_eq!(bridge_state(false, None), 0);
+    assert_eq!(bridge_state(false, Some("MCP_REMOTE_UNAUTHORIZED")), 2);
+    assert_eq!(bridge_state(false, Some("LOCAL_RELAY_UNAUTHORIZED")), 2);
+    assert_eq!(bridge_state(false, Some("MCP_REMOTE_UNREACHABLE")), 3);
   }
 }

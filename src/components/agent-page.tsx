@@ -75,6 +75,9 @@ export function AgentPage({
 }: AgentPageProps) {
   const { t } = useTranslation();
   const localScheduler = useLocalCapabilityReady("scheduler");
+  // A community install's own relay is the remote-control face too; without
+  // it, the console stays unreachable for a signed-out install.
+  const localRemoteControl = useLocalCapabilityReady("remoteControl");
   // A local-only install has chats but no connected-agent console: the
   // console is the remote-control face, which a community build reaches
   // through its own wave. Stay on the chat view and do not offer it.
@@ -100,7 +103,7 @@ export function AgentPage({
     [onViewChange],
   );
   const consoleState = useConnectedAgents({
-    enabled: isOpen && cloudUser !== null,
+    enabled: isOpen && (cloudUser !== null || localRemoteControl),
     cloudUser,
     agentConsole,
   });
@@ -124,7 +127,7 @@ export function AgentPage({
         />
       );
     }
-    if (!cloudUser) {
+    if (!cloudUser && !localRemoteControl) {
       return (
         <SetupPanel
           testId="agent-setup-signed-out"
