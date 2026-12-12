@@ -208,6 +208,7 @@ mod launch_gate;
 mod launch_gate_prefs;
 mod legacy_autostart;
 mod live_view;
+mod local_agent;
 mod local_capabilities;
 mod local_cookie_bot;
 mod log_redaction;
@@ -3507,6 +3508,9 @@ pub fn run_with_builder(
       // The local Cookie Bot's scheduler lives beside the app: a community
       // install has no server to fire a nightly run.
       local_cookie_bot::init(app.handle().clone());
+      // The local agent keeps a cached health answer for its model endpoint,
+      // so the capability snapshot never performs a network call itself.
+      local_agent::init(app.handle());
       // Launches wait briefly for the first look at remote work done while
       // the app was shut; the session stream's connect ends that wait.
       remote_handoff::begin_startup_check();
@@ -3633,6 +3637,10 @@ pub fn run_with_builder(
       get_community_mode,
       local_capabilities::get_local_capabilities,
       local_capabilities::check_local_capabilities,
+      local_agent::llm::get_agent_llm_key_status,
+      local_agent::llm::set_agent_llm_api_key,
+      local_agent::llm::clear_agent_llm_api_key,
+      local_agent::llm::test_agent_llm_connection,
       settings_manager::set_interface_zoom,
       main_window::main_window_ready,
       save_app_settings,
@@ -4208,6 +4216,13 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
+      // The local model key's surface. The settings panel that collects the
+      // key is its next slice; until then the commands exist for it and are
+      // exercised by the backend's own tests.
+      "get_agent_llm_key_status",
+      "set_agent_llm_api_key",
+      "clear_agent_llm_api_key",
+      "test_agent_llm_connection",
     ];
 
     // Extract command names from the generate_handler! macro in this file

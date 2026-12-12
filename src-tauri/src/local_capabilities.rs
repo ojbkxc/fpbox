@@ -68,8 +68,10 @@ type ProbeFn = fn() -> Probe;
 /// Implementations register their readiness probe here. A capability with no
 /// entry reports `Unavailable`; each capability wave appends one
 /// `(LocalCapability::…, module::probe)` entry and nothing else here changes.
-static PROBES: &[(LocalCapability, ProbeFn)] =
-  &[(LocalCapability::CookieBot, crate::local_cookie_bot::probe)];
+static PROBES: &[(LocalCapability, ProbeFn)] = &[
+  (LocalCapability::CookieBot, crate::local_cookie_bot::probe),
+  (LocalCapability::Agent, crate::local_agent::probe),
+];
 
 fn probe(capability: LocalCapability) -> Probe {
   PROBES
@@ -358,25 +360,43 @@ mod tests {
     // must never read as ready: consumer gates would open a feature that does
     // not exist. The state stays honest (`degraded` + a stable code).
     //
-    // Cookie Bot graduated out of this set when W3 registered its probe; its
-    // own answers (`ready` / `needsSetup` / a store failure) are covered by
-    // `local_cookie_bot::tests`, which control the environment the probe reads.
+    // Cookie Bot graduated when W3 registered its probe, and the agent when
+    // W4.1 did; their own answers are covered by their module tests, which
+    // control the environment the probes read. The scheduler has no local
+    // library yet, so it still reads degraded.
     let mut services = services();
     services.scheduler_local = true;
-    services.agent_local = true;
-    services.agent_llm_base_url = Some("http://127.0.0.1:11434/v1".into());
-    services.agent_llm_model = Some("llama3".into());
 
     let capabilities = compute(true, false, &services, 1);
-    for state in [&capabilities.agent, &capabilities.scheduler] {
-      assert_eq!(
-        *state,
-        CapabilityState::Degraded {
-          code: UNAVAILABLE.to_string(),
-          detail: "This build does not include the local implementation yet.".to_string(),
-        }
-      );
-    }
+    assert_eq!(
+      capabilities.scheduler,
+      CapabilityState::Degraded {
+        code: UNAVAILABLE.to_string(),
+        detail: "This build does not include the local implementation yet.".to_string(),
+      }
+    );
+  }
+
+  #[test]
+  #[serial_test::serial]
+  fn the_registered_agent_probe_opens_its_capability() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let settings = crate::settings_manager::AppSettings {
+      community_mode: true,
+      community_services: crate::settings_manager::CommunityServices {
+        agent_local: true,
+        agent_llm_base_url: Some("http://127.0.0.1:9/v1".to_string()),
+        agent_llm_model: Some("test-model".to_string()),
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    crate::settings_manager::SettingsManager::instance()
+      .save_settings(&settings)
+      .unwrap();
+    let capabilities = compute(true, false, &settings.community_services, 1);
+    assert_eq!(capabilities.agent, CapabilityState::Ready { detail: None });
   }
 
   #[test]

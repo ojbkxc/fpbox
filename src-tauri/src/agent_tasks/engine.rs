@@ -68,22 +68,40 @@ pub fn classify_cdp_error(error: &Value) -> EngineError {
   EngineError::Coded("AGENT_ENGINE_FAILED".to_string())
 }
 
-pub(super) struct Request {
+pub(crate) struct Request {
   pub method: String,
   pub params: Value,
   pub reply: oneshot::Sender<Result<Value, EngineError>>,
 }
 
 /// A live link to one profile's engine.
+///
+/// A link is either the CDP socket to the Wayfern engine or, on a community
+/// install that runs the agent itself, the local runtime standing in for it
+/// (`crate::local_agent::engine`). `local` keeps the two apart where it
+/// matters: a local link has no cloud gateway, so no agent token is minted
+/// for it and none is handed to it.
 #[derive(Clone)]
 pub struct EngineLink {
   tx: mpsc::Sender<Request>,
+  local: bool,
 }
 
 impl EngineLink {
-  pub(super) fn channel() -> (Self, mpsc::Receiver<Request>) {
+  pub(crate) fn channel() -> (Self, mpsc::Receiver<Request>) {
     let (tx, rx) = mpsc::channel(CHANNEL_DEPTH);
-    (Self { tx }, rx)
+    (Self { tx, local: false }, rx)
+  }
+
+  /// The channel to a local runtime. Nothing minted or configured in the
+  /// cloud ever travels it.
+  pub(crate) fn local_channel() -> (Self, mpsc::Receiver<Request>) {
+    let (tx, rx) = mpsc::channel(CHANNEL_DEPTH);
+    (Self { tx, local: true }, rx)
+  }
+
+  pub(crate) fn is_local(&self) -> bool {
+    self.local
   }
 
   pub fn is_open(&self) -> bool {

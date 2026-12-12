@@ -6,16 +6,22 @@
 //! task needs (`briefing`): playbooks, the profile's notes and recent sites,
 //! the input that fired a routine, and how to end the answer.
 //!
+//! A community install that opted into the local agent (`crate::local_agent`)
+//! keeps the same drivers but attaches to a local runtime instead of a CDP
+//! engine: no token is minted or configured, the model loop runs on this
+//! machine, and no agent request leaves for Donut cloud.
+//!
 //! Everything is behind the `agent` entitlement, a rollout flag the cloud sets
 //! per account on any plan. Signed out, or without it, every command refuses
-//! with `AGENT_NOT_ENTITLED` and nothing reaches the cloud agent routes.
+//! with `AGENT_NOT_ENTITLED` and nothing reaches the cloud agent routes; a
+//! selected local install answers locally or with a local error instead.
 
 mod batch;
 mod briefing;
 pub mod chat;
 pub mod chat_sync;
 mod cloud;
-mod engine;
+pub(crate) mod engine;
 mod history;
 pub mod host;
 pub mod inbox;
@@ -223,6 +229,11 @@ async fn ensure_entitled() -> Result<(), String> {
   if mock::active() {
     return Ok(());
   }
+  // A community install that opted into the local agent answers locally or
+  // with a local error: nothing here falls through to Donut cloud.
+  if crate::local_agent::selected().await {
+    return crate::local_agent::ensure_ready();
+  }
   match crate::cloud_auth::CLOUD_AUTH.entitlements().await {
     Some(entitlements) if entitlements.agent => Ok(()),
     _ => {
@@ -237,10 +248,26 @@ async fn can_schedule() -> bool {
   if mock::active() {
     return true;
   }
+  // W4.2 wires the local scheduler here; until then a local install has no
+  // scheduler to save into, and the answer is a local no.
+  if crate::local_agent::selected().await {
+    return false;
+  }
   crate::cloud_auth::CLOUD_AUTH
     .entitlements()
     .await
     .is_some_and(|e| e.scheduled_automation)
+}
+
+/// The code a profile that cannot be driven is refused with. Only Wayfern is
+/// drivable; a local install names its own refusal so the interface can say
+/// the local agent needs Wayfern rather than a cloud feature.
+pub(crate) async fn unsupported_browser() -> String {
+  if crate::local_agent::selected().await {
+    crate::backend_error("LOCAL_AGENT_BROWSER_UNAVAILABLE")
+  } else {
+    crate::backend_error("AGENT_UNSUPPORTED")
+  }
 }
 
 fn locale() -> String {
@@ -262,7 +289,13 @@ fn configure_params(token: &token::AgentToken) -> Value {
 fn open_links() -> Vec<EngineLink> {
   let mut store = store();
   store.links.retain(|_, link| link.is_open());
-  store.links.values().cloned().collect()
+  // A local link has no cloud gateway: no token is minted or handed to it.
+  store
+    .links
+    .values()
+    .filter(|link| !link.is_local())
+    .cloned()
+    .collect()
 }
 
 /// The agent token. Whoever asked, a newly minted one goes to every open
@@ -556,6 +589,23 @@ async fn stop_browser(profile_id: &str) {
   }
 }
 
+/// Wait until the profile's browser answers over CDP, up to the same
+/// patience the engine link waits with.
+async fn wait_for_browser(profile_id: &str) -> bool {
+  let deadline = tokio::time::Instant::now() + CONNECT_PATIENCE;
+  loop {
+    if let Ok(profile) = load_profile(profile_id) {
+      if crate::cdp_target::resolve(&profile).await.is_ok() {
+        return true;
+      }
+    }
+    if tokio::time::Instant::now() >= deadline {
+      return false;
+    }
+    tokio::time::sleep(Duration::from_millis(500)).await;
+  }
+}
+
 // ---- Starting tasks ----
 
 /// The link to a profile's engine, launching the browser when it is not
@@ -578,6 +628,41 @@ async fn attach(
     let link = mock::link(&profile_id);
     store().links.insert(profile_id, link.clone());
     return Ok((link, false));
+  }
+  // A community install runs the loop here: the link is the local runtime,
+  // not a socket to an engine, and nothing is configured in the cloud.
+  if crate::local_agent::selected().await {
+    if profile.browser != "wayfern" {
+      return Err(crate::backend_error("LOCAL_AGENT_BROWSER_UNAVAILABLE"));
+    }
+    crate::local_agent::ensure_ready()?;
+    let running = profile
+      .process_id
+      .is_some_and(crate::proxy_storage::is_process_running);
+    if !running {
+      let app = APP
+        .get()
+        .cloned()
+        .ok_or_else(|| crate::backend_error("AGENT_BROWSER_UNREACHABLE"))?;
+      crate::browser_runner::launch_browser_profile_impl(
+        app,
+        profile.clone(),
+        None,
+        crate::browser_runner::LaunchOptions::automation(None, headless),
+      )
+      .await?;
+    }
+    // Every tool resolves the profile's CDP target on its own call, so wait
+    // until the freshly launched browser answers before the model starts.
+    if !wait_for_browser(&profile_id).await {
+      if !running && headless {
+        stop_browser(&profile_id).await;
+      }
+      return Err(crate::backend_error("AGENT_BROWSER_UNREACHABLE"));
+    }
+    let link = crate::local_agent::engine::link(&profile_id);
+    store().links.insert(profile_id.clone(), link.clone());
+    return Ok((link, !running));
   }
   let running = profile
     .process_id
@@ -641,7 +726,7 @@ async fn start_task(batch_id: String, index: usize, profile_id: String, order: O
   let outcome: Result<Option<String>, String> = async {
     let profile = load_profile(&profile_id)?;
     if profile.browser != "wayfern" {
-      return Err(crate::backend_error("AGENT_UNSUPPORTED"));
+      return Err(unsupported_browser().await);
     }
     let in_a_run = store().busy(&profile_id, Some((&batch_id, index)));
     if in_a_run || chat::busy(&profile_id, None) {
@@ -1060,6 +1145,14 @@ pub(crate) async fn run_routine_from_cloud(params: &Value) -> Result<Value, Stri
 #[tauri::command]
 pub async fn get_agent_credits() -> Result<Credits, String> {
   ensure_entitled().await?;
+  // No billing locally: the plan is this machine, and nothing is metered.
+  if crate::local_agent::selected().await {
+    return Ok(Credits {
+      plan: Some("local".to_string()),
+      unlimited: true,
+      ..Credits::default()
+    });
+  }
   cloud::credits().await
 }
 

@@ -32,6 +32,82 @@ pub struct McpTool {
   pub input_schema: serde_json::Value,
 }
 
+/// The browser tools the local agent's model may call.
+///
+/// A whitelist rather than a blacklist, because the local model must never
+/// reach the filesystem, stored secrets, profile management or the remote
+/// fleet: every entry here only drives the task's own profile browser, and
+/// `call_local_agent_tool` refuses anything else by name before any handler
+/// runs.
+pub(crate) const LOCAL_AGENT_TOOLS: &[&str] = &[
+  "navigate",
+  "go_back",
+  "scroll",
+  "press_key",
+  "wait_for",
+  "screenshot",
+  "get_page_content",
+  "perceive_page",
+  "resolve_locator",
+  "click_locator",
+  "click_at",
+  "press_and_hold",
+  "type_locator",
+  "type_text",
+  "select_option",
+  "extract_structured",
+  "get_dialog",
+  "handle_dialog",
+  "list_tabs",
+  "open_tab",
+  "switch_tab",
+  "close_tab",
+];
+
+/// An MCP tool's result as the text a model reads back: its text content,
+/// image parts named rather than inlined (a screenshot's base64 would fill
+/// the model's whole context), and the answer cut to what one tool result
+/// may cost.
+fn local_agent_tool_text(value: &serde_json::Value) -> String {
+  const MAX_CHARS: usize = 24_000;
+  let text = match value.get("content").and_then(|content| content.as_array()) {
+    Some(parts) => parts
+      .iter()
+      .map(
+        |part| match part.get("type").and_then(serde_json::Value::as_str) {
+          Some("text") => part
+            .get("text")
+            .and_then(serde_json::Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
+          Some("image") => {
+            let mime = part
+              .get("mimeType")
+              .and_then(serde_json::Value::as_str)
+              .unwrap_or("image");
+            let size = part
+              .get("data")
+              .and_then(serde_json::Value::as_str)
+              .map(str::len)
+              .unwrap_or(0);
+            format!("[{mime} image, {size} base64 characters]")
+          }
+          _ => String::new(),
+        },
+      )
+      .filter(|piece| !piece.is_empty())
+      .collect::<Vec<_>>()
+      .join("\n"),
+    None => value.to_string(),
+  };
+  if text.chars().count() > MAX_CHARS {
+    let cut: String = text.chars().take(MAX_CHARS).collect();
+    format!("{cut}…")
+  } else {
+    text
+  }
+}
+
 /// JavaScript executed in the target page to enumerate visible interactive
 /// elements. Returns a JSON string `{elements, count, truncated}` where
 /// `elements` is the newline-joined labeled list. Live references are stashed
@@ -7670,6 +7746,91 @@ impl McpServer {
       }
     }
     result
+  }
+
+  /// The `tools` array of a local agent completion: the whitelisted browser
+  /// tools, with `profile_id` left out because the runtime fills it in (the
+  /// model never names a profile).
+  pub(crate) fn local_agent_tool_definitions(&self) -> Vec<serde_json::Value> {
+    self
+      .get_tools()
+      .into_iter()
+      .filter(|tool| LOCAL_AGENT_TOOLS.contains(&tool.name.as_str()))
+      .map(|tool| {
+        let mut schema = tool.input_schema;
+        if let Some(properties) = schema
+          .get_mut("properties")
+          .and_then(|properties| properties.as_object_mut())
+        {
+          properties.remove("profile_id");
+        }
+        if let Some(required) = schema
+          .get_mut("required")
+          .and_then(|required| required.as_array_mut())
+        {
+          required.retain(|field| field.as_str() != Some("profile_id"));
+        }
+        serde_json::json!({
+          "type": "function",
+          "function": {
+            "name": tool.name,
+            "description": tool.description,
+            "parameters": schema,
+          }
+        })
+      })
+      .collect()
+  }
+
+  /// Run one whitelisted browser tool for the local agent's runtime on
+  /// `profile_id`. No capability gate: the entry to the agent already passed
+  /// the local install's own readiness gate, and this path is reachable only
+  /// from inside this process. The answer is text for the model.
+  pub(crate) async fn call_local_agent_tool(
+    &self,
+    profile_id: &str,
+    tool: &str,
+    mut arguments: serde_json::Value,
+  ) -> Result<String, String> {
+    if !LOCAL_AGENT_TOOLS.contains(&tool) {
+      return Err(format!("{tool} is not a tool the local agent may use."));
+    }
+    if !arguments.is_object() {
+      arguments = serde_json::json!({});
+    }
+    arguments["profile_id"] = serde_json::Value::from(profile_id);
+    let caller = McpCaller {
+      session: None,
+      toolsets: None,
+    };
+    let result = match tool {
+      "navigate" => self.handle_navigate(&arguments).await,
+      "go_back" => self.handle_go_back(&arguments).await,
+      "scroll" => self.handle_scroll(&arguments).await,
+      "press_key" => self.handle_press_key(&arguments).await,
+      "wait_for" => self.handle_wait_for(&arguments).await,
+      "screenshot" => self.handle_screenshot(&arguments).await,
+      "get_page_content" => self.handle_get_page_content(&arguments).await,
+      "perceive_page" => self.handle_perceive_page(&arguments).await,
+      "resolve_locator" => self.handle_resolve_locator(&arguments).await,
+      "click_locator" => self.handle_click_locator(&arguments).await,
+      "click_at" => self.handle_click_at(&arguments).await,
+      "press_and_hold" => self.handle_press_and_hold(caller, &arguments).await,
+      "type_locator" => self.handle_type_locator(&arguments).await,
+      "type_text" => self.handle_type_text(&arguments).await,
+      "select_option" => self.handle_select_option(caller, &arguments).await,
+      "extract_structured" => self.handle_extract_structured(&arguments).await,
+      "get_dialog" => self.handle_get_dialog(&arguments).await,
+      "handle_dialog" => self.handle_handle_dialog(&arguments).await,
+      "list_tabs" => self.handle_list_tabs(&arguments).await,
+      "open_tab" => self.handle_open_tab(&arguments).await,
+      "switch_tab" => self.handle_switch_tab(&arguments).await,
+      "close_tab" => self.handle_close_tab(&arguments).await,
+      _ => unreachable!("the whitelist covers every arm"),
+    };
+    result
+      .map(|value| local_agent_tool_text(&value))
+      .map_err(|error| error.message)
   }
 
   async fn dispatch_tool_call(

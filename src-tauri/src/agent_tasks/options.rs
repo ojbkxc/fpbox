@@ -91,7 +91,14 @@ static SETTINGS: crate::log_streak::Streak =
 /// Tell the cloud how task `task_id` runs, before the engine has it. When
 /// this fails the gateway runs it at its defaults (standard effort, a
 /// human's pace, no caps), so a task with caps does not start without them.
+///
+/// A local install keeps the same settings beside its own loop instead:
+/// they decide the local effort bound, the pace and the action caps.
 pub async fn send(task_id: &str, profile_id: &str, options: &RunOptions) -> Result<(), String> {
+  if crate::local_agent::selected().await {
+    crate::local_agent::remember_options(task_id, *options);
+    return Ok(());
+  }
   let body = task_settings(profile_id, options);
   let id = super::cloud::segment(task_id, "AGENT_TASK_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
@@ -147,6 +154,10 @@ pub async fn get_agent_action_usage(profile_id: String) -> Result<ActionUsage, S
   #[cfg(feature = "e2e")]
   if super::mock::active() {
     return Ok(super::mock::usage(&profile_id));
+  }
+  // The local runtime counts what it really did, by its own caps' day.
+  if crate::local_agent::selected().await {
+    return crate::local_agent::store::usage(&profile_id, &crate::local_agent::store::today());
   }
   let url = format!(
     "{}/usage/actions?profileId={}",
