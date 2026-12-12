@@ -684,7 +684,9 @@ pub async fn cdp(
     .ok_or_else(|| ApiError::not_found("REMOTE_SESSION_NOT_FOUND", "no such session"))?;
   match session.state {
     SessionState::Live if session.cdp_ready => {}
-    SessionState::Provisioning | SessionState::Ready => {
+    // Live but not attachable is the same answer as "not yet": the client's
+    // handshake classifier retries a 409 and gives up on a 404.
+    SessionState::Provisioning | SessionState::Ready | SessionState::Live => {
       return Err(ApiError::conflict(
         "REMOTE_SESSION_NOT_DRIVABLE",
         "the session is not attachable yet",
