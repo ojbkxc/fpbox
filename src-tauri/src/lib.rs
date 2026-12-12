@@ -4216,13 +4216,6 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
-      // The local model key's surface. The settings panel that collects the
-      // key is its next slice; until then the commands exist for it and are
-      // exercised by the backend's own tests.
-      "get_agent_llm_key_status",
-      "set_agent_llm_api_key",
-      "clear_agent_llm_api_key",
-      "test_agent_llm_connection",
     ];
 
     // Extract command names from the generate_handler! macro in this file
