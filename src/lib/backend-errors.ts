@@ -302,6 +302,11 @@ export type BackendErrorCode =
   | "LOCAL_CRON_UNSUPPORTED"
   | "LOCAL_HOOK_UNSUPPORTED"
   | "LOCAL_RECIPES_UNSUPPORTED"
+  // The local runtime's own endings: a task that used its model turns, and a
+  // path this slice has not dispatched locally yet (the backstop that keeps a
+  // local install off the official wire).
+  | "LOCAL_AGENT_STEP_LIMIT"
+  | "LOCAL_CAPABILITY_UNAVAILABLE"
   // The local bot drives a real Wayfern instance; a profile of another browser
   // has no CDP endpoint to warm.
   | "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN"
@@ -1190,6 +1195,10 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.localHookUnsupported");
     case "LOCAL_RECIPES_UNSUPPORTED":
       return t("backendErrors.localRecipesUnsupported");
+    case "LOCAL_AGENT_STEP_LIMIT":
+      return t("backendErrors.localAgentStepLimit");
+    case "LOCAL_CAPABILITY_UNAVAILABLE":
+      return t("backendErrors.localCapabilityUnavailable");
     case "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN":
       return t("backendErrors.cookieBotLocalRequiresWayfern");
     case "COOKIE_BOT_LOCAL_TEMPLATE_UNSUPPORTED":

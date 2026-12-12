@@ -1,5 +1,5 @@
 import type { TFunction } from "i18next";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   SegmentedControl,
@@ -21,9 +21,18 @@ import {
   useLocalCapabilities,
 } from "@/hooks/use-local-capabilities";
 import {
+  type AgentLlmKeyStatus,
+  clearAgentLlmApiKey,
+  getAgentLlmKeyStatus,
+  setAgentLlmApiKey,
+  testAgentLlmConnection,
+} from "@/lib/agent-llm";
+import { translateBackendError } from "@/lib/backend-errors";
+import {
   type CapabilityState,
   type LocalCapabilityName,
 } from "@/lib/local-capabilities";
+import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 
 const DEFAULTS: CommunityServicesSettings = {
   mode: "official",
@@ -115,6 +124,80 @@ export function CommunityServicesSettings({
   const services = settings.community_services ?? DEFAULTS;
   const signedIn = user !== null;
 
+  // The model key never enters the settings draft: the backend seals it in its
+  // own file and answers with a presence flag and the last four characters.
+  const [keyStatus, setKeyStatus] = useState<AgentLlmKeyStatus | null>(null);
+  const [keyDraft, setKeyDraft] = useState("");
+  const [keyBusy, setKeyBusy] = useState<"save" | "clear" | "test" | null>(
+    null,
+  );
+  const [keyTest, setKeyTest] = useState<
+    | { ok: true; status: number | null; ms: number }
+    | { ok: false; detail: string }
+    | null
+  >(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getAgentLlmKeyStatus()
+      .then((status) => {
+        if (!cancelled) setKeyStatus(status);
+      })
+      .catch((error: unknown) => {
+        console.warn("Failed to read the agent API key status:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const saveKey = async () => {
+    const key = keyDraft.trim();
+    if (!key) return;
+    setKeyBusy("save");
+    try {
+      setKeyStatus(await setAgentLlmApiKey(key));
+      setKeyDraft("");
+      setKeyTest(null);
+      showSuccessToast(t("community.services.agentLlmApiKeySaved"));
+    } catch (error) {
+      showErrorToast(translateBackendError(t, error));
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
+  const removeKey = async () => {
+    setKeyBusy("clear");
+    try {
+      setKeyStatus(await clearAgentLlmApiKey());
+      setKeyDraft("");
+      setKeyTest(null);
+    } catch (error) {
+      showErrorToast(translateBackendError(t, error));
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
+  const testKey = async () => {
+    setKeyBusy("test");
+    setKeyTest(null);
+    const started = performance.now();
+    try {
+      const result = await testAgentLlmConnection();
+      setKeyTest({
+        ok: true,
+        status: result.status,
+        ms: Math.round(performance.now() - started),
+      });
+    } catch (error) {
+      setKeyTest({ ok: false, detail: translateBackendError(t, error) });
+    } finally {
+      setKeyBusy(null);
+    }
+  };
+
   const set = <K extends keyof CommunityServicesSettings>(
     field: K,
     value: CommunityServicesSettings[K],
@@ -170,6 +253,86 @@ export function CommunityServicesSettings({
             />
           </SettingBlock>
         ))}
+        <SettingBlock
+          label={t("community.services.agentLlmApiKey")}
+          description={t("community.services.agentLlmApiKeyDescription")}
+        >
+          <div className="flex flex-col gap-2">
+            <Input
+              type="password"
+              variant="soft"
+              value={keyDraft}
+              disabled={signedIn || keyBusy !== null}
+              autoComplete="off"
+              spellCheck={false}
+              placeholder={t("community.services.agentLlmApiKeyPlaceholder")}
+              data-slot="agent-llm-key"
+              onChange={(event) => setKeyDraft(event.target.value)}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={signedIn || keyBusy !== null || !keyDraft.trim()}
+                data-slot="agent-llm-key-save"
+                onClick={() => void saveKey()}
+              >
+                {t("community.services.agentLlmApiKeySave")}
+              </Button>
+              {keyStatus?.present && (
+                <Button
+                  variant="link"
+                  size="sm"
+                  disabled={signedIn || keyBusy !== null}
+                  data-slot="agent-llm-key-clear"
+                  onClick={() => void removeKey()}
+                >
+                  {t("community.services.agentLlmApiKeyClear")}
+                </Button>
+              )}
+              <Button
+                variant="soft"
+                size="sm"
+                disabled={signedIn || keyBusy !== null}
+                data-slot="agent-llm-test"
+                onClick={() => void testKey()}
+              >
+                {keyBusy === "test"
+                  ? t("community.services.agentLlmTestRunning")
+                  : t("community.services.agentLlmTest")}
+              </Button>
+            </div>
+            {keyStatus?.present && keyStatus.hint && (
+              <p
+                data-slot="agent-llm-key-status"
+                className="text-xs text-muted-foreground"
+              >
+                {t("community.services.agentLlmApiKeyConfigured", {
+                  hint: keyStatus.hint,
+                })}
+              </p>
+            )}
+            {keyTest && (
+              <p
+                data-slot="agent-llm-test-result"
+                className={
+                  keyTest.ok
+                    ? "text-xs text-muted-foreground"
+                    : "text-xs text-destructive-text"
+                }
+              >
+                {keyTest.ok
+                  ? t("community.services.agentLlmTestOk", {
+                      status: keyTest.status ?? "—",
+                      ms: keyTest.ms,
+                    })
+                  : t("community.services.agentLlmTestFailed", {
+                      detail: keyTest.detail,
+                    })}
+              </p>
+            )}
+          </div>
+        </SettingBlock>
       </SettingsCard>
 
       <SettingsCard>
