@@ -540,6 +540,13 @@ pub struct RemoteHoursQuota {
   /// The full roster for an owner or admin; just the caller otherwise.
   #[serde(default)]
   pub members: Vec<RemoteHoursMember>,
+  /// `local` when the answer comes from this install's own relay, which does
+  /// not bill. Absent in the cloud's answer, which is what the UI keys on.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub source: Option<String>,
+  /// No ceiling applies. Only a local relay says so.
+  #[serde(default)]
+  pub unlimited: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, utoipa::ToSchema)]
@@ -1595,7 +1602,10 @@ pub async fn team_usage(period: Option<&str>) -> Result<CookieBotUsage, CookieBo
 /// Being refused a launch must not be the only way to learn a limit exists,
 /// which is what this route has been for as long as nothing called it.
 pub async fn remote_hours_quota() -> Result<RemoteHoursQuota, CookieBotError> {
-  if local_mode().await {
+  // Neither a local bot nor a local relay bills by the hour; both answer the
+  // local "unlimited" shape rather than asking Donut cloud, which a signed-out
+  // install has no token for.
+  if local_mode().await || crate::local_relay::selected_session().await {
     return crate::local_cookie_bot::remote_hours_quota().await;
   }
   request(

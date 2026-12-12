@@ -347,6 +347,10 @@ export interface RemoteHoursQuota {
   per_seat_hours: number;
   breakdown?: RemoteHoursBreakdown | null;
   members: RemoteHoursMember[];
+  /** `local` when this install's own relay answered; absent from the cloud. */
+  source?: string | null;
+  /** No hourly ceiling applies; only a local relay says so. */
+  unlimited?: boolean;
 }
 
 export interface CookieBotUsageMember {

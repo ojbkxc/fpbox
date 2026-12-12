@@ -211,6 +211,7 @@ mod live_view;
 mod local_agent;
 mod local_capabilities;
 mod local_cookie_bot;
+mod local_relay;
 mod log_redaction;
 pub mod log_streak;
 mod log_viewer;
@@ -3637,6 +3638,10 @@ pub fn run_with_builder(
       get_community_mode,
       local_capabilities::get_local_capabilities,
       local_capabilities::check_local_capabilities,
+      local_relay::local_relay_pair,
+      local_relay::local_relay_unpair,
+      local_relay::local_relay_status,
+      local_relay::local_relay_test,
       local_agent::llm::get_agent_llm_key_status,
       local_agent::llm::set_agent_llm_api_key,
       local_agent::llm::clear_agent_llm_api_key,
@@ -4209,6 +4214,12 @@ mod tests {
       // suite; the Integrations page mints and rotates but has no Forget
       // action yet.
       "forget_mcp_remote_credential",
+      // The relay pairing surface: the commands land with the backend slice
+      // and are wired into the Community services card by W5.4.
+      "local_relay_pair",
+      "local_relay_unpair",
+      "local_relay_status",
+      "local_relay_test",
       // Permanent deletes. The UI moves these entities to the trash; REST,
       // the E2E suites and sync tests still delete at once.
       "delete_stored_proxy",

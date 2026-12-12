@@ -75,6 +75,14 @@ static PROBES: &[(LocalCapability, ProbeFn)] = &[
     LocalCapability::Scheduler,
     crate::local_agent::scheduler_probe,
   ),
+  (
+    LocalCapability::RemoteControl,
+    crate::local_relay::probe_control,
+  ),
+  (
+    LocalCapability::RemoteSession,
+    crate::local_relay::probe_session,
+  ),
 ];
 
 fn probe(capability: LocalCapability) -> Probe {
@@ -233,7 +241,18 @@ fn compute(
 }
 
 /// Read the current settings and login state, then compute the snapshot.
+///
+/// The relay's readiness is cached and refreshed here, bounded by a timeout:
+/// a settings read may cost one probe when the answer has aged out, and never
+/// fails because the relay did not answer. Every other probe is local.
 pub async fn current() -> LocalCapabilities {
+  crate::local_relay::refresh_health_if_stale().await;
+  compute_current().await
+}
+
+/// The snapshot without touching the relay cache. Used by the forced check,
+/// which refreshes the cache itself.
+async fn compute_current() -> LocalCapabilities {
   let settings = SettingsManager::instance()
     .load_settings()
     .unwrap_or_default();
@@ -258,11 +277,13 @@ pub async fn get_local_capabilities() -> Result<LocalCapabilities, String> {
   Ok(current().await)
 }
 
-/// Force a fresh read and tell every surface. In this build the check is the
-/// same computation; later waves use it to re-run their probes on demand.
+/// Force a fresh read and tell every surface. The relay's cached answer is
+/// refreshed first (bounded), so the "check now" button re-tests the service
+/// rather than reprinting the previous verdict.
 #[tauri::command]
 pub async fn check_local_capabilities() -> Result<LocalCapabilities, String> {
-  let capabilities = current().await;
+  crate::local_relay::refresh_health_now().await;
+  let capabilities = compute_current().await;
   let _ = crate::events::emit(EVENT_LOCAL_CAPABILITIES, &capabilities);
   Ok(capabilities)
 }

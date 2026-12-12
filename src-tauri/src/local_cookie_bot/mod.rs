@@ -564,7 +564,10 @@ pub async fn team_usage(period: Option<&str>) -> Result<CookieBotUsage, CookieBo
 }
 
 /// There is no remote-hour pool locally. The shape stays the same so the
-/// wire contract does not fork; the UI hides it in local mode.
+/// wire contract does not fork; `source`/`unlimited` are what the UI reads to
+/// say "local relay, no hourly limit" instead of printing a zero budget. The
+/// same answer serves the local Cookie Bot and a local interactive relay —
+/// neither bills.
 pub async fn remote_hours_quota() -> Result<RemoteHoursQuota, CookieBotError> {
   Ok(RemoteHoursQuota {
     granted_hours: 0.0,
@@ -578,6 +581,8 @@ pub async fn remote_hours_quota() -> Result<RemoteHoursQuota, CookieBotError> {
     per_seat_hours: 0.0,
     breakdown: None,
     members: Vec::new(),
+    source: Some("local".to_string()),
+    unlimited: true,
   })
 }
 

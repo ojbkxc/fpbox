@@ -8320,11 +8320,12 @@ impl McpServer {
         self.handle_pick_element(arguments).await
       }
       // Leasing a host is the most expensive thing this server can do, so it
-      // is gated exactly like the local launch it replaces.
+      // is gated exactly like the local launch it replaces. A community
+      // install's own relay answers the same question without an account.
       "run_profile_remote" => {
         Self::require_capability(
           "Browser automation",
-          CLOUD_AUTH.can_use_browser_automation().await,
+          crate::remote_session::available().await,
         )
         .await?;
         self.handle_run_profile_remote(arguments).await

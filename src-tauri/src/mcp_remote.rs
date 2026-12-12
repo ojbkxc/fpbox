@@ -572,10 +572,17 @@ type BridgeStream =
   tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>>;
 
 fn bridge_url() -> String {
-  format!(
-    "{}{BRIDGE_PATH}",
-    CLOUD_API_URL.replacen("https://", "wss://", 1)
-  )
+  let base = crate::local_relay::control_binding_now()
+    .map(|binding| binding.relay_url)
+    .unwrap_or_else(|| CLOUD_API_URL.to_string());
+  bridge_url_from(&base)
+}
+
+/// `https`/`http` become `wss`/`ws`; a LAN relay is a normal deployment of the
+/// local mode, and the old bare `replacen("https://", …)` produced an `http://`
+/// URL the WebSocket client refuses.
+fn bridge_url_from(base: &str) -> String {
+  format!("{}{BRIDGE_PATH}", crate::local_relay::ws_base(base))
 }
 
 /// Build the upgrade request.
@@ -1106,6 +1113,18 @@ mod tests {
   #[test]
   fn bridge_url_is_the_websocket_scheme_of_the_cloud_api() {
     assert_eq!(bridge_url(), "wss://api.donutbrowser.com/api/mcp-bridge");
+  }
+
+  #[test]
+  fn a_lan_relay_bridges_over_ws_and_not_an_http_url() {
+    assert_eq!(
+      bridge_url_from("http://127.0.0.1:8088"),
+      "ws://127.0.0.1:8088/api/mcp-bridge"
+    );
+    assert_eq!(
+      bridge_url_from("https://relay.example.com"),
+      "wss://relay.example.com/api/mcp-bridge"
+    );
   }
 
   #[test]
@@ -1742,10 +1761,14 @@ mod tests {
     // Flag first and handle second, with no lock across them, let a `stop`
     // between the two see the flag, find no handle, and return, after which
     // the start stored a handle for a loop nobody could stop any more.
-    let source = include_str!("mcp_remote.rs");
+    //
+    // The shapes below are written with LF; a Windows checkout (`autocrlf`)
+    // hands `include_str!` CRLF and would otherwise fail this on the line
+    // ending rather than on the ordering it guards.
+    let source = include_str!("mcp_remote.rs").replace("\r\n", "\n");
     let production = source
       .split_once("\n#[cfg(test)]")
-      .map_or(source, |(code, _)| code);
+      .map_or(source.as_str(), |(code, _)| code);
     for (name, header) in [
       ("start", "pub fn start(app: AppHandle) {"),
       ("stop", "pub fn stop(app: Option<&AppHandle>) {"),

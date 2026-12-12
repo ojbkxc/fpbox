@@ -3747,10 +3747,9 @@ async fn run_profile_remote(
   State(state): State<ApiServerState>,
   Json(request): Json<RunRemoteRequest>,
 ) -> Result<Json<RunRemoteResponse>, (StatusCode, String)> {
-  if !crate::cloud_auth::CLOUD_AUTH
-    .can_use_browser_automation()
-    .await
-  {
+  // The account's automation plan OR a ready local relay; the local half never
+  // reads the account.
+  if !crate::remote_session::available().await {
     return Err((StatusCode::PAYMENT_REQUIRED, String::new()));
   }
 

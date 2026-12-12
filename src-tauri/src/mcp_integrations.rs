@@ -41,8 +41,21 @@ const REMOTE_MCP_PATH: &str = "/api/mcp";
 /// bearer from an environment variable named in the entry instead.
 pub const FX_TOKEN_ENV: &str = "DONUT_MCP_TOKEN";
 
+/// Where an MCP client drives this installation's tools.
+///
+/// Official by default. A community install whose remote-control switch is on,
+/// with a pairing for the relay it names, writes its own relay's `/api/mcp`
+/// instead: the clients, the installer and the detection all move together
+/// because they all read this one function.
 pub fn remote_mcp_url() -> String {
-  format!("{}{REMOTE_MCP_PATH}", crate::cloud_auth::CLOUD_API_URL)
+  remote_mcp_url_for(crate::local_relay::control_binding_now().as_ref())
+}
+
+fn remote_mcp_url_for(binding: Option<&crate::local_relay::RelayBinding>) -> String {
+  match binding {
+    Some(binding) => format!("{}/api/mcp", binding.relay_url),
+    None => format!("{}{REMOTE_MCP_PATH}", crate::cloud_auth::CLOUD_API_URL),
+  }
 }
 
 /// What gets written into a client: the endpoint URL and its bearer
@@ -1421,6 +1434,28 @@ mod tests {
 
   fn remote() -> McpTarget {
     McpTarget::remote(KEY.to_string())
+  }
+
+  #[test]
+  fn the_remote_endpoint_follows_the_pairing_it_was_written_for() {
+    assert_eq!(
+      remote_mcp_url_for(None),
+      format!("{}{REMOTE_MCP_PATH}", crate::cloud_auth::CLOUD_API_URL)
+    );
+    let binding = crate::local_relay::RelayBinding {
+      relay_url: "http://relay.lan:8088".to_string(),
+      token: "fprc_token".to_string(),
+      relay_name: None,
+      device_name: None,
+      device_id: None,
+      role: "controller".to_string(),
+      protocol: None,
+      paired_at: 1,
+    };
+    assert_eq!(
+      remote_mcp_url_for(Some(&binding)),
+      "http://relay.lan:8088/api/mcp"
+    );
   }
 
   fn read(path: &Path) -> String {

@@ -6,6 +6,7 @@
 //! credentials capable of launching sessions for anyone.
 
 use crate::cloud_errors::{self, FailureCodes};
+use crate::local_relay::RelayBinding;
 use crate::profile::types::BrowserProfile;
 use crate::remote_exit::ExitReachability;
 use serde::{Deserialize, Serialize};
@@ -285,6 +286,17 @@ pub async fn start_remote_session(
   // One key for this user action: a retry inside api_call_with_retry must
   // de-duplicate rather than open a second browser on the same profile.
   let key = idempotency_key(&profile_id, &uuid::Uuid::new_v4().to_string());
+
+  // A community install's own relay is the whole source, not a fallback: a
+  // selected-but-unpaired install answers the pairing code and never reaches
+  // Donut cloud. The official branch below is byte-for-byte upstream.
+  if let Some(binding) = crate::local_relay::session_binding()
+    .await
+    .map_err(RemoteSessionError::Other)?
+  {
+    return start_remote_session_on_relay(&binding, &profile_id, &platform, url, key).await;
+  }
+
   let endpoint = format!("{}/api/remote-sessions", crate::cloud_auth::CLOUD_API_URL);
 
   let outcome = crate::cloud_auth::CLOUD_AUTH
@@ -326,6 +338,95 @@ pub async fn start_remote_session(
   // transition can arrive seconds later or, on a machine whose stream is down,
   // not at all. Those seconds are enough for a user to press Run.
   note_session_started(&profile.id.to_string(), &outcome.session_id);
+  Ok(outcome)
+}
+
+// --- The local relay's transport ------------------------------------------
+//
+// The wire shapes are the cloud's: same DTOs, same paths, same SSE vocabulary.
+// Only the base URL and the bearer change, and failures become the local codes
+// the window translates instead of the cloud's account-only ones.
+
+/// A failure the local relay caused, as the `{"code":…}` envelope the UI
+/// resolves through `translateBackendError`.
+fn local_code(code: &str) -> RemoteSessionError {
+  RemoteSessionError::Other(serde_json::json!({ "code": code }).to_string())
+}
+
+fn local_transport(error: reqwest::Error) -> RemoteSessionError {
+  log::debug!("Local relay unreachable err=\"{error}\"");
+  local_code("LOCAL_RELAY_UNREACHABLE")
+}
+
+fn local_protocol(error: impl std::fmt::Display) -> RemoteSessionError {
+  log::warn!("Local relay answer did not parse err=\"{error}\"");
+  local_code("LOCAL_RELAY_PROTOCOL")
+}
+
+/// Map a relay's refusal onto the codes the window translates.
+///
+/// A body that carries its own envelope keeps it: the relay speaks the same
+/// `{"code":…}` language as the cloud, and a future relay may name a situation
+/// more precisely than the status alone can.
+fn local_session_error(status: u16, body: &str) -> RemoteSessionError {
+  if cloud_errors::carries_code(body) {
+    return RemoteSessionError::Other(body.to_string());
+  }
+  let code = match status {
+    401 | 403 => "LOCAL_RELAY_UNAUTHORIZED",
+    503 => "LOCAL_RELAY_NO_HOST",
+    404 => "REMOTE_SESSION_NOT_FOUND",
+    409 => "REMOTE_SESSION_CONFLICT",
+    _ => "LOCAL_REMOTE_SESSION_REFUSED",
+  };
+  RemoteSessionError::Other(serde_json::json!({ "code": code }).to_string())
+}
+
+async fn relay_json<T: serde::de::DeserializeOwned>(
+  binding: &RelayBinding,
+  method: reqwest::Method,
+  endpoint: String,
+  total: Duration,
+  body: Option<&serde_json::Value>,
+) -> Result<T, RemoteSessionError> {
+  let mut request = control_client(total)
+    .request(method, endpoint)
+    .bearer_auth(&binding.token);
+  if let Some(body) = body {
+    request = request.json(body);
+  }
+  let response = request.send().await.map_err(local_transport)?;
+  let status = response.status().as_u16();
+  if !(200..300).contains(&status) {
+    let text = response.text().await.unwrap_or_default();
+    return Err(local_session_error(status, &text));
+  }
+  response.json::<T>().await.map_err(local_protocol)
+}
+
+async fn start_remote_session_on_relay(
+  binding: &RelayBinding,
+  profile_id: &str,
+  platform: &str,
+  url: Option<String>,
+  key: String,
+) -> Result<RemoteSessionOutcome, RemoteSessionError> {
+  let body = serde_json::to_value(StartRemoteRequest {
+    profile_id: profile_id.to_string(),
+    platform: platform.to_string(),
+    url,
+    idempotency_key: key,
+  })
+  .map_err(local_protocol)?;
+  let outcome: RemoteSessionOutcome = relay_json(
+    binding,
+    reqwest::Method::POST,
+    format!("{}/api/remote-sessions", binding.relay_url),
+    LAUNCH_TIMEOUT,
+    Some(&body),
+  )
+  .await?;
+  note_session_started(profile_id, &outcome.session_id);
   Ok(outcome)
 }
 
@@ -371,6 +472,23 @@ pub fn note_session_stopped(app: &AppHandle, session_id: &str) {
 pub async fn end_remote_session(
   session_id: &str,
 ) -> Result<EndRemoteSessionOutcome, RemoteSessionError> {
+  if let Some(binding) = crate::local_relay::session_binding()
+    .await
+    .map_err(RemoteSessionError::Other)?
+  {
+    return relay_json(
+      &binding,
+      reqwest::Method::DELETE,
+      format!(
+        "{}/api/remote-sessions/{}",
+        binding.relay_url,
+        urlencoding::encode(session_id)
+      ),
+      CONTROL_TIMEOUT,
+      None,
+    )
+    .await;
+  }
   let endpoint = format!(
     "{}/api/remote-sessions/{}",
     crate::cloud_auth::CLOUD_API_URL,
@@ -473,6 +591,20 @@ struct RemoteSessionListResponse {
 
 /// Every session the caller currently owns.
 pub async fn list_remote_sessions() -> Result<Vec<RemoteSessionState>, RemoteSessionError> {
+  if let Some(binding) = crate::local_relay::session_binding()
+    .await
+    .map_err(RemoteSessionError::Other)?
+  {
+    let response: RemoteSessionListResponse = relay_json(
+      &binding,
+      reqwest::Method::GET,
+      format!("{}/api/remote-sessions", binding.relay_url),
+      CONTROL_TIMEOUT,
+      None,
+    )
+    .await?;
+    return Ok(response.sessions);
+  }
   let endpoint = format!("{}/api/remote-sessions", crate::cloud_auth::CLOUD_API_URL);
   let response: RemoteSessionListResponse = get_json(endpoint).await?;
   Ok(response.sessions)
@@ -486,6 +618,23 @@ pub async fn list_remote_sessions() -> Result<Vec<RemoteSessionState>, RemoteSes
 pub async fn get_remote_session(
   session_id: &str,
 ) -> Result<RemoteSessionState, RemoteSessionError> {
+  if let Some(binding) = crate::local_relay::session_binding()
+    .await
+    .map_err(RemoteSessionError::Other)?
+  {
+    return relay_json(
+      &binding,
+      reqwest::Method::GET,
+      format!(
+        "{}/api/remote-sessions/{}",
+        binding.relay_url,
+        urlencoding::encode(session_id)
+      ),
+      CONTROL_TIMEOUT,
+      None,
+    )
+    .await;
+  }
   let endpoint = format!(
     "{}/api/remote-sessions/{}",
     crate::cloud_auth::CLOUD_API_URL,
@@ -564,12 +713,33 @@ pub async fn cdp_endpoint(session_id: &str) -> Result<CdpEndpoint, RemoteSession
     return Ok(cached);
   }
 
-  let endpoint = format!(
-    "{}/api/remote-sessions/{}/cdp",
-    crate::cloud_auth::CLOUD_API_URL,
-    urlencoding::encode(session_id)
-  );
-  let mut resolved: CdpEndpoint = get_json(endpoint).await?;
+  let mut resolved: CdpEndpoint = if let Some(binding) = crate::local_relay::session_binding()
+    .await
+    .map_err(RemoteSessionError::Other)?
+  {
+    // The relay answers provisioning/ready with 409 (retry when live) and a
+    // finished session with 404, exactly as the cloud does; the existing
+    // NotDrivable handling above needs no second mapping.
+    relay_json(
+      &binding,
+      reqwest::Method::GET,
+      format!(
+        "{}/api/remote-sessions/{}/cdp",
+        binding.relay_url,
+        urlencoding::encode(session_id)
+      ),
+      CONTROL_TIMEOUT,
+      None,
+    )
+    .await?
+  } else {
+    let endpoint = format!(
+      "{}/api/remote-sessions/{}/cdp",
+      crate::cloud_auth::CLOUD_API_URL,
+      urlencoding::encode(session_id)
+    );
+    get_json(endpoint).await?
+  };
   if resolved.session_id.is_empty() {
     resolved.session_id = session_id.to_string();
   }
@@ -624,10 +794,15 @@ fn forget_endpoint(session_id: &str) {
 /// One place, so the credential a WebSocket carries is provably the same one
 /// every REST call already carries, and no second copy of the load-and-check
 /// logic can drift from it.
+///
+/// A local session presents the relay's opaque controller token instead. The
+/// two are mutually exclusive by construction: the local layer is selected only
+/// while nobody is signed in.
 pub fn access_token_for_cdp() -> Result<String, String> {
-  crate::cloud_auth::CloudAuthManager::load_access_token()?
-    .filter(|token| !token.is_empty())
-    .ok_or_else(|| "not signed in to Donut cloud".to_string())
+  match crate::local_relay::session_binding_now()? {
+    Some(binding) => Ok(binding.token),
+    None => crate::local_relay::official_access_token(),
+  }
 }
 
 /// Sessions that can be driven right now, keyed by the profile they hold.
@@ -746,11 +921,30 @@ const CATCH_UP_SESSIONS: u32 = 100;
 /// Gate and pull every profile whose remote session ended while nothing here
 /// was watching, then let the launches waiting on that look go ahead.
 async fn catch_up_finished_sessions(app: AppHandle) {
-  let endpoint = format!(
-    "{}/api/remote-sessions?limit={CATCH_UP_SESSIONS}",
-    crate::cloud_auth::CLOUD_API_URL
-  );
-  match get_json::<RemoteSessionListResponse>(endpoint).await {
+  let listing = match crate::local_relay::session_binding().await {
+    Err(error) => Err(RemoteSessionError::Other(error)),
+    Ok(Some(binding)) => {
+      relay_json::<RemoteSessionListResponse>(
+        &binding,
+        reqwest::Method::GET,
+        format!(
+          "{}/api/remote-sessions?limit={CATCH_UP_SESSIONS}",
+          binding.relay_url
+        ),
+        CONTROL_TIMEOUT,
+        None,
+      )
+      .await
+    }
+    Ok(None) => {
+      let endpoint = format!(
+        "{}/api/remote-sessions?limit={CATCH_UP_SESSIONS}",
+        crate::cloud_auth::CLOUD_API_URL
+      );
+      get_json::<RemoteSessionListResponse>(endpoint).await
+    }
+  };
+  match listing {
     Ok(listing) => {
       for profile_id in crate::remote_handoff::gate_unpulled(&finished(&listing.sessions)) {
         crate::remote_handoff::schedule_pull(app.clone(), profile_id);
@@ -1198,6 +1392,13 @@ pub(crate) fn stream_client() -> &'static reqwest::Client {
 async fn connect_session_events(
   last_event_id: Option<&str>,
 ) -> Result<reqwest::Response, RemoteSessionError> {
+  if let Some(binding) = crate::local_relay::session_binding()
+    .await
+    .map_err(RemoteSessionError::Other)?
+  {
+    return connect_session_events_on_relay(&binding, last_event_id).await;
+  }
+
   let endpoint = format!(
     "{}/api/remote-sessions/events",
     crate::cloud_auth::CLOUD_API_URL
@@ -1235,6 +1436,36 @@ async fn connect_session_events(
     })
     .await
     .map_err(|e| classify_error_string(&e))
+}
+
+/// The same stream, opened against the install's own relay.
+///
+/// No token refresh applies: the relay's controller token is long-lived and
+/// opaque, and a refused one is a pairing problem the person fixes in settings,
+/// not a session that expired.
+async fn connect_session_events_on_relay(
+  binding: &RelayBinding,
+  last_event_id: Option<&str>,
+) -> Result<reqwest::Response, RemoteSessionError> {
+  let endpoint = format!("{}/api/remote-sessions/events", binding.relay_url);
+  let mut request = stream_client()
+    .get(&endpoint)
+    .bearer_auth(&binding.token)
+    .header(reqwest::header::ACCEPT, "text/event-stream")
+    .header(reqwest::header::CACHE_CONTROL, "no-cache");
+  if let Some(id) = last_event_id {
+    request = request.header("Last-Event-ID", id);
+  }
+  let response = tokio::time::timeout(STREAM_CONNECT_TIMEOUT, request.send())
+    .await
+    .map_err(|_| local_code("LOCAL_RELAY_UNREACHABLE"))?
+    .map_err(local_transport)?;
+  let status = response.status().as_u16();
+  if !(200..300).contains(&status) {
+    let text = response.text().await.unwrap_or_default();
+    return Err(local_session_error(status, &text));
+  }
+  Ok(response)
 }
 
 async fn consume_session_events(
@@ -1351,14 +1582,29 @@ fn remote_rule_code(profile: &BrowserProfile, sync_password_stored: bool) -> Opt
   }
 }
 
-/// Open a profile on a leased host of its own OS, from the window. Same gates
-/// as `POST /v1/profiles/{id}/run-remote`: a plan with browser automation,
-/// Regular sync, a recorded OS, and no upload of the profile under way.
-#[tauri::command]
-pub async fn start_profile_remote_session(
-  app_handle: AppHandle,
-  profile_id: String,
-) -> Result<RemoteSessionOutcome, String> {
+/// Whether interactive remote sessions are usable right now: the official plan
+/// OR a ready local relay. The REST and MCP surfaces ask this instead of the
+/// account entitlement directly.
+pub async fn available() -> bool {
+  if crate::local_relay::selected_session().await {
+    return matches!(
+      crate::local_relay::probe_session(),
+      crate::local_capabilities::Probe::Ready
+    );
+  }
+  crate::cloud_auth::CLOUD_AUTH
+    .can_use_browser_automation()
+    .await
+}
+
+/// The gate a launch passes: ready, or the code that says why not.
+///
+/// Local mode answers its own pairing/host codes and never asks the account
+/// entitlement; official mode is the same two refusals as upstream.
+pub async fn ensure_entitled() -> Result<(), String> {
+  if crate::local_relay::selected_session().await {
+    return crate::local_relay::ensure_session_ready();
+  }
   if !crate::cloud_auth::CLOUD_AUTH.is_logged_in().await {
     return Err(crate::backend_error("CLOUD_NOT_SIGNED_IN"));
   }
@@ -1368,13 +1614,33 @@ pub async fn start_profile_remote_session(
   {
     return Err(crate::backend_error("REMOTE_NOT_ENTITLED"));
   }
+  Ok(())
+}
+
+/// Open a profile on a leased host of its own OS, from the window. Same gates
+/// as `POST /v1/profiles/{id}/run-remote`: a plan with browser automation,
+/// Regular sync, a recorded OS, and no upload of the profile under way.
+#[tauri::command]
+pub async fn start_profile_remote_session(
+  app_handle: AppHandle,
+  profile_id: String,
+) -> Result<RemoteSessionOutcome, String> {
+  ensure_entitled().await?;
   let profile = crate::profile::ProfileManager::instance()
     .list_profiles()
     .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?
     .into_iter()
     .find(|p| p.id.to_string() == profile_id)
     .ok_or_else(|| crate::backend_error("PROFILE_NOT_FOUND"))?;
+  let local = crate::local_relay::selected_session().await;
   if let Some(code) = remote_rule_code(&profile, crate::sync::encryption::has_e2e_password()) {
+    // A local relay's host pulls the profile from the install's own donut-sync,
+    // so "cloud sync" is the wrong sentence for the same missing switch.
+    let code = if local && code == "REMOTE_REQUIRES_CLOUD_SYNC" {
+      "LOCAL_REMOTE_REQUIRES_SYNC"
+    } else {
+      code
+    };
     return Err(crate::backend_error(code));
   }
   // The profile rules passed above, so what is left to refuse here is coded.
@@ -1397,6 +1663,30 @@ pub async fn start_profile_remote_session(
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn a_local_relay_failure_keeps_a_local_code_per_status() {
+    let code = |status: u16, body: &str| {
+      let json = local_session_error(status, body).to_error_json();
+      serde_json::from_str::<serde_json::Value>(&json).unwrap()["code"]
+        .as_str()
+        .unwrap()
+        .to_string()
+    };
+    assert_eq!(code(401, ""), "LOCAL_RELAY_UNAUTHORIZED");
+    assert_eq!(code(403, ""), "LOCAL_RELAY_UNAUTHORIZED");
+    // A relay with no host must not read as "come back later": nothing about
+    // waiting makes a host appear.
+    assert_eq!(code(503, ""), "LOCAL_RELAY_NO_HOST");
+    assert_eq!(code(404, ""), "REMOTE_SESSION_NOT_FOUND");
+    assert_eq!(code(409, ""), "REMOTE_SESSION_CONFLICT");
+    assert_eq!(code(400, ""), "LOCAL_REMOTE_SESSION_REFUSED");
+    // A relay that names the situation keeps its envelope.
+    assert_eq!(
+      code(400, r#"{"code":"LOCAL_REMOTE_REQUIRES_SYNC"}"#),
+      "LOCAL_REMOTE_REQUIRES_SYNC"
+    );
+  }
 
   #[test]
   fn a_window_launch_names_the_rule_a_profile_breaks() {

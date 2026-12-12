@@ -1453,6 +1453,23 @@ impl CloudAuthManager {
     state.is_some()
   }
 
+  /// A synchronous read of whether a session is loaded, for decisions whose
+  /// callers cannot await (URL derivation and the shared sync-source gate).
+  ///
+  /// The auth state is loaded from disk in `new()` and only replaced under the
+  /// same lock, so a free lock always tells the truth. A lock held for the
+  /// instant of a sign-in or refresh answers "signed in": that errs toward the
+  /// official source, which is the direction a wrong answer must not leak a
+  /// local feature into an account session or a cloud request into a
+  /// signed-out install.
+  pub fn signed_in_now(&self) -> bool {
+    self
+      .state
+      .try_lock()
+      .map(|state| state.is_some())
+      .unwrap_or(true)
+  }
+
   /// Resolve this session's effective entitlements.
   ///
   /// Signed in, this is whatever the server said (or the local mirror of its

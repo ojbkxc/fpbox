@@ -530,12 +530,24 @@ mod tests {
 
   #[tokio::test]
   async fn a_real_unreachable_first_address_does_not_use_the_whole_limit() {
+    let black_hole: SocketAddr = "10.255.255.1:9".parse().unwrap();
+    // The test's premise is a REAL address that silently drops. A VPN, a TUN
+    // adapter or a NAT that answers for the prefix makes that premise false,
+    // and the assertions would then measure this machine's network rather than
+    // the dialer. Say so and leave the ordering to the synthetic race tests.
+    if let Ok(Ok(stream)) =
+      tokio::time::timeout(Duration::from_millis(400), TcpStream::connect(black_hole)).await
+    {
+      eprintln!("skipping: {black_hole} is reachable in this environment");
+      drop(stream);
+      return;
+    }
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let good = listener.local_addr().unwrap();
     let started = std::time::Instant::now();
     let (_, winner) = connect_addrs(
       "direct connect to test",
-      vec!["10.255.255.1:9".parse().unwrap(), good],
+      vec![black_hole, good],
       Instant::now() + Duration::from_secs(10),
       Duration::from_secs(10),
     )

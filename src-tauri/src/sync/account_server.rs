@@ -205,8 +205,25 @@ pub async fn self_hosted_picked() -> bool {
 /// The refusal for work that runs a profile on Donut's hosts. They take the
 /// profile from Donut cloud and cannot reach any other server. A team seat's
 /// shared-token pick is already Donut cloud on disk once sync has started.
+///
+/// A community install whose interactive remote sessions run on its own relay
+/// is the exception: that host takes the profile from the install's own
+/// donut-sync, so a self-hosted sync pick is the expected company of a local
+/// relay, not a refusal. The local plane answers its own pairing errors; this
+/// gate must not pre-empt it with `REMOTE_NEEDS_DONUT_SYNC`.
 pub fn cloud_run_refusal() -> Option<String> {
-  let source = resolve(&load()?, true, false)?;
+  if crate::local_relay::selected_session_now() {
+    return None;
+  }
+  cloud_run_refusal_with(false, resolve(&load()?, true, false)?)
+}
+
+/// The refusal decision itself, without the process state around it. Split out
+/// so the local bypass and the upstream rule are both testable.
+fn cloud_run_refusal_with(local: bool, source: SyncSource) -> Option<String> {
+  if local {
+    return None;
+  }
   (source != SyncSource::Cloud).then(|| crate::backend_error("REMOTE_NEEDS_DONUT_SYNC"))
 }
 
@@ -354,6 +371,25 @@ mod tests {
 
   const OWN: &str = "https://own.example.com";
   const SHARED: &str = "https://shared.example.com";
+
+  #[test]
+  fn only_donut_cloud_pass_the_remote_launch_sync_rule() {
+    assert!(super::cloud_run_refusal_with(false, SyncSource::Cloud).is_none());
+    for source in [
+      SyncSource::Account(OWN.to_string()),
+      SyncSource::SelfHosted(SHARED.to_string()),
+    ] {
+      let refusal = super::cloud_run_refusal_with(false, source.clone());
+      assert_eq!(
+        refusal.as_deref(),
+        Some(r#"{"code":"REMOTE_NEEDS_DONUT_SYNC"}"#),
+        "a host that pulls from Donut cloud cannot read another server"
+      );
+      // The same source on a local relay is expected company: the relay's host
+      // pulls from this install's own donut-sync, so the gate must stand aside.
+      assert!(super::cloud_run_refusal_with(true, source).is_none());
+    }
+  }
 
   fn settings(
     account: Option<&str>,
