@@ -45,6 +45,10 @@ static APP: OnceLock<tauri::AppHandle> = OnceLock::new();
 /// Wire limits mirrored from the official schedule routes, so the same form
 /// values are accepted locally.
 const MAX_SITES: usize = 50;
+/// Most start times one local enrolment may carry. The preset catalogue
+/// advertises this number, and `schedule_slots` enforces it, so the form and
+/// the backend cannot disagree about what was saved.
+const MAX_SLOTS: usize = 6;
 const MIN_MINUTES: u32 = 1;
 const MAX_MINUTES: u32 = 180;
 const MAX_JITTER_SECS: u32 = 3600;
@@ -254,6 +258,12 @@ fn schedule_slots(input: &CookieBotScheduleInput) -> Result<Vec<CookieBotSlot>, 
     }
   }
   if valid.is_empty() {
+    return Err(failure(
+      "COOKIE_BOT_INVALID_SCHEDULE",
+      &[("field", "slots")],
+    ));
+  }
+  if valid.len() > MAX_SLOTS {
     return Err(failure(
       "COOKIE_BOT_INVALID_SCHEDULE",
       &[("field", "slots")],
@@ -711,6 +721,31 @@ mod tests {
     SettingsManager::instance()
       .save_settings(&settings)
       .unwrap();
+  }
+
+  #[tokio::test]
+  #[serial]
+  async fn the_switch_and_the_sign_in_state_decide_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+
+    // Community mode on, the local bot's switch off: the scheduler must stay
+    // idle even when an enrolment's stored fire is already in the past.
+    let off = crate::settings_manager::AppSettings {
+      community_mode: true,
+      ..Default::default()
+    };
+    SettingsManager::instance().save_settings(&off).unwrap();
+    assert!(
+      !selected().await,
+      "a switch that is off must not select the host"
+    );
+
+    local_settings();
+    assert!(
+      selected().await,
+      "an opted-in, signed-out install is selected"
+    );
   }
 
   #[tokio::test]

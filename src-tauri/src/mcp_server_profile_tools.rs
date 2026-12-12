@@ -334,7 +334,13 @@ impl McpServer {
     let remote = crate::api_server::remote_launch_precondition(&profile)
       .await
       .err();
-    let cookie_bot = crate::cookie_bot::run_precondition(&profile)
+    // Readiness must be the same answer the launch gates give: on a community
+    // install the local host has looser cloud rules (no sync requirement) and
+    // its own precondition (`precondition_for_mode`), so asking the official
+    // `run_precondition` here would report a blocked bot that the local run
+    // would happily start, and vice versa.
+    let cookie_bot = crate::cookie_bot::precondition_for_mode(&profile)
+      .await
       .err()
       .map(refusal_code);
     Self::json_content(&json!({

@@ -95,12 +95,15 @@ pub fn list() -> CookieBotPresetList {
     default_preset: Some(DEFAULT_PRESET.to_string()),
     templates: Vec::new(),
     limits: Some(CookieBotLimits {
-      min_minutes: Some(5),
-      max_minutes: Some(180),
+      // The backend's own bounds, not a second copy: a catalogue that says
+      // five minutes while `build_schedule` clamps to one lets the form
+      // refuse values the host would have accepted (and vice versa).
+      min_minutes: Some(super::MIN_MINUTES),
+      max_minutes: Some(super::MAX_MINUTES),
       min_sites: Some(1),
-      max_sites: Some(50),
-      max_slots: Some(6),
-      max_template_name_length: Some(80),
+      max_sites: Some(super::MAX_SITES as u32),
+      max_slots: Some(super::MAX_SLOTS as u32),
+      max_template_name_length: Some(super::MAX_TEMPLATE_NAME_CHARS as u32),
     }),
   }
 }
@@ -167,5 +170,21 @@ mod tests {
       vec!["balanced"]
     );
     assert!(catalogue.limits.is_some());
+  }
+
+  #[test]
+  fn the_catalogue_advertises_the_bounds_the_host_enforces() {
+    // The form validates against this catalogue; the host validates against
+    // its constants. Two copies drifted once already (a five-minute minimum
+    // advertised while `build_schedule` accepted one), so they are one value.
+    let limits = list().limits.expect("local catalogue carries limits");
+    assert_eq!(limits.min_minutes, Some(super::super::MIN_MINUTES));
+    assert_eq!(limits.max_minutes, Some(super::super::MAX_MINUTES));
+    assert_eq!(limits.max_sites, Some(super::super::MAX_SITES as u32));
+    assert_eq!(limits.max_slots, Some(super::super::MAX_SLOTS as u32));
+    assert_eq!(
+      limits.max_template_name_length,
+      Some(super::super::MAX_TEMPLATE_NAME_CHARS as u32)
+    );
   }
 }

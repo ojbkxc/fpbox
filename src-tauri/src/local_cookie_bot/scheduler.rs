@@ -15,7 +15,7 @@
 //! - every lease left on disk at startup belongs to a process that is gone
 //!   (the app is single-instance), so it is marked `interrupted` and released.
 
-use crate::cookie_bot::{CookieBotSchedule, CookieBotSlot};
+use crate::cookie_bot::{CookieBotRun, CookieBotSchedule, CookieBotSlot};
 use chrono::{DateTime, Datelike, Duration as ChronoDuration, LocalResult, TimeZone, Utc};
 use chrono_tz::Tz;
 use rand::RngExt;
@@ -169,7 +169,82 @@ fn recover_stale() {
   }
 }
 
+/// What a due fire amounts to, decided without an `AppHandle` so a test can
+/// drive it exactly the way a tick does.
+enum DueAction {
+  /// A `pending` row was stored and the profile leased to it; the caller
+  /// spawns the runner for `run.id`. Boxed: the row is far larger than the
+  /// other variants and one of them carries nothing.
+  Start(Box<CookieBotRun>),
+  /// The night is over (`skipped`/`missed` row stored) or there is nothing
+  /// to do; the caller advances `next_run_at`.
+  Advance,
+  /// Another run owns the profile, or the owner opted out mid-tick. The fire
+  /// stays due so the next tick can try again — it is not missed yet.
+  Hold,
+}
+
+/// Turn one due enrolment into a run, or decide why not.
+///
+/// The lease is claimed with the RUN's own id — the same id `runner::finish`
+/// releases. Claiming under a throwaway id was a real leak: the release then
+/// matched no row, the lease never expired, and every later tick silently
+/// skipped the profile for the life of the process. A unit test pins the
+/// claim → finish → claim cycle.
+///
+/// A `late` fire is recorded WITHOUT taking the lease: it starts no browser,
+/// so it must not block a manual run either.
+fn dispatch_due(
+  schedule: &CookieBotSchedule,
+  due: &DateTime<Tz>,
+  now: DateTime<Utc>,
+  allowed: bool,
+) -> Result<DueAction, String> {
+  if !allowed {
+    return Ok(DueAction::Hold);
+  }
+  let tz = timezone(&schedule.timezone);
+  let late = (now.with_timezone(&tz) - *due).num_seconds();
+  if late > MAX_LATENESS_SECS {
+    let mut run = super::new_run(
+      schedule,
+      "schedule",
+      "skipped",
+      due.to_rfc3339(),
+      schedule.max_minutes,
+    );
+    run.outcome_code = Some("missed".to_string());
+    run.ended_at = Some(now.to_rfc3339());
+    super::store::insert_run(&run)?;
+    let _ = crate::events::emit(super::EVENT_RUN_CHANGED, &run);
+    return Ok(DueAction::Advance);
+  }
+
+  let run = super::new_run(
+    schedule,
+    "schedule",
+    "pending",
+    due.to_rfc3339(),
+    schedule.max_minutes,
+  );
+  if !super::store::claim_active(&schedule.profile_id, &run.id)? {
+    // Another run owns the profile; tonight's fire is not ours to run.
+    return Ok(DueAction::Hold);
+  }
+  if let Err(e) = super::store::insert_run(&run) {
+    let _ = super::store::release_active(&schedule.profile_id, &run.id);
+    return Err(e);
+  }
+  Ok(DueAction::Start(Box::new(run)))
+}
+
 async fn tick(app: &tauri::AppHandle) {
+  // The switch and the sign-in state decide whether a local scheduler exists
+  // at all. A disabled or signed-in install must not claim leases or launch
+  // browsers, even when a stale `next_run_at` is in the past.
+  if !super::selected().await {
+    return;
+  }
   let schedules = match super::store::load_schedules() {
     Ok(schedules) => schedules,
     Err(e) => {
@@ -197,50 +272,22 @@ async fn tick(app: &tauri::AppHandle) {
       continue;
     }
 
-    let run_id = uuid::Uuid::new_v4().to_string();
-    let claimed = match super::store::claim_active(&schedule.profile_id, &run_id) {
-      Ok(claimed) => claimed,
+    // Re-read the opt-in right before anything is claimed or started: the
+    // user may have switched the bot off (or signed in) since the loop began.
+    let allowed = super::selected().await;
+    match dispatch_due(&schedule, &due, now, allowed) {
+      Ok(DueAction::Start(run)) => {
+        super::runner::spawn(app.clone(), run.id.clone(), schedule.profile_id.clone());
+      }
+      Ok(DueAction::Advance) => {}
+      Ok(DueAction::Hold) => continue,
       Err(e) => {
-        log::warn!("Local cookie-bot run slot not claimable err=\"{e}\"");
+        log::warn!(
+          "Local cookie-bot fire not dispatched profile={} err=\"{e}\"",
+          schedule.profile_id
+        );
         continue;
       }
-    };
-    if !claimed {
-      // Another run owns the profile; tonight's fire is not ours to run.
-      continue;
-    }
-
-    let late = (local_now - due).num_seconds();
-    if late > MAX_LATENESS_SECS {
-      let run = super::new_run(
-        &schedule,
-        "schedule",
-        "skipped",
-        due.to_rfc3339(),
-        schedule.max_minutes,
-      );
-      let mut run = run;
-      run.outcome_code = Some("missed".to_string());
-      run.ended_at = Some(now.to_rfc3339());
-      if let Err(e) = super::store::insert_run(&run) {
-        log::warn!("Local cookie-bot missed run not saved err=\"{e}\"");
-      }
-      let _ = super::store::release_active(&schedule.profile_id, &run_id);
-      let _ = crate::events::emit(super::EVENT_RUN_CHANGED, &run);
-    } else {
-      let run = super::new_run(
-        &schedule,
-        "schedule",
-        "pending",
-        due.to_rfc3339(),
-        schedule.max_minutes,
-      );
-      if let Err(e) = super::store::insert_run(&run) {
-        log::warn!("Local cookie-bot run not saved err=\"{e}\"");
-        let _ = super::store::release_active(&schedule.profile_id, &run_id);
-        continue;
-      }
-      super::runner::spawn(app.clone(), run.id.clone(), schedule.profile_id.clone());
     }
 
     schedule.next_run_at = next_run_at(&schedule, now);
@@ -253,6 +300,7 @@ async fn tick(app: &tauri::AppHandle) {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::local_cookie_bot::store;
   use chrono::{Offset, TimeZone};
 
   fn slot(mask: u8, minute: u16) -> CookieBotSlot {
@@ -371,5 +419,142 @@ mod tests {
     assert!(shifted >= fire);
     assert!(shifted <= fire + ChronoDuration::seconds(600));
     assert_eq!(jittered(fire, 0), fire);
+  }
+
+  // --- The due-fire path, against a real (temporary) store -----------------
+
+  fn schedule(profile_id: &str) -> CookieBotSchedule {
+    CookieBotSchedule {
+      profile_id: profile_id.to_string(),
+      profile_name: "Profile".to_string(),
+      platform: "windows".to_string(),
+      enabled: true,
+      run_at_minute: 120,
+      days_mask: 0b111_1111,
+      slots: Vec::new(),
+      timezone: "UTC".to_string(),
+      preset: "balanced".to_string(),
+      template_id: None,
+      max_minutes: 45,
+      sites: vec!["https://example.com".to_string()],
+      jitter_seconds: 0,
+      sync_enabled: false,
+      encrypted_sync: false,
+      has_proxy: true,
+      proxy_remote_reachable: false,
+      touch_fingerprint: false,
+      sticky_exit: false,
+      profile_state_at: None,
+      exit_check: None,
+      blocked_by: None,
+      next_run_at: None,
+      last_run_at: None,
+      last_run_id: None,
+      owner_user_id: None,
+      owner_email: None,
+      updated_at: None,
+    }
+  }
+
+  fn test_store() -> (tempfile::TempDir, crate::app_dirs::TestDirGuard) {
+    let dir = tempfile::tempdir().unwrap();
+    // The guard must outlive the test: dropping it restores the thread-local
+    // data dir, and every store call after that would hit the real install.
+    let guard = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    store::storage_ready().unwrap();
+    (dir, guard)
+  }
+
+  #[test]
+  #[serial_test::serial]
+  fn a_finished_run_releases_the_lease_so_the_next_fire_can_start() {
+    let (_dir, _data) = test_store();
+    let schedule = schedule("profile-a");
+    store::save_schedule(&schedule).unwrap();
+
+    let tz = timezone("UTC");
+    let now = Utc::now();
+    let due = now.with_timezone(&tz);
+
+    let first = dispatch_due(&schedule, &due, now, true).unwrap();
+    let DueAction::Start(run) = first else {
+      panic!("a due fire must start a run");
+    };
+    // The lease belongs to the RUN row, which is exactly the id the runner
+    // releases when the night ends. Claiming under a throwaway id released
+    // nothing, so every later tick saw a busy profile forever.
+    assert!(
+      !store::claim_active("profile-a", "someone-else").unwrap(),
+      "the start must hold the profile's lease under the run's own id"
+    );
+    assert!(matches!(
+      dispatch_due(&schedule, &due, now, true).unwrap(),
+      DueAction::Hold
+    ));
+
+    // What `runner::finish` does: save the row, then release by its id.
+    let mut finished = run.clone();
+    finished.status = "succeeded".to_string();
+    store::update_run(&finished).unwrap();
+    store::release_active("profile-a", &run.id).unwrap();
+
+    // The next due fire is dispatchable again instead of being skipped for
+    // the life of the process.
+    let second = dispatch_due(&schedule, &due, now, true).unwrap();
+    let DueAction::Start(next) = second else {
+      panic!("a released lease must admit the next fire");
+    };
+    assert_ne!(next.id, run.id);
+    store::release_active("profile-a", &next.id).unwrap();
+  }
+
+  #[test]
+  #[serial_test::serial]
+  fn an_opted_out_install_neither_claims_nor_starts() {
+    let (_dir, _data) = test_store();
+    let schedule = schedule("profile-a");
+    store::save_schedule(&schedule).unwrap();
+
+    let tz = timezone("UTC");
+    let now = Utc::now();
+    let due = now.with_timezone(&tz);
+
+    assert!(matches!(
+      dispatch_due(&schedule, &due, now, false).unwrap(),
+      DueAction::Hold
+    ));
+    assert!(
+      store::claim_active("profile-a", "probe").unwrap(),
+      "an opted-out install must not hold the profile's lease"
+    );
+    store::release_active("profile-a", "probe").unwrap();
+    assert!(
+      store::list_runs(None, 10, None).unwrap().runs.is_empty(),
+      "an opted-out install must not write a run row"
+    );
+  }
+
+  #[test]
+  #[serial_test::serial]
+  fn a_fire_over_an_hour_late_is_recorded_as_missed_and_frees_the_profile() {
+    let (_dir, _data) = test_store();
+    let schedule = schedule("profile-a");
+    store::save_schedule(&schedule).unwrap();
+
+    let tz = timezone("UTC");
+    let now = Utc::now();
+    let due = now.with_timezone(&tz) - ChronoDuration::hours(2);
+
+    assert!(matches!(
+      dispatch_due(&schedule, &due, now, true).unwrap(),
+      DueAction::Advance
+    ));
+    let page = store::list_runs(None, 10, None).unwrap();
+    assert_eq!(page.runs.len(), 1);
+    assert_eq!(page.runs[0].status, "skipped");
+    assert_eq!(page.runs[0].outcome_code.as_deref(), Some("missed"));
+    // A missed night starts no browser, so it takes no lease.
+    assert!(store::claim_active("profile-a", "probe").unwrap());
+    store::release_active("profile-a", "probe").unwrap();
   }
 }
