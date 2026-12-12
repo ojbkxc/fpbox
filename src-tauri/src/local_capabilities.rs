@@ -124,7 +124,16 @@ fn configured(value: &Option<String>) -> bool {
 /// The state of one capability: a switch nobody turned on is `off`, an
 /// enabled one must name its missing settings before a probe is asked, and an
 /// implementation that is absent or failing never reads as `ready`.
-fn state_from_probe(switch: bool, missing: &[&str], result: Probe) -> CapabilityState {
+///
+/// The probe is a thunk so a switched-off or under-configured capability never
+/// runs it. Probes touch real resources (the local Cookie Bot probe opens its
+/// store), and asking one for a capability nobody enabled wrote files on every
+/// settings read.
+fn state_from_probe(
+  switch: bool,
+  missing: &[&str],
+  result: impl FnOnce() -> Probe,
+) -> CapabilityState {
   if !switch {
     return CapabilityState::Off;
   }
@@ -133,7 +142,7 @@ fn state_from_probe(switch: bool, missing: &[&str], result: Probe) -> Capability
       missing: missing.iter().map(|field| (*field).to_string()).collect(),
     };
   }
-  match result {
+  match result() {
     Probe::Ready => CapabilityState::Ready { detail: None },
     Probe::Unavailable => CapabilityState::Degraded {
       code: UNAVAILABLE.to_string(),
@@ -148,7 +157,7 @@ fn state_from_probe(switch: bool, missing: &[&str], result: Probe) -> Capability
 }
 
 fn state_for(switch: bool, missing: &[&str], capability: LocalCapability) -> CapabilityState {
-  state_from_probe(switch, missing, probe(capability))
+  state_from_probe(switch, missing, || probe(capability))
 }
 
 fn off_snapshot(mode: CommunityServiceMode, active: bool, now: u64) -> LocalCapabilities {
@@ -375,25 +384,21 @@ mod tests {
     // This is the seam later waves plug into (`PROBES`): a Ready probe is the
     // only answer that opens a gate; a failing one keeps its own code.
     assert_eq!(
-      state_from_probe(true, &[], Probe::Ready),
+      state_from_probe(true, &[], || Probe::Ready),
       CapabilityState::Ready { detail: None }
     );
     assert_eq!(
-      state_from_probe(true, &[], Probe::Unavailable),
+      state_from_probe(true, &[], || Probe::Unavailable),
       CapabilityState::Degraded {
         code: UNAVAILABLE.to_string(),
         detail: "This build does not include the local implementation yet.".to_string(),
       }
     );
     assert_eq!(
-      state_from_probe(
-        true,
-        &[],
-        Probe::Failed {
-          code: "LOCAL_COOKIE_BOT_UNAVAILABLE",
-          detail: "store not writable".into(),
-        }
-      ),
+      state_from_probe(true, &[], || Probe::Failed {
+        code: "LOCAL_COOKIE_BOT_UNAVAILABLE",
+        detail: "store not writable".into(),
+      }),
       CapabilityState::Degraded {
         code: "LOCAL_COOKIE_BOT_UNAVAILABLE".to_string(),
         detail: "store not writable".to_string(),
@@ -401,11 +406,22 @@ mod tests {
     );
     // A missing setting is reported before the probe is consulted.
     assert_eq!(
-      state_from_probe(true, &["relayUrl"], Probe::Ready),
+      state_from_probe(true, &["relayUrl"], || Probe::Ready),
       CapabilityState::NeedsSetup {
         missing: vec!["relayUrl".into()]
       }
     );
+    // And a switched-off capability never runs its probe at all: probes touch
+    // real stores, so asking one for a feature nobody enabled wrote files.
+    let called = std::cell::Cell::new(false);
+    assert_eq!(
+      state_from_probe(false, &[], || {
+        called.set(true);
+        Probe::Ready
+      }),
+      CapabilityState::Off
+    );
+    assert!(!called.get(), "a probe ran for a switched-off capability");
   }
 
   #[test]
