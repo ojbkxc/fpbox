@@ -168,7 +168,13 @@ async fn fetch() -> Result<Vec<Playbook>, String> {
 
 /// The playbooks for a prompt, from a list at most a minute old. A list the
 /// cloud cannot give is no playbooks: the task runs without them.
+///
+/// A local install has no playbook library in this slice: tasks run without
+/// one rather than reaching Donut cloud.
 pub async fn known() -> Vec<Playbook> {
+  if crate::local_agent::selected().await {
+    return Vec::new();
+  }
   let fresh = KNOWN
     .lock()
     .ok()
@@ -200,6 +206,11 @@ fn changed() {
 #[tauri::command]
 pub async fn list_agent_playbooks() -> Result<Vec<Playbook>, String> {
   super::ensure_entitled().await?;
+  // The local library comes in a later slice; an empty list is the honest
+  // local answer, and no command falls through to Donut cloud.
+  if crate::local_agent::selected().await {
+    return Ok(Vec::new());
+  }
   let list = fetch().await?;
   if let Ok(mut known) = KNOWN.lock() {
     *known = Some((Instant::now(), list.clone()));
@@ -210,6 +221,9 @@ pub async fn list_agent_playbooks() -> Result<Vec<Playbook>, String> {
 #[tauri::command]
 pub async fn create_agent_playbook(playbook: PlaybookDraft) -> Result<Playbook, String> {
   super::ensure_entitled().await?;
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_PLAYBOOKS_UNAVAILABLE"));
+  }
   let draft = checked(playbook)?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
@@ -237,6 +251,9 @@ pub async fn update_agent_playbook(
   playbook: PlaybookDraft,
 ) -> Result<Playbook, String> {
   super::ensure_entitled().await?;
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_PLAYBOOKS_UNAVAILABLE"));
+  }
   let id = super::cloud::segment(&id, "AGENT_PLAYBOOK_NOT_FOUND")?;
   let draft = checked(playbook)?;
   #[cfg(feature = "e2e")]
@@ -262,6 +279,9 @@ pub async fn update_agent_playbook(
 #[tauri::command]
 pub async fn delete_agent_playbook(id: String) -> Result<(), String> {
   super::ensure_entitled().await?;
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_PLAYBOOKS_UNAVAILABLE"));
+  }
   let id = super::cloud::segment(&id, "AGENT_PLAYBOOK_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {

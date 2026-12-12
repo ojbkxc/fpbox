@@ -299,6 +299,11 @@ pub struct ChatSyncView {
 #[tauri::command]
 pub async fn get_agent_chat_sync() -> Result<ChatSyncView, String> {
   ensure_entitled().await?;
+  // A local install has no account and no other device to sync with: nothing
+  // is locked, and nothing is anywhere else.
+  if crate::local_agent::selected().await {
+    return Ok(ChatSyncView { locked: false });
+  }
   Ok(ChatSyncView {
     locked: LOCKED.load(Ordering::SeqCst),
   })
@@ -309,6 +314,10 @@ pub async fn get_agent_chat_sync() -> Result<ChatSyncView, String> {
 #[tauri::command]
 pub async fn watch_agent_chats(open: bool) -> Result<(), String> {
   ensure_entitled().await?;
+  // No account, no other device: watching changes nothing locally.
+  if crate::local_agent::selected().await {
+    return Ok(());
+  }
   WATCHED.store(open, Ordering::SeqCst);
   if open {
     POLL_NOW.store(true, Ordering::SeqCst);
@@ -323,6 +332,10 @@ pub async fn watch_agent_chats(open: bool) -> Result<(), String> {
 #[tauri::command]
 pub async fn erase_synced_agent_chats() -> Result<(), String> {
   ensure_entitled().await?;
+  // Nothing was ever uploaded, so there is nothing to erase elsewhere.
+  if crate::local_agent::selected().await {
+    return Ok(());
+  }
   let account = account()
     .await
     .ok_or_else(|| crate::backend_error("AGENT_NOT_ENTITLED"))?;

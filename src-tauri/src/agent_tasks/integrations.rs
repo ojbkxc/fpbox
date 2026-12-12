@@ -66,6 +66,10 @@ pub async fn entitled() -> bool {
   if super::mock::active() {
     return super::mock::integrations();
   }
+  // Integrations are a cloud surface; a local install has none.
+  if crate::local_agent::selected().await {
+    return false;
+  }
   crate::cloud_auth::CLOUD_AUTH
     .entitlements()
     .await
@@ -107,6 +111,9 @@ pub fn checked(draft: SubscriptionDraft) -> Result<SubscriptionDraft, String> {
 /// stops working.
 #[tauri::command]
 pub async fn set_agent_routine_hook(id: String) -> Result<Hook, String> {
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_HOOK_UNSUPPORTED"));
+  }
   ensure_entitled().await?;
   let id = super::cloud::segment(&id, "AGENT_ROUTINE_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
@@ -124,6 +131,9 @@ pub async fn set_agent_routine_hook(id: String) -> Result<Hook, String> {
 
 #[tauri::command]
 pub async fn delete_agent_routine_hook(id: String) -> Result<(), String> {
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_HOOK_UNSUPPORTED"));
+  }
   ensure_entitled().await?;
   let id = super::cloud::segment(&id, "AGENT_ROUTINE_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
@@ -141,6 +151,9 @@ pub async fn delete_agent_routine_hook(id: String) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn list_agent_subscriptions() -> Result<Vec<Subscription>, String> {
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_INTEGRATIONS_UNAVAILABLE"));
+  }
   ensure_entitled().await?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
@@ -159,6 +172,9 @@ pub async fn list_agent_subscriptions() -> Result<Vec<Subscription>, String> {
 pub async fn create_agent_subscription(
   subscription: SubscriptionDraft,
 ) -> Result<Subscription, String> {
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_INTEGRATIONS_UNAVAILABLE"));
+  }
   ensure_entitled().await?;
   let draft = checked(subscription)?;
   #[cfg(feature = "e2e")]
@@ -185,6 +201,9 @@ pub async fn create_agent_subscription(
 
 #[tauri::command]
 pub async fn delete_agent_subscription(id: String) -> Result<(), String> {
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_INTEGRATIONS_UNAVAILABLE"));
+  }
   ensure_entitled().await?;
   let id = super::cloud::segment(&id, "AGENT_SUBSCRIPTION_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
@@ -207,6 +226,9 @@ pub async fn delete_agent_subscription(id: String) -> Result<(), String> {
 /// Send the subscription one sample delivery; the answer carries how it went.
 #[tauri::command]
 pub async fn test_agent_subscription(id: String) -> Result<Subscription, String> {
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_INTEGRATIONS_UNAVAILABLE"));
+  }
   ensure_entitled().await?;
   let id = super::cloud::segment(&id, "AGENT_SUBSCRIPTION_NOT_FOUND")?;
   #[cfg(feature = "e2e")]

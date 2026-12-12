@@ -9,6 +9,7 @@ use crate::cloud_errors::{BackendFailure, FailureCodes};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 const AGENT_CODES: FailureCodes = FailureCodes {
   bad_request: "AGENT_ROUTINE_INVALID",
@@ -276,6 +277,20 @@ fn failure(action: &str, mut err: BackendFailure) -> String {
   err.to_error_json()
 }
 
+/// How many requests actually left for Donut cloud since the last reset. A
+/// local install must leave the count at zero; the tests read it.
+static WIRE_CALLS: AtomicU64 = AtomicU64::new(0);
+
+#[cfg(test)]
+pub(crate) fn wire_calls() -> u64 {
+  WIRE_CALLS.load(Ordering::SeqCst)
+}
+
+#[cfg(test)]
+pub(crate) fn reset_wire_calls() {
+  WIRE_CALLS.store(0, Ordering::SeqCst);
+}
+
 pub(super) async fn call<T: DeserializeOwned>(
   action: &str,
   method: reqwest::Method,
@@ -293,6 +308,13 @@ pub(super) async fn call_with<T: DeserializeOwned>(
   body: Option<Value>,
   codes: FailureCodes,
 ) -> Result<T, String> {
+  // Zero official wire in local mode: every agent entry answers locally or
+  // with a local error. This backstop catches any path this slice has not
+  // dispatched yet, so nothing can silently reach Donut cloud.
+  if crate::local_agent::selected().await {
+    return Err(crate::backend_error("LOCAL_CAPABILITY_UNAVAILABLE"));
+  }
+  WIRE_CALLS.fetch_add(1, Ordering::SeqCst);
   crate::cloud_api::call(method, url, body, codes)
     .await
     .map_err(|e| failure(action, e))
@@ -587,6 +609,12 @@ pub async fn report_run(run_id: &str, patch: Value) -> Result<(), BackendFailure
     super::mock::report_run(&id, patch);
     return Ok(());
   }
+  // A local run's record stays on this machine (W4.2 keeps it in the local
+  // store); nothing is sent, and nothing counts as wire.
+  if crate::local_agent::selected().await {
+    return Ok(());
+  }
+  WIRE_CALLS.fetch_add(1, Ordering::SeqCst);
   crate::cloud_api::call::<Option<Value>>(
     reqwest::Method::PATCH,
     format!("{}/runs/{id}", base()),

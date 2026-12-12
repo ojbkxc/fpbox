@@ -1777,4 +1777,180 @@ mod tests {
     assert_eq!(error_code(r#"{"code":"AGENT_BUSY"}"#), "AGENT_BUSY");
     assert_eq!(error_code("plain words"), "UNKNOWN");
   }
+  fn local_agent_settings() {
+    let settings = crate::settings_manager::AppSettings {
+      community_mode: true,
+      community_services: crate::settings_manager::CommunityServices {
+        agent_local: true,
+        agent_llm_base_url: Some("http://127.0.0.1:9/v1".to_string()),
+        agent_llm_model: Some("test-model".to_string()),
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    crate::settings_manager::SettingsManager::instance()
+      .save_settings(&settings)
+      .unwrap();
+  }
+
+  fn routine_draft() -> RoutineDraft {
+    RoutineDraft {
+      name: "Morning check".into(),
+      prompt: "Read the inbox".into(),
+      start_url: None,
+      profile_ids: vec!["p1".into()],
+      schedule: None,
+      max_credits_per_run: None,
+      concurrency: None,
+      enabled: true,
+      effort: None,
+      pace: None,
+      caps: None,
+      output: None,
+      playbook_ids: Vec::new(),
+    }
+  }
+
+  /// The local agent's whole command surface, exercised with a ready local
+  /// install: every entry answers locally (or with a local error) and not one
+  /// request leaves for Donut cloud.
+  #[tokio::test]
+  #[serial_test::serial]
+  async fn every_local_entry_answers_without_the_official_wire() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    local_agent_settings();
+    cloud::reset_wire_calls();
+
+    assert!(crate::local_agent::selected().await);
+    assert!(crate::local_agent::ready().await);
+    ensure_entitled().await.unwrap();
+    assert!(!can_schedule().await, "no local scheduler in this slice");
+    assert!(unsupported_browser()
+      .await
+      .contains("LOCAL_AGENT_BROWSER_UNAVAILABLE"));
+
+    // Credits and usage answer locally.
+    let credits = get_agent_credits().await.unwrap();
+    assert_eq!(credits.plan.as_deref(), Some("local"));
+    assert!(credits.unlimited);
+    let usage = options::get_agent_action_usage("profile-a".to_string())
+      .await
+      .unwrap();
+    assert_eq!(usage.day, crate::local_agent::store::today());
+
+    // Task settings stay beside the loop instead of going to the gateway.
+    let run_options = options::RunOptions {
+      caps: Some(options::Caps {
+        actions_per_day: Some(3),
+        actions_per_site_per_day: None,
+      }),
+      ..options::RunOptions::default()
+    };
+    options::send("task-local", "profile-a", &run_options)
+      .await
+      .unwrap();
+    assert_eq!(crate::local_agent::options_for("task-local"), run_options);
+
+    // The playbook library is empty and writes say so.
+    assert!(playbooks::list_agent_playbooks().await.unwrap().is_empty());
+    assert!(playbooks::known().await.is_empty());
+    let draft = playbooks::PlaybookDraft {
+      name: "Shop".into(),
+      instructions: "Sign in first".into(),
+      sites: Vec::new(),
+      shared: false,
+    };
+    assert!(playbooks::create_agent_playbook(draft.clone())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_PLAYBOOKS_UNAVAILABLE"));
+    assert!(playbooks::update_agent_playbook("pb-1".into(), draft)
+      .await
+      .unwrap_err()
+      .contains("LOCAL_PLAYBOOKS_UNAVAILABLE"));
+    assert!(playbooks::delete_agent_playbook("pb-1".to_string())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_PLAYBOOKS_UNAVAILABLE"));
+
+    // Integrations are a cloud surface.
+    assert!(integrations::list_agent_subscriptions()
+      .await
+      .unwrap_err()
+      .contains("LOCAL_INTEGRATIONS_UNAVAILABLE"));
+    assert!(integrations::set_agent_routine_hook("r1".into())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_HOOK_UNSUPPORTED"));
+    assert!(integrations::delete_agent_routine_hook("r1".into())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_HOOK_UNSUPPORTED"));
+
+    // Chat sync is a local no-op.
+    let view = chat_sync::get_agent_chat_sync().await.unwrap();
+    assert_eq!(serde_json::to_value(view).unwrap()["locked"], false);
+    chat_sync::watch_agent_chats(true).await.unwrap();
+    chat_sync::erase_synced_agent_chats().await.unwrap();
+
+    // Journals say how a run ended; locally there is no cloud to tell.
+    reports::running("run-local", 0).await;
+    reports::finished(
+      "run-local",
+      cloud::run_patch("done", Some("all good"), 0, None, None),
+    )
+    .await;
+
+    // Routines land in the next slice: each entry refuses locally rather
+    // than reaching the cloud routes.
+    assert!(list_agent_routines()
+      .await
+      .unwrap_err()
+      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
+    assert!(create_agent_routine(routine_draft())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
+    assert!(update_agent_routine("r1".into(), routine_draft())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
+    assert!(delete_agent_routine("r1".into())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
+    assert!(list_agent_routine_runs("r1".into())
+      .await
+      .unwrap_err()
+      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
+    assert!(run_agent_routine("r1".into(), None)
+      .await
+      .unwrap_err()
+      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
+
+    // Profile-bound entries fail on the missing profile, before any wire.
+    assert!(
+      chat::create_agent_chat("profile-missing".into(), "hi".into(), None)
+        .await
+        .unwrap_err()
+        .contains("PROFILE_NOT_FOUND")
+    );
+
+    // Recipes and recipe schedules are official-only, refused by name.
+    assert!(crate::recipes::get_agent_recipes()
+      .await
+      .unwrap_err()
+      .contains("LOCAL_RECIPES_UNSUPPORTED"));
+    assert!(crate::agent_schedules::list_agent_schedules()
+      .await
+      .unwrap_err()
+      .contains("LOCAL_RECIPES_UNSUPPORTED"));
+
+    assert_eq!(
+      cloud::wire_calls(),
+      0,
+      "a local install must not send an agent request to Donut cloud"
+    );
+  }
 }

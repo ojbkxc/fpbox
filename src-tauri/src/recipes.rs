@@ -259,8 +259,19 @@ async fn request<T: DeserializeOwned>(
   crate::cloud_api::call(method, url, body, RECIPE_CODES).await
 }
 
+/// The refusal every recipe entry answers on a local install: recipes are a
+/// cloud library, and this slice has no local replacement.
+async fn local_refusal() -> Option<String> {
+  crate::local_agent::selected()
+    .await
+    .then(|| crate::backend_error("LOCAL_RECIPES_UNSUPPORTED"))
+}
+
 #[tauri::command]
 pub async fn get_agent_recipes() -> Result<Vec<AgentRecipe>, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   list_recipes().await
 }
 
@@ -269,6 +280,9 @@ pub async fn create_agent_recipe(
   name: String,
   steps: Vec<RecipeStep>,
 ) -> Result<AgentRecipe, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   create_recipe(&name, &steps).await
 }
 
@@ -278,11 +292,17 @@ pub async fn update_agent_recipe(
   name: String,
   steps: Vec<RecipeStep>,
 ) -> Result<AgentRecipe, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   update_recipe(&id, &name, &steps).await
 }
 
 #[tauri::command]
 pub async fn delete_agent_recipe(id: String) -> Result<bool, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   delete_recipe(&id).await
 }
 
@@ -296,6 +316,9 @@ pub async fn run_agent_recipe_now(
   platform: Option<String>,
   name: String,
 ) -> Result<serde_json::Value, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   run_recipe_now(&recipe_id, &profile_id, &target, platform.as_deref(), &name).await
 }
 

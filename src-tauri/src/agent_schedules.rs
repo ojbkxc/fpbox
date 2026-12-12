@@ -63,6 +63,15 @@ async fn call(
     .map_err(|e| failure(action, e))
 }
 
+/// Scheduled automation runs recipes in Donut cloud; a local install has
+/// neither. Every schedule entry refuses with the same local code instead of
+/// sending a request that would earn the same answer from the server.
+async fn local_refusal() -> Option<String> {
+  crate::local_agent::selected()
+    .await
+    .then(|| crate::backend_error("LOCAL_RECIPES_UNSUPPORTED"))
+}
+
 /// The cloud's own cap on a schedule name.
 const MAX_SCHEDULE_NAME_CHARS: usize = 80;
 
@@ -128,11 +137,17 @@ pub(crate) async fn run_once_on_fleet(
 
 #[tauri::command]
 pub async fn list_agent_schedules() -> Result<Value, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   call("list", reqwest::Method::GET, base(), None).await
 }
 
 #[tauri::command]
 pub async fn create_agent_schedule(schedule: Value) -> Result<Value, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   let schedule = checked_body(schedule)?;
   let created = call("create", reqwest::Method::POST, base(), Some(schedule)).await?;
   log::info!(
@@ -144,6 +159,9 @@ pub async fn create_agent_schedule(schedule: Value) -> Result<Value, String> {
 
 #[tauri::command]
 pub async fn update_agent_schedule(id: String, patch: Value) -> Result<Value, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   let patch = checked_body(patch)?;
   call(
     "update",
@@ -156,6 +174,9 @@ pub async fn update_agent_schedule(id: String, patch: Value) -> Result<Value, St
 
 #[tauri::command]
 pub async fn delete_agent_schedule(id: String) -> Result<(), String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   call("delete", reqwest::Method::DELETE, url_for(&id, "")?, None).await?;
   log::info!("Schedule deleted schedule={id}");
   Ok(())
@@ -163,6 +184,9 @@ pub async fn delete_agent_schedule(id: String) -> Result<(), String> {
 
 #[tauri::command]
 pub async fn run_agent_schedule_now(id: String) -> Result<Value, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   call(
     "run_now",
     reqwest::Method::POST,
@@ -174,12 +198,18 @@ pub async fn run_agent_schedule_now(id: String) -> Result<Value, String> {
 
 #[tauri::command]
 pub async fn list_agent_schedule_runs(id: String) -> Result<Value, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   call("runs", reqwest::Method::GET, url_for(&id, "/runs")?, None).await
 }
 
 /// Send a test email and webhook for the schedule `id`, as a failed run would.
 #[tauri::command]
 pub async fn test_agent_schedule_notice(id: String) -> Result<Value, String> {
+  if let Some(refusal) = local_refusal().await {
+    return Err(refusal);
+  }
   call(
     "test_notice",
     reqwest::Method::POST,
