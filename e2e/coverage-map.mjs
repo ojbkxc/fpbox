@@ -53,6 +53,10 @@ export const commandCoverage = {
     commands: [
       "local_capabilities::get_local_capabilities",
       "local_capabilities::check_local_capabilities",
+      "local_agent::llm::get_agent_llm_key_status",
+      "local_agent::llm::set_agent_llm_api_key",
+      "local_agent::llm::clear_agent_llm_api_key",
+      "local_agent::llm::test_agent_llm_connection",
     ],
   },
   profileEntities: {

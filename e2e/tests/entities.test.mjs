@@ -3026,6 +3026,181 @@ test("a ready local Cookie Bot opens its local command surface without an accoun
   );
 });
 
+test("a ready local agent answers its commands without an account", async () => {
+  await withApp(
+    "entities-local-agent-ready",
+    async (app) => {
+      // The endpoint is configured but deliberately closed: readiness does not
+      // depend on a live model, and the connection test has an honest place to
+      // land. Scheduler rides on a ready agent.
+      const capabilities = await app.invoke("check_local_capabilities");
+      assert.equal(capabilities.active, true);
+      assert.equal(capabilities.agent.state, "ready");
+      assert.equal(capabilities.scheduler.state, "ready");
+
+      // The local playbook library is empty, and a write is refused instead of
+      // reaching Donut cloud.
+      assert.deepEqual(await app.invoke("list_agent_playbooks"), []);
+      assert.match(
+        await app.invokeError("create_agent_playbook", {
+          playbook: {
+            name: "E2E local",
+            instructions: "Check the price",
+            sites: [],
+            shared: false,
+          },
+        }),
+        /"code":"LOCAL_PLAYBOOKS_UNAVAILABLE"/,
+      );
+
+      // No account and no other device: chat sync is open and empty, and
+      // nothing is metered.
+      assert.deepEqual(await app.invoke("get_agent_chat_sync"), {
+        locked: false,
+      });
+      const credits = await app.invoke("get_agent_credits");
+      assert.equal(credits.unlimited, true);
+      assert.equal(credits.plan, "local");
+
+      // Routines live in the local store: create, list and a manual run all
+      // answer locally. The profile does not have to exist for the command to
+      // be answered; the task fails on its own after this returns.
+      const draft = (patch) => ({
+        name: "E2E local routine",
+        prompt: "Check the site",
+        startUrl: null,
+        profileIds: ["e2e-local-profile"],
+        schedule: { cron: "0 9 * * *", timezone: "UTC" },
+        maxCreditsPerRun: null,
+        concurrency: null,
+        enabled: true,
+        effort: null,
+        pace: null,
+        caps: null,
+        output: null,
+        playbookIds: [],
+        ...patch,
+      });
+      const created = await app.invoke("create_agent_routine", {
+        routine: draft(),
+      });
+      assert.equal(typeof created.id, "string");
+      assert.ok(created.nextRunAt, "a scheduled local routine names its fire");
+      const routines = await app.invoke("list_agent_routines");
+      assert.deepEqual(
+        routines.map((routine) => routine.id),
+        [created.id],
+      );
+      const batch = await app.invoke("run_agent_routine", {
+        id: created.id,
+      });
+      assert.equal(batch.routineId, created.id);
+      assert.equal(batch.tasks.length, 1);
+      assert.equal(batch.tasks[0].profileId, "e2e-local-profile");
+      const runs = await app.invoke("list_agent_routine_runs", {
+        id: created.id,
+      });
+      assert.equal(runs.length, 1);
+      assert.equal(runs[0].profileId, "e2e-local-profile");
+
+      // What a local install cannot promise is refused, never cloud-faked.
+      assert.match(
+        await app.invokeError("create_agent_routine", {
+          routine: draft({
+            name: "E2E bad cron",
+            schedule: { cron: "0 9 * * MON", timezone: "UTC" },
+          }),
+        }),
+        /"code":"LOCAL_CRON_UNSUPPORTED"/,
+      );
+      assert.match(
+        await app.invokeError("set_agent_routine_hook", { id: created.id }),
+        /"code":"LOCAL_HOOK_UNSUPPORTED"/,
+      );
+
+      // The model key stays behind the vault: only presence and the last four
+      // characters come back, and neither settings JSON nor the key file
+      // carries it in the clear.
+      assert.deepEqual(await app.invoke("get_agent_llm_key_status"), {
+        present: false,
+        hint: null,
+      });
+      const saved = await app.invoke("set_agent_llm_api_key", {
+        key: "sk-e2e-1234567890abcd",
+      });
+      assert.equal(saved.present, true);
+      assert.equal(saved.hint, "••••abcd");
+      const settingsDir = path.join(app.dataRoot, "data", "settings");
+      const settingsJson = await readFile(
+        path.join(settingsDir, "app_settings.json"),
+        "utf8",
+      );
+      assert.ok(!settingsJson.includes("sk-e2e"));
+      const keyBytes = await readFile(
+        path.join(settingsDir, "agent_llm_key.dat"),
+      );
+      assert.ok(!keyBytes.toString("utf8").includes("sk-e2e"));
+      assert.deepEqual(await app.invoke("clear_agent_llm_api_key"), {
+        present: false,
+        hint: null,
+      });
+      assert.equal(
+        existsSync(path.join(settingsDir, "agent_llm_key.dat")),
+        false,
+      );
+
+      // A test against a closed port is the local unreachable path; a live
+      // model is exercised by the verifier with its own mock server.
+      assert.match(
+        await app.invokeError("test_agent_llm_connection"),
+        /"code":"LOCAL_LLM_UNREACHABLE"/,
+      );
+    },
+    {
+      settings: {
+        community_services: {
+          agent_local: true,
+          scheduler_local: true,
+          agent_llm_base_url: "http://127.0.0.1:1/v1",
+          agent_llm_model: "e2e-model",
+        },
+      },
+    },
+  );
+});
+
+test("a local agent without its endpoint names what it needs", async () => {
+  await withApp(
+    "entities-local-agent-needs-setup",
+    async (app) => {
+      const capabilities = await app.invoke("check_local_capabilities");
+      assert.equal(capabilities.active, true);
+      assert.equal(capabilities.agent.state, "needsSetup");
+      assert.deepEqual(capabilities.agent.missing, [
+        "agentLlmBaseUrl",
+        "agentLlmModel",
+      ]);
+      // The scheduler is only meaningful on a ready agent.
+      assert.equal(capabilities.scheduler.state, "degraded");
+      assert.equal(capabilities.scheduler.code, "LOCAL_SCHEDULER_NOT_READY");
+
+      // Its commands answer with the local setup error, not a cloud refusal.
+      assert.match(
+        await app.invokeError("list_agent_routines"),
+        /"code":"LOCAL_AGENT_NOT_READY"/,
+      );
+    },
+    {
+      settings: {
+        community_services: {
+          agent_local: true,
+          scheduler_local: true,
+        },
+      },
+    },
+  );
+});
+
 test("Pro launch arguments persist, clone, validate, and update the edit time", async () => {
   await withApp(
     "entities-launch-args-pro",
