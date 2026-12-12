@@ -2986,17 +2986,44 @@ test("local capabilities follow community mode and the per-capability switches",
     assert.equal(checked.remoteControl.state, "needsSetup");
     assert.deepEqual(checked.remoteControl.missing, ["relayUrl"]);
 
-    // A configured capability with no implementation in this build is never
-    // ready: the gate stays shut and the state says why.
+    // An enabled local capability reports what it still needs instead of
+    // pretending to be ready. This isolated root has a usable store but no
+    // downloaded browser, so the local bot names exactly that.
     settings.community_services = {
       ...saved.community_services,
       cookie_bot_local: true,
     };
     await app.invoke("save_app_settings", { settings });
     const after = await app.invoke("get_local_capabilities");
-    assert.equal(after.cookieBot.state, "degraded");
-    assert.equal(after.cookieBot.code, "LOCAL_CAPABILITY_UNAVAILABLE");
+    assert.equal(after.cookieBot.state, "needsSetup");
+    assert.deepEqual(after.cookieBot.missing, ["cookieBotBrowser"]);
   });
+});
+
+test("a ready local Cookie Bot opens its local command surface without an account", async () => {
+  await withApp(
+    "entities-local-capabilities-ready",
+    async (app) => {
+      // Seeded before start: the registry has a downloaded Wayfern and the
+      // store lives in this isolated root, so the probe can answer ready.
+      const capabilities = await app.invoke("check_local_capabilities");
+      assert.equal(capabilities.active, true);
+      assert.equal(capabilities.cookieBot.state, "ready");
+
+      // The local half of the command surface answers from the local store;
+      // an empty enrolment list is the truthful answer and no cloud call can
+      // succeed (this session has no account).
+      const list = await app.invoke("get_cookie_bot_schedules", {
+        scope: "mine",
+      });
+      assert.deepEqual(list.schedules, []);
+      assert.equal(list.scope, "mine");
+    },
+    {
+      seedDownloadedBrowser: true,
+      settings: { community_services: { cookie_bot_local: true } },
+    },
+  );
 });
 
 test("Pro launch arguments persist, clone, validate, and update the edit time", async () => {
