@@ -146,11 +146,14 @@ export function ProfileMemoryPane({
   profileId,
   profiles,
   groups,
+  local = false,
   onProfile,
 }: {
   profileId: string | null;
   profiles: BrowserProfile[];
   groups: GroupWithCount[];
+  /** The local agent keeps no action totals; hide the usage line. */
+  local?: boolean;
   onProfile: (profileId: string) => void;
 }) {
   const { t } = useTranslation();
@@ -176,11 +179,13 @@ export function ProfileMemoryPane({
     setUsage(null);
     if (!profileId) return;
     load();
-    getAgentActionUsage(profileId)
-      .then(setUsage)
-      .catch(() => {
-        setUsage(null);
-      });
+    if (!local) {
+      getAgentActionUsage(profileId)
+        .then(setUsage)
+        .catch(() => {
+          setUsage(null);
+        });
+    }
     const unlisten = listen<{ profileId: string }>(MEMORY_CHANGED, (event) => {
       if (event.payload.profileId === profileId) load();
     });
@@ -189,7 +194,7 @@ export function ProfileMemoryPane({
         off();
       });
     };
-  }, [profileId, load]);
+  }, [profileId, load, local]);
 
   const useHistory = memory?.useHistory ?? false;
   useEffect(() => {
@@ -260,7 +265,7 @@ export function ProfileMemoryPane({
             <Skeleton className="h-24 w-full" />
           ) : (
             <>
-              <Usage usage={usage} />
+              {!local && <Usage usage={usage} />}
               <div className="flex flex-col gap-1.5">
                 <span className={SECTION_LABEL}>{t("agent.memory.notes")}</span>
                 <form

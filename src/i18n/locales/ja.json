@@ -3969,6 +3969,21 @@
     "deletedMany_other": "{{count}} 件を削除しました"
   },
   "agent": {
+    "local": {
+      "title": "ローカルエージェント",
+      "setupBody": "まだ不足しています: {{fields}}。",
+      "check": "再確認",
+      "checking": "確認中…",
+      "openSettings": "コミュニティサービスを開く",
+      "switchedOff": "ローカルエージェントはオフです。コミュニティサービスで有効にしてください。",
+      "degraded": "現在実行できません。{{detail}}",
+      "unreachable": "サービスに接続できません。{{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "モデルアドレス",
+        "agentLlmModel": "モデル名",
+        "agentLlmApiKey": "API キー"
+      }
+    },
     "tabs": {
       "conversation": "会話",
       "profiles": "プロファイル",
@@ -4351,7 +4366,8 @@
       },
       "paused": "一時停止中",
       "pausedPlan": "スケジュールは一時停止中です。スケジュールには有料プランが必要です。",
-      "pausedResume": "プランにスケジュールが含まれていなかった間、スケジュールは一時停止されました。"
+      "pausedResume": "プランにスケジュールが含まれていなかった間、スケジュールは一時停止されました。",
+      "pausedScheduler": "一時停止: ローカルスケジューラが準備できていないため、このスケジュールは実行されません。"
     },
     "chat": {
       "chooseProfile": "プロファイルを選択",

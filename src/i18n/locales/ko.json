@@ -3969,6 +3969,21 @@
     "deletedMany_other": "항목 {{count}}개를 삭제했습니다"
   },
   "agent": {
+    "local": {
+      "title": "로컬 에이전트",
+      "setupBody": "아직 필요한 항목: {{fields}}.",
+      "check": "다시 확인",
+      "checking": "확인 중…",
+      "openSettings": "커뮤니티 서비스 열기",
+      "switchedOff": "로컬 에이전트가 꺼져 있습니다. 커뮤니티 서비스에서 활성화하세요.",
+      "degraded": "지금은 실행할 수 없습니다. {{detail}}",
+      "unreachable": "서비스에 연결할 수 없습니다. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "모델 주소",
+        "agentLlmModel": "모델 이름",
+        "agentLlmApiKey": "API 키"
+      }
+    },
     "tabs": {
       "conversation": "대화",
       "profiles": "프로필",
@@ -4351,7 +4366,8 @@
       },
       "paused": "일시 중지됨",
       "pausedPlan": "일정이 일시 중지되었습니다. 일정을 사용하려면 유료 플랜이 필요합니다.",
-      "pausedResume": "플랜에 일정 기능이 없던 동안 일정이 일시 중지되었습니다."
+      "pausedResume": "플랜에 일정 기능이 없던 동안 일정이 일시 중지되었습니다.",
+      "pausedScheduler": "일시 중지됨: 로컬 스케줄러가 준비되지 않아 이 일정은 실행되지 않습니다."
     },
     "chat": {
       "chooseProfile": "프로필 선택",

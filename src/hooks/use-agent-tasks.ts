@@ -21,16 +21,26 @@ import type { CloudUser } from "@/types";
  * The agent on this device: whether the account has the `agent` rollout flag,
  * or a community install's local agent runtime is ready. The local answer is
  * a separate layer — it is never written into the official entitlements.
+ *
+ * `official` and `local` are kept apart for the UI: a local-only agent has no
+ * credits, no chat sync and no cloud playbooks, so the surfaces that are
+ * truthful under the official service are hidden rather than shown empty.
+ * Consumers gate on `entitled` as before.
  */
 export interface AgentAvailability {
   entitled: boolean;
+  /** The signed-in account's `agent` entitlement. */
+  official: boolean;
+  /** This install's local agent runtime is ready. */
+  local: boolean;
 }
 
 export function useAgentAvailability(
   cloudUser: CloudUser | null,
 ): AgentAvailability {
-  const localAgent = useLocalCapabilityReady("agent");
-  return { entitled: hasAgentAccess(cloudUser) || localAgent };
+  const local = useLocalCapabilityReady("agent");
+  const official = hasAgentAccess(cloudUser);
+  return { entitled: official || local, official, local };
 }
 
 /** Every run this session, newest first, live. */

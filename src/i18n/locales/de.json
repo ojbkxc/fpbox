@@ -3969,6 +3969,21 @@
     "deletedMany_other": "{{count}} Einträge gelöscht"
   },
   "agent": {
+    "local": {
+      "title": "Lokaler Agent",
+      "setupBody": "Es fehlt noch: {{fields}}.",
+      "check": "Erneut prüfen",
+      "checking": "Wird geprüft…",
+      "openSettings": "Community-Dienste öffnen",
+      "switchedOff": "Der lokale Agent ist aus. Aktiviere ihn unter Community-Dienste.",
+      "degraded": "Er kann gerade nicht laufen. {{detail}}",
+      "unreachable": "Sein Dienst ist nicht erreichbar. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "Modelladresse",
+        "agentLlmModel": "Modellname",
+        "agentLlmApiKey": "API-Schlüssel"
+      }
+    },
     "tabs": {
       "conversation": "Unterhaltung",
       "profiles": "Profile",
@@ -4351,7 +4366,8 @@
       },
       "paused": "Pausiert",
       "pausedPlan": "Der Zeitplan ist pausiert. Zeitpläne erfordern einen kostenpflichtigen Tarif.",
-      "pausedResume": "Der Zeitplan wurde pausiert, als Ihr Tarif keine Zeitpläne enthielt."
+      "pausedResume": "Der Zeitplan wurde pausiert, als Ihr Tarif keine Zeitpläne enthielt.",
+      "pausedScheduler": "Pausiert: Der lokale Zeitplaner ist nicht bereit, daher wird dieser Zeitplan nicht ausgelöst."
     },
     "chat": {
       "chooseProfile": "Profil wählen",

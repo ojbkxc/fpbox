@@ -312,6 +312,7 @@ export function RoutineView({
   groups,
   canSchedule,
   integrations,
+  local,
   onUpgrade,
   finishedRuns,
   onSaved,
@@ -325,6 +326,8 @@ export function RoutineView({
   canSchedule: boolean;
   /** Webhooks and result deliveries, with the integrations flag. */
   integrations: boolean;
+  /** This install's local agent: a paused schedule is about its scheduler. */
+  local: boolean;
   onUpgrade: () => void;
   /** Moves when a run finishes, so the history is read again. */
   finishedRuns: number;
@@ -500,7 +503,9 @@ export function RoutineView({
                   <span>
                     {canSchedule
                       ? t("agent.routines.pausedResume")
-                      : t("agent.routines.pausedPlan")}
+                      : local
+                        ? t("agent.routines.pausedScheduler")
+                        : t("agent.routines.pausedPlan")}
                   </span>
                   {canSchedule ? (
                     <Button

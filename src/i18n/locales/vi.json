@@ -3969,6 +3969,21 @@
     "deletedMany_other": "Đã xóa {{count}} mục"
   },
   "agent": {
+    "local": {
+      "title": "Agent cục bộ",
+      "setupBody": "Nó vẫn cần: {{fields}}.",
+      "check": "Kiểm tra lại",
+      "checking": "Đang kiểm tra…",
+      "openSettings": "Mở Dịch vụ cộng đồng",
+      "switchedOff": "Agent cục bộ đang tắt. Hãy bật nó trong Dịch vụ cộng đồng.",
+      "degraded": "Hiện không thể chạy. {{detail}}",
+      "unreachable": "Không kết nối được dịch vụ của nó. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "địa chỉ mô hình",
+        "agentLlmModel": "tên mô hình",
+        "agentLlmApiKey": "khóa API"
+      }
+    },
     "tabs": {
       "conversation": "Hội thoại",
       "profiles": "Hồ sơ",
@@ -4351,7 +4366,8 @@
       },
       "paused": "Đã tạm dừng",
       "pausedPlan": "Lịch chạy đang tạm dừng. Lịch chạy cần gói trả phí.",
-      "pausedResume": "Lịch chạy đã tạm dừng khi gói của bạn không có lịch chạy."
+      "pausedResume": "Lịch chạy đã tạm dừng khi gói của bạn không có lịch chạy.",
+      "pausedScheduler": "Tạm dừng: bộ lập lịch cục bộ chưa sẵn sàng nên lịch này sẽ không chạy."
     },
     "chat": {
       "chooseProfile": "Chọn hồ sơ",

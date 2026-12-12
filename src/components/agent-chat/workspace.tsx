@@ -230,6 +230,7 @@ export function AgentWorkspace({
   consoleState,
   canSchedule,
   integrations,
+  local,
   seed,
   onConnectAgent,
   onOpenAccount,
@@ -244,6 +245,8 @@ export function AgentWorkspace({
   canSchedule: boolean;
   /** Routine webhooks and result deliveries. */
   integrations: boolean;
+  /** This install's local agent: hides the surfaces only the cloud fills. */
+  local: boolean;
   seed: ChatSeed | null;
   onConnectAgent: () => void;
   onOpenAccount: () => void;
@@ -252,7 +255,7 @@ export function AgentWorkspace({
   const agentBatches = useAgentBatches(enabled);
   const agentChats = useAgentChats(enabled);
   const credits = useAgentCredits(
-    enabled,
+    enabled && !local,
     agentBatches.batches,
     agentChats.ended,
   );
@@ -462,6 +465,7 @@ export function AgentWorkspace({
       onSend={send}
       onControl={control}
       hero={hero}
+      hideCredits={local}
       fill={hero ? fill : null}
       leading={
         hero ? (
@@ -539,6 +543,7 @@ export function AgentWorkspace({
           groups={groups}
           canSchedule={canSchedule}
           integrations={integrations}
+          local={local}
           onUpgrade={onOpenAccount}
           finishedRuns={finishedRuns}
           onSaved={(saved) => {
@@ -580,6 +585,8 @@ export function AgentWorkspace({
                 profiles={usable}
                 groups={groups}
                 canSchedule={canSchedule}
+                showPlaybooks={!local}
+                hideCredits={local}
                 onUpgrade={onOpenAccount}
                 onCancel={() => {
                   select({ kind: "new" });
@@ -608,13 +615,14 @@ export function AgentWorkspace({
         />
       );
     }
-    if (selection.kind === "playbooks") return <PlaybooksPane />;
+    if (selection.kind === "playbooks" && !local) return <PlaybooksPane />;
     if (selection.kind === "memory") {
       return (
         <ProfileMemoryPane
           profileId={selection.profileId ?? fallback}
           profiles={usable}
           groups={groups}
+          local={local}
           onProfile={(profileId) => {
             setSelection({ kind: "memory", profileId });
           }}
@@ -696,6 +704,7 @@ export function AgentWorkspace({
             credits={credits}
             needsYou={agentConsole.openRequests.length}
             waiting={inbox.waits.length}
+            local={local}
             onSelect={select}
             onOpenConsole={() => {
               onViewChange("conversation");

@@ -47,6 +47,8 @@ export function RoutineEditor({
   profiles,
   groups,
   canSchedule,
+  showPlaybooks = true,
+  hideCredits = false,
   onUpgrade,
   onCancel,
   onSaved,
@@ -56,6 +58,10 @@ export function RoutineEditor({
   profiles: BrowserProfile[];
   groups: GroupWithCount[];
   canSchedule: boolean;
+  /** Playbooks live on the official service; a local routine has none. */
+  showPlaybooks?: boolean;
+  /** A local run has no credits to cap; hide the field. */
+  hideCredits?: boolean;
   onUpgrade: () => void;
   onCancel: () => void;
   onSaved: (routine: AgentRoutine) => void;
@@ -193,11 +199,14 @@ export function RoutineEditor({
           canSchedule={canSchedule}
           onUpgrade={onUpgrade}
         />
-        <PlaybookPicker selected={playbookIds} onChange={setPlaybookIds} />
+        {showPlaybooks && (
+          <PlaybookPicker selected={playbookIds} onChange={setPlaybookIds} />
+        )}
         <RunOptions
           value={settings}
           onChange={setSettings}
           creditCapLabel={t("agent.routines.creditCap")}
+          hideCredits={hideCredits}
           align="start"
         />
         <div className="ml-auto flex items-center gap-2">

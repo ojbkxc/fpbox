@@ -7,6 +7,7 @@ import {
   type ChatSeed,
 } from "@/components/agent-chat/workspace";
 import { SetupPanel } from "@/components/agent-console-parts";
+import { LocalAgentSetup } from "@/components/agent-local-setup";
 import { AgentShell } from "@/components/agent-shell";
 import { CommunityNotice } from "@/components/community-notice";
 import {
@@ -43,6 +44,8 @@ interface AgentPageProps {
   /** Opens Integrations on its remote tab. */
   onConnectAgent: () => void;
   onOpenAccount: () => void;
+  /** Opens Settings, where the community install's switches and endpoints live. */
+  onOpenSettings: () => void;
   agent: AgentAvailability;
   /**
    * Opens a new chat, from a profile's menu or the command palette, or a run
@@ -66,11 +69,16 @@ export function AgentPage({
   agentConsole,
   onConnectAgent,
   onOpenAccount,
+  onOpenSettings,
   agent,
   chatSeed,
 }: AgentPageProps) {
   const { t } = useTranslation();
   const localScheduler = useLocalCapabilityReady("scheduler");
+  // A local-only install has chats but no connected-agent console: the
+  // console is the remote-control face, which a community build reaches
+  // through its own wave. Stay on the chat view and do not offer it.
+  const localOnly = agent.local && !agent.official;
   const fallback: AgentView = agent.entitled ? "chat" : "conversation";
   const asked = initialView ?? fallback;
   const [view, setView] = useState<AgentView>(asked);
@@ -79,9 +87,11 @@ export function AgentPage({
     setAdopted(asked);
     setView(asked);
   }
-  // Only an account with the agent has chats to show.
-  const shownView: AgentView =
-    view === "chat" && !agent.entitled ? "conversation" : view;
+  const shownView: AgentView = localOnly
+    ? "chat"
+    : view === "chat" && !agent.entitled
+      ? "conversation"
+      : view;
   const changeView = useCallback(
     (next: AgentView) => {
       setView(next);
@@ -96,26 +106,6 @@ export function AgentPage({
   });
 
   const body = () => {
-    if (!cloudUser) {
-      return (
-        <SetupPanel
-          testId="agent-setup-signed-out"
-          icon={<LuLogIn />}
-          title={t("agent.setup.signedOutTitle")}
-          body={t("agent.setup.signedOutBody")}
-        >
-          <CommunityNotice />
-          <Button
-            size="sm"
-            className="h-8 rounded-lg text-xs"
-            data-testid="agent-setup-sign-in"
-            onClick={onOpenAccount}
-          >
-            {t("agent.setup.signedOutAction")}
-          </Button>
-        </SetupPanel>
-      );
-    }
     if (agent.entitled) {
       return (
         <AgentWorkspace
@@ -126,11 +116,33 @@ export function AgentPage({
           agentConsole={agentConsole}
           consoleState={consoleState}
           canSchedule={canUseScheduledAutomation(cloudUser) || localScheduler}
-          integrations={hasAgentIntegrations(cloudUser)}
+          integrations={agent.official && hasAgentIntegrations(cloudUser)}
+          local={localOnly}
           seed={chatSeed}
           onConnectAgent={onConnectAgent}
           onOpenAccount={onOpenAccount}
         />
+      );
+    }
+    if (!cloudUser) {
+      return (
+        <SetupPanel
+          testId="agent-setup-signed-out"
+          icon={<LuLogIn />}
+          title={t("agent.setup.signedOutTitle")}
+          body={t("agent.setup.signedOutBody")}
+        >
+          <CommunityNotice />
+          <LocalAgentSetup onOpenSettings={onOpenSettings} />
+          <Button
+            size="sm"
+            className="h-8 rounded-lg text-xs"
+            data-testid="agent-setup-sign-in"
+            onClick={onOpenAccount}
+          >
+            {t("agent.setup.signedOutAction")}
+          </Button>
+        </SetupPanel>
       );
     }
     const tab = shownView as ConsoleTab;

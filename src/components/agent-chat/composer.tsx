@@ -77,6 +77,7 @@ export function Composer({
   onSend,
   onControl,
   hero = false,
+  hideCredits = false,
   leading,
   fill,
 }: {
@@ -91,6 +92,8 @@ export function Composer({
   onControl: (action: ChatControl) => void;
   /** The large box of a new chat, with its controls under the words. */
   hero?: boolean;
+  /** A local run has no credits to cap; hide the field. */
+  hideCredits?: boolean;
   /** Controls before the others, such as the profile chips. */
   leading?: ReactNode;
   /** A template to put in the box; a new nonce puts it again. */
@@ -262,6 +265,7 @@ export function Composer({
             onChange={setSettings}
             autonomy={target === "run"}
             paceOnly={target === "chat"}
+            hideCredits={hideCredits}
             creditCapLabel={
               target === "routine"
                 ? t("agent.routines.creditCap")

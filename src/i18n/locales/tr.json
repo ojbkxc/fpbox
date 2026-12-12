@@ -3969,6 +3969,21 @@
     "deletedMany_other": "{{count}} öğe silindi"
   },
   "agent": {
+    "local": {
+      "title": "Yerel ajan",
+      "setupBody": "Hâlâ ihtiyacı olanlar: {{fields}}.",
+      "check": "Yeniden kontrol et",
+      "checking": "Kontrol ediliyor…",
+      "openSettings": "Topluluk hizmetlerini aç",
+      "switchedOff": "Yerel ajan kapalı. Topluluk hizmetlerinden etkinleştirin.",
+      "degraded": "Şu anda çalıştırılamaz. {{detail}}",
+      "unreachable": "Hizmetine ulaşılamıyor. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "model adresi",
+        "agentLlmModel": "model adı",
+        "agentLlmApiKey": "API anahtarı"
+      }
+    },
     "tabs": {
       "conversation": "Konuşma",
       "profiles": "Profiller",
@@ -4351,7 +4366,8 @@
       },
       "paused": "Duraklatıldı",
       "pausedPlan": "Zamanlama duraklatıldı. Zamanlamalar için ücretli plan gerekir.",
-      "pausedResume": "Planınız zamanlama içermediği sırada zamanlama duraklatıldı."
+      "pausedResume": "Planınız zamanlama içermediği sırada zamanlama duraklatıldı.",
+      "pausedScheduler": "Duraklatıldı: yerel zamanlayıcı hazır değil, bu zamanlama tetiklenmeyecek."
     },
     "chat": {
       "chooseProfile": "Profil seçin",

@@ -4017,6 +4017,21 @@
     "deletedMany_many": "{{count}} elementos eliminados"
   },
   "agent": {
+    "local": {
+      "title": "Agente local",
+      "setupBody": "Todavía necesita: {{fields}}.",
+      "check": "Comprobar de nuevo",
+      "checking": "Comprobando…",
+      "openSettings": "Abrir Servicios de la comunidad",
+      "switchedOff": "El agente local está desactivado. Actívalo en Servicios de la comunidad.",
+      "degraded": "No puede ejecutarse ahora mismo. {{detail}}",
+      "unreachable": "No se puede contactar con su servicio. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "dirección del modelo",
+        "agentLlmModel": "nombre del modelo",
+        "agentLlmApiKey": "clave de API"
+      }
+    },
     "tabs": {
       "conversation": "Conversación",
       "profiles": "Perfiles",
@@ -4403,7 +4418,8 @@
       },
       "paused": "En pausa",
       "pausedPlan": "La programación está en pausa. Las programaciones requieren un plan de pago.",
-      "pausedResume": "La programación se pausó mientras tu plan no incluía programaciones."
+      "pausedResume": "La programación se pausó mientras tu plan no incluía programaciones.",
+      "pausedScheduler": "En pausa: el programador local no está listo, así que este programa no se ejecutará."
     },
     "chat": {
       "chooseProfile": "Elegir un perfil",

@@ -3969,6 +3969,21 @@
     "deletedMany_other": "已删除 {{count}} 项"
   },
   "agent": {
+    "local": {
+      "title": "本地 Agent",
+      "setupBody": "它还缺：{{fields}}。",
+      "check": "重新检查",
+      "checking": "正在检查…",
+      "openSettings": "打开「社区服务」",
+      "switchedOff": "本地 Agent 未开启。请在「社区服务」中启用。",
+      "degraded": "它当前无法运行。{{detail}}",
+      "unreachable": "无法连接它的服务。{{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "模型地址",
+        "agentLlmModel": "模型名称",
+        "agentLlmApiKey": "API 密钥"
+      }
+    },
     "tabs": {
       "conversation": "对话",
       "profiles": "配置文件",
@@ -4351,7 +4366,8 @@
       },
       "paused": "已暂停",
       "pausedPlan": "计划已暂停。计划功能需要付费套餐。",
-      "pausedResume": "在您的套餐不含计划功能期间，此计划已暂停。"
+      "pausedResume": "在您的套餐不含计划功能期间，此计划已暂停。",
+      "pausedScheduler": "已暂停：本地调度器未就绪，该日程不会触发。"
     },
     "chat": {
       "chooseProfile": "选择配置文件",

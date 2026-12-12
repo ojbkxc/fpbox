@@ -329,6 +329,7 @@ export function AgentSidebar({
   credits,
   needsYou,
   waiting,
+  local,
   onSelect,
   onOpenConsole,
   onUpgrade,
@@ -343,6 +344,8 @@ export function AgentSidebar({
   needsYou: number;
   /** Questions and changes of runs and chats that wait for the person. */
   waiting: number;
+  /** This install's local agent: no credits, no chat sync, no cloud library. */
+  local: boolean;
   onSelect: (selection: PaneSelection) => void;
   onOpenConsole: () => void;
   onUpgrade: () => void;
@@ -470,21 +473,23 @@ export function AgentSidebar({
             </span>
           )}
         </button>
-        <button
-          type="button"
-          data-slot="agent-playbooks-open"
-          aria-current={selected.kind === "playbooks" ? "true" : undefined}
-          onClick={() => {
-            choose({ kind: "playbooks" });
-          }}
-          className={sidebarRow(selected.kind === "playbooks", "h-9")}
-        >
-          <LuBookOpen
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          {t("agent.playbooks.title")}
-        </button>
+        {!local && (
+          <button
+            type="button"
+            data-slot="agent-playbooks-open"
+            aria-current={selected.kind === "playbooks" ? "true" : undefined}
+            onClick={() => {
+              choose({ kind: "playbooks" });
+            }}
+            className={sidebarRow(selected.kind === "playbooks", "h-9")}
+          >
+            <LuBookOpen
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            {t("agent.playbooks.title")}
+          </button>
+        )}
         <button
           type="button"
           data-slot="agent-memory-open"
@@ -507,7 +512,7 @@ export function AgentSidebar({
           slot="agent-sidebar-search"
         />
       </div>
-      <ChatSyncLock />
+      {!local && <ChatSyncLock />}
       <FadingScrollArea className="-mx-1 min-h-0 flex-1 px-1">
         <div data-slot="chat-list" className="flex flex-col gap-1 pb-2">
           {(liveRuns.length > 0 || liveChats.length > 0) && (
@@ -598,7 +603,7 @@ export function AgentSidebar({
         </div>
       </FadingScrollArea>
       <div className="flex shrink-0 flex-col gap-1 pt-1">
-        {credits && (
+        {credits && !local && (
           <div className="px-2.5 pb-1.5">
             <CreditsMeter
               credits={credits}
@@ -610,28 +615,30 @@ export function AgentSidebar({
             />
           </div>
         )}
-        <button
-          type="button"
-          data-slot="agent-console-open"
-          onClick={() => {
-            onOpenConsole();
-            closeSidebar();
-          }}
-          className={sidebarRow(false, "h-9")}
-        >
-          <LuPlug
-            className="size-3.5 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <span className="min-w-0 flex-1 truncate">
-            {t("agent.console.title")}
-          </span>
-          {needsYou > 0 && (
-            <span className="rounded-full bg-warning/15 px-1.5 text-xs tabular-nums text-warning-text">
-              {needsYou}
+        {!local && (
+          <button
+            type="button"
+            data-slot="agent-console-open"
+            onClick={() => {
+              onOpenConsole();
+              closeSidebar();
+            }}
+            className={sidebarRow(false, "h-9")}
+          >
+            <LuPlug
+              className="size-3.5 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate">
+              {t("agent.console.title")}
             </span>
-          )}
-        </button>
+            {needsYou > 0 && (
+              <span className="rounded-full bg-warning/15 px-1.5 text-xs tabular-nums text-warning-text">
+                {needsYou}
+              </span>
+            )}
+          </button>
+        )}
       </div>
     </div>
   );

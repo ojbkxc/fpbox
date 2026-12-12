@@ -3969,6 +3969,21 @@
     "deletedMany_other": "{{count}} items deleted"
   },
   "agent": {
+    "local": {
+      "title": "Local agent",
+      "setupBody": "It still needs: {{fields}}.",
+      "check": "Check again",
+      "checking": "Checking…",
+      "openSettings": "Open community services",
+      "switchedOff": "The local agent is off. Turn it on under Community services.",
+      "degraded": "It cannot run right now. {{detail}}",
+      "unreachable": "Its service cannot be reached. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "model address",
+        "agentLlmModel": "model name",
+        "agentLlmApiKey": "API key"
+      }
+    },
     "tabs": {
       "conversation": "Conversation",
       "profiles": "Profiles",
@@ -4351,7 +4366,8 @@
       },
       "paused": "Paused",
       "pausedPlan": "The schedule is paused. Schedules need a paid plan.",
-      "pausedResume": "The schedule was paused while your plan did not include schedules."
+      "pausedResume": "The schedule was paused while your plan did not include schedules.",
+      "pausedScheduler": "Paused: the local scheduler is not ready, so this schedule will not fire."
     },
     "chat": {
       "chooseProfile": "Choose a profile",

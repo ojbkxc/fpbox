@@ -652,6 +652,7 @@ export function RunOptions({
   autonomy = false,
   paceOnly = false,
   creditCapLabel,
+  hideCredits = false,
   align = "end",
 }: {
   value: RunSettings;
@@ -659,6 +660,8 @@ export function RunOptions({
   autonomy?: boolean;
   paceOnly?: boolean;
   creditCapLabel: string;
+  /** A local run has no credits to cap; hide the field. */
+  hideCredits?: boolean;
   align?: "start" | "end";
 }) {
   const { t } = useTranslation();
@@ -676,7 +679,7 @@ export function RunOptions({
     (!paceOnly &&
       (value.startUrl.trim() !== "" ||
         (autonomy && value.autonomy === "auto") ||
-        value.maxCredits.trim() !== "" ||
+        (!hideCredits && value.maxCredits.trim() !== "") ||
         value.concurrency.trim() !== ""));
   return (
     <Popover>
@@ -709,6 +712,7 @@ export function RunOptions({
             formId={formId}
             autonomy={autonomy}
             creditCapLabel={creditCapLabel}
+            hideCredits={hideCredits}
           />
         )}
       </PopoverContent>
@@ -722,12 +726,14 @@ function RunLimits({
   formId,
   autonomy,
   creditCapLabel,
+  hideCredits,
 }: {
   value: RunSettings;
   set: (patch: Partial<RunSettings>) => void;
   formId: string;
   autonomy: boolean;
   creditCapLabel: string;
+  hideCredits: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -776,23 +782,29 @@ function RunLimits({
           </RadioGroup>
         </div>
       )}
-      <div className="grid grid-cols-2 gap-2">
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${formId}-credits`} className={OPTION_LABEL}>
-            {creditCapLabel}
-          </Label>
-          <Input
-            id={`${formId}-credits`}
-            type="number"
-            min={1}
-            value={value.maxCredits}
-            placeholder={t("agent.tasks.noCap")}
-            className="h-8 text-xs md:text-xs"
-            onChange={(event) => {
-              set({ maxCredits: event.target.value });
-            }}
-          />
-        </div>
+      <div
+        className={
+          hideCredits ? "grid grid-cols-1 gap-2" : "grid grid-cols-2 gap-2"
+        }
+      >
+        {!hideCredits && (
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${formId}-credits`} className={OPTION_LABEL}>
+              {creditCapLabel}
+            </Label>
+            <Input
+              id={`${formId}-credits`}
+              type="number"
+              min={1}
+              value={value.maxCredits}
+              placeholder={t("agent.tasks.noCap")}
+              className="h-8 text-xs md:text-xs"
+              onChange={(event) => {
+                set({ maxCredits: event.target.value });
+              }}
+            />
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${formId}-concurrency`} className={OPTION_LABEL}>
             {t("agent.tasks.concurrency")}

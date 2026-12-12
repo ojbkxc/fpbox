@@ -4017,6 +4017,21 @@
     "deletedMany_many": "{{count}} éléments supprimés"
   },
   "agent": {
+    "local": {
+      "title": "Agent local",
+      "setupBody": "Il lui manque encore : {{fields}}.",
+      "check": "Vérifier à nouveau",
+      "checking": "Vérification…",
+      "openSettings": "Ouvrir Services communautaires",
+      "switchedOff": "L'agent local est désactivé. Activez-le dans Services communautaires.",
+      "degraded": "Il ne peut pas s'exécuter pour le moment. {{detail}}",
+      "unreachable": "Son service est injoignable. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "adresse du modèle",
+        "agentLlmModel": "nom du modèle",
+        "agentLlmApiKey": "clé d'API"
+      }
+    },
     "tabs": {
       "conversation": "Conversation",
       "profiles": "Profils",
@@ -4403,7 +4418,8 @@
       },
       "paused": "En pause",
       "pausedPlan": "La planification est en pause. Les planifications nécessitent une offre payante.",
-      "pausedResume": "La planification a été mise en pause quand votre offre n'incluait pas les planifications."
+      "pausedResume": "La planification a été mise en pause quand votre offre n'incluait pas les planifications.",
+      "pausedScheduler": "En pause : le planificateur local n'est pas prêt, cette planification ne se déclenchera pas."
     },
     "chat": {
       "chooseProfile": "Choisir un profil",

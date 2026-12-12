@@ -3439,6 +3439,9 @@ export default function Home() {
                     onOpenAccount={() => {
                       handleRailNavigate("account");
                     }}
+                    onOpenSettings={() => {
+                      handleRailNavigate("settings");
+                    }}
                     agent={agent}
                     chatSeed={chatSeed}
                   />

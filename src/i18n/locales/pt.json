@@ -4017,6 +4017,21 @@
     "deletedMany_many": "{{count}} itens excluídos"
   },
   "agent": {
+    "local": {
+      "title": "Agente local",
+      "setupBody": "Ainda precisa de: {{fields}}.",
+      "check": "Verificar novamente",
+      "checking": "A verificar…",
+      "openSettings": "Abrir Serviços da comunidade",
+      "switchedOff": "O agente local está desativado. Ative-o em Serviços da comunidade.",
+      "degraded": "Não pode ser executado agora. {{detail}}",
+      "unreachable": "Não é possível contactar o seu serviço. {{detail}}",
+      "missing": {
+        "agentLlmBaseUrl": "endereço do modelo",
+        "agentLlmModel": "nome do modelo",
+        "agentLlmApiKey": "chave de API"
+      }
+    },
     "tabs": {
       "conversation": "Conversa",
       "profiles": "Perfis",
@@ -4403,7 +4418,8 @@
       },
       "paused": "Pausada",
       "pausedPlan": "O agendamento está pausado. Agendamentos exigem um plano pago.",
-      "pausedResume": "O agendamento foi pausado enquanto seu plano não incluía agendamentos."
+      "pausedResume": "O agendamento foi pausado enquanto seu plano não incluía agendamentos.",
+      "pausedScheduler": "Em pausa: o agendador local não está pronto, por isso este agendamento não será executado."
     },
     "chat": {
       "chooseProfile": "Escolher um perfil",
