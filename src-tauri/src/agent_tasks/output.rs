@@ -248,12 +248,15 @@ pub fn to_csv(table: &Table, profile_name: impl Fn(&str) -> String) -> String {
 }
 
 pub async fn table(routine_id: &str, batch_id: Option<&str>) -> Result<Table, String> {
-  let url = table_url(routine_id, "table", batch_id)?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
-    let _ = url;
     return super::mock::table(routine_id, batch_id);
   }
+  // The local store keeps the runs' data, so the table reads from it.
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::table(routine_id.trim(), batch_id);
+  }
+  let url = table_url(routine_id, "table", batch_id)?;
   super::cloud::call("table", reqwest::Method::GET, url, None).await
 }
 

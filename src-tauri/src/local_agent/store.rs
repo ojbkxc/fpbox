@@ -19,7 +19,7 @@ fn database_path() -> PathBuf {
     .join("local_agent.sqlite3")
 }
 
-fn connect() -> Result<Connection, String> {
+pub(super) fn connect() -> Result<Connection, String> {
   let path = database_path();
   if let Some(parent) = path.parent() {
     std::fs::create_dir_all(parent).map_err(|e| format!("create agent data dir: {e}"))?;
@@ -93,12 +93,40 @@ fn ensure_schema(connection: &Connection) -> Result<(), String> {
     .map_err(|e| format!("create local agent schema: {e}"))
 }
 
+/// Take a profile's run lease for `run_id`. False means another run holds it.
+/// The lease is claimed under the run's own id, so the final report (or the
+/// startup sweep) releases exactly the row it made.
+pub fn claim_active(profile_id: &str, run_id: &str) -> Result<bool, String> {
+  let connection = connect()?;
+  let inserted = connection
+    .execute(
+      "INSERT INTO active_runs (profile_id, run_id, created_at)
+       VALUES (?1, ?2, ?3)
+       ON CONFLICT(profile_id) DO NOTHING",
+      params![profile_id, run_id, now()],
+    )
+    .map_err(|e| format!("claim local run slot: {e}"))?;
+  Ok(inserted == 1)
+}
+
+/// Free the profile's lease, if it is this run's.
+pub fn release_active(profile_id: &str, run_id: &str) -> Result<(), String> {
+  let connection = connect()?;
+  connection
+    .execute(
+      "DELETE FROM active_runs WHERE profile_id = ?1 AND run_id = ?2",
+      params![profile_id, run_id],
+    )
+    .map_err(|e| format!("release local run slot: {e}"))?;
+  Ok(())
+}
+
 /// Readiness the capability probe can ask without touching the network.
 pub fn storage_ready() -> Result<(), String> {
   connect().map(|_| ())
 }
 
-fn now() -> String {
+pub(super) fn now() -> String {
   chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 

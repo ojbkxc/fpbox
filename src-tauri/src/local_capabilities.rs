@@ -71,6 +71,10 @@ type ProbeFn = fn() -> Probe;
 static PROBES: &[(LocalCapability, ProbeFn)] = &[
   (LocalCapability::CookieBot, crate::local_cookie_bot::probe),
   (LocalCapability::Agent, crate::local_agent::probe),
+  (
+    LocalCapability::Scheduler,
+    crate::local_agent::scheduler_probe,
+  ),
 ];
 
 fn probe(capability: LocalCapability) -> Probe {
@@ -360,10 +364,15 @@ mod tests {
     // must never read as ready: consumer gates would open a feature that does
     // not exist. The state stays honest (`degraded` + a stable code).
     //
-    // Cookie Bot graduated when W3 registered its probe, and the agent when
-    // W4.1 did; their own answers are covered by their module tests, which
-    // control the environment the probes read. The scheduler has no local
-    // library yet, so it still reads degraded.
+    // Cookie Bot and the agent graduated when W3 and W4.1 registered their
+    // probes; their own answers are covered by their module tests, which
+    // control the environment the probes read. The scheduler now has a probe
+    // of its own, but it refuses to be ready before the agent is.
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    crate::settings_manager::SettingsManager::instance()
+      .save_settings(&crate::settings_manager::AppSettings::default())
+      .unwrap();
     let mut services = services();
     services.scheduler_local = true;
 
@@ -371,21 +380,22 @@ mod tests {
     assert_eq!(
       capabilities.scheduler,
       CapabilityState::Degraded {
-        code: UNAVAILABLE.to_string(),
-        detail: "This build does not include the local implementation yet.".to_string(),
+        code: "LOCAL_SCHEDULER_NOT_READY".to_string(),
+        detail: "The local agent must be ready before its schedules can run.".to_string(),
       }
     );
   }
 
   #[test]
   #[serial_test::serial]
-  fn the_registered_agent_probe_opens_its_capability() {
+  fn the_registered_probes_open_their_capabilities() {
     let dir = tempfile::tempdir().unwrap();
     let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
     let settings = crate::settings_manager::AppSettings {
       community_mode: true,
       community_services: crate::settings_manager::CommunityServices {
         agent_local: true,
+        scheduler_local: true,
         agent_llm_base_url: Some("http://127.0.0.1:9/v1".to_string()),
         agent_llm_model: Some("test-model".to_string()),
         ..Default::default()
@@ -397,6 +407,10 @@ mod tests {
       .unwrap();
     let capabilities = compute(true, false, &settings.community_services, 1);
     assert_eq!(capabilities.agent, CapabilityState::Ready { detail: None });
+    assert_eq!(
+      capabilities.scheduler,
+      CapabilityState::Ready { detail: None }
+    );
   }
 
   #[test]

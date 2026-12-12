@@ -445,6 +445,9 @@ pub async fn list_routines() -> Result<Vec<Routine>, String> {
   if super::mock::active() {
     return Ok(super::mock::routines());
   }
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::list();
+  }
   let listed: Listed<Routine> = call(
     "list",
     reqwest::Method::GET,
@@ -456,6 +459,9 @@ pub async fn list_routines() -> Result<Vec<Routine>, String> {
 }
 
 pub async fn get_routine(id: &str) -> Result<Routine, String> {
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::get(id.trim());
+  }
   let id = segment(id, "AGENT_ROUTINE_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
@@ -476,6 +482,9 @@ pub async fn create_routine(draft: RoutineDraft) -> Result<Routine, String> {
   if super::mock::active() {
     return Ok(super::mock::save_routine(None, draft));
   }
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::save(None, draft);
+  }
   call(
     "create",
     reqwest::Method::POST,
@@ -486,13 +495,17 @@ pub async fn create_routine(draft: RoutineDraft) -> Result<Routine, String> {
 }
 
 pub async fn update_routine(id: &str, draft: RoutineDraft) -> Result<Routine, String> {
-  let id = segment(id, "AGENT_ROUTINE_NOT_FOUND")?;
   let draft = checked_draft(draft)?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
+    let id = segment(id, "AGENT_ROUTINE_NOT_FOUND")?;
     super::mock::routine(&id)?;
     return Ok(super::mock::save_routine(Some(id), draft));
   }
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::save(Some(id.trim()), draft);
+  }
+  let id = segment(id, "AGENT_ROUTINE_NOT_FOUND")?;
   call(
     "update",
     reqwest::Method::PATCH,
@@ -503,6 +516,9 @@ pub async fn update_routine(id: &str, draft: RoutineDraft) -> Result<Routine, St
 }
 
 pub async fn delete_routine(id: &str) -> Result<(), String> {
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::delete(id.trim());
+  }
   let id = segment(id, "AGENT_ROUTINE_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
@@ -524,6 +540,9 @@ pub async fn claim_fires() -> Result<Vec<Fire>, String> {
   if super::mock::active() {
     return Ok(super::mock::claim_fires());
   }
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::claim_fires();
+  }
   let claimed: Fires = call(
     "claim_fires",
     reqwest::Method::POST,
@@ -535,6 +554,11 @@ pub async fn claim_fires() -> Result<Vec<Fire>, String> {
 }
 
 pub async fn list_runs(routine_id: &str) -> Result<Vec<RoutineRun>, String> {
+  if crate::local_agent::selected().await {
+    let routine_id = routine_id.trim();
+    crate::local_agent::routines::get(routine_id)?;
+    return crate::local_agent::routines::runs(routine_id);
+  }
   let id = segment(routine_id, "AGENT_ROUTINE_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
@@ -557,6 +581,9 @@ pub async fn start_runs(
   profile_ids: &[String],
   batch_id: Option<&str>,
 ) -> Result<StartedBatch, String> {
+  if crate::local_agent::selected().await {
+    return crate::local_agent::routines::start_runs(routine_id.trim(), profile_ids, batch_id);
+  }
   let id = segment(routine_id, "AGENT_ROUTINE_NOT_FOUND")?;
   #[cfg(feature = "e2e")]
   if super::mock::active() {
@@ -609,9 +636,12 @@ pub async fn report_run(run_id: &str, patch: Value) -> Result<(), BackendFailure
     super::mock::report_run(&id, patch);
     return Ok(());
   }
-  // A local run's record stays on this machine (W4.2 keeps it in the local
-  // store); nothing is sent, and nothing counts as wire.
+  // A local run's record stays on this machine: its report lands in the
+  // local store's run row, and nothing is sent or counted as wire.
   if crate::local_agent::selected().await {
+    if let Err(e) = crate::local_agent::routines::record_report(&id, &patch) {
+      log::warn!("Local routine run report not saved run={id} err=\"{e}\"");
+    }
     return Ok(());
   }
   WIRE_CALLS.fetch_add(1, Ordering::SeqCst);

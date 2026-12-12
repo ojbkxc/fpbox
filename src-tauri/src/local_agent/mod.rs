@@ -11,9 +11,12 @@
 //! once a person opts in, every agent entry answers locally or with a local
 //! error — no command falls through to Donut cloud.
 
+pub mod cron;
 pub mod engine;
 pub mod llm;
+pub mod routines;
 mod runner;
+mod scheduler;
 pub mod store;
 mod tools;
 
@@ -128,9 +131,8 @@ pub fn probe() -> Probe {
 }
 
 /// The scheduler capability is only meaningful on top of a ready agent, and it
-/// shares the agent's store. (Registered as the Scheduler probe when the local
-/// routine library lands.)
-#[allow(dead_code)]
+/// shares the agent's store. Registered as the Scheduler probe now that the
+/// local routine library exists.
 pub fn scheduler_probe() -> Probe {
   match probe() {
     Probe::Ready => match store::storage_ready() {
@@ -147,8 +149,15 @@ pub fn scheduler_probe() -> Probe {
   }
 }
 
-/// Start the cached health check. It pings only while the local agent is
-/// selected, and a change revises the capability snapshot the UI reads.
+/// Whether the local scheduler may run right now. `can_schedule` in
+/// `agent_tasks` asks this instead of the cloud's plan check.
+pub fn scheduler_ready() -> bool {
+  matches!(scheduler_probe(), Probe::Ready)
+}
+
+/// Start the cached health check and the local scheduler. The health check
+/// pings only while the local agent is selected, and a change revises the
+/// capability snapshot the UI reads.
 pub fn init(_app: &tauri::AppHandle) {
   tauri::async_runtime::spawn(async {
     loop {
@@ -163,6 +172,7 @@ pub fn init(_app: &tauri::AppHandle) {
       }
     }
   });
+  scheduler::start();
 }
 
 #[cfg(test)]

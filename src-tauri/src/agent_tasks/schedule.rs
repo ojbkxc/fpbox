@@ -101,6 +101,12 @@ pub fn hooked(routines: &[Routine]) -> bool {
 
 /// One pass: claim what is due, and say how long to sleep.
 async fn step() -> Duration {
+  // A local install's routines live in the local store and fire from the
+  // local scheduler (`local_agent::scheduler`); this cloud loop stays idle
+  // so two schedulers never claim the same routine.
+  if crate::local_agent::selected().await {
+    return REREAD_EVERY;
+  }
   if super::ensure_entitled().await.is_err() {
     return REREAD_EVERY;
   }

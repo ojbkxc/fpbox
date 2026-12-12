@@ -51,7 +51,9 @@ use std::sync::{Arc, LazyLock, Mutex, MutexGuard, OnceLock};
 use std::time::Duration;
 use tokio::sync::Notify;
 
-pub use cloud::{Credits, Routine, RoutineDraft, RoutineRun};
+pub use cloud::{
+  Credits, Fire, Routine, RoutineDraft, RoutineRun, RoutineSchedule, StartedBatch, StartedRun,
+};
 
 /// Finished batches kept for the run view.
 const MAX_KEPT_BATCHES: usize = 30;
@@ -248,10 +250,10 @@ async fn can_schedule() -> bool {
   if mock::active() {
     return true;
   }
-  // W4.2 wires the local scheduler here; until then a local install has no
-  // scheduler to save into, and the answer is a local no.
+  // A local install's scheduler is the local routine library itself; its
+  // readiness is the whole answer.
   if crate::local_agent::selected().await {
-    return false;
+    return crate::local_agent::scheduler_ready();
   }
   crate::cloud_auth::CLOUD_AUTH
     .entitlements()
@@ -1825,7 +1827,7 @@ mod tests {
     assert!(crate::local_agent::selected().await);
     assert!(crate::local_agent::ready().await);
     ensure_entitled().await.unwrap();
-    assert!(!can_schedule().await, "no local scheduler in this slice");
+    assert!(can_schedule().await, "the local scheduler is ready");
     assert!(unsupported_browser()
       .await
       .contains("LOCAL_AGENT_BROWSER_UNAVAILABLE"));
@@ -1902,32 +1904,44 @@ mod tests {
     )
     .await;
 
-    // Routines land in the next slice: each entry refuses locally rather
-    // than reaching the cloud routes.
-    assert!(list_agent_routines()
+    // Routines live in the local store now: CRUD, runs and the table answer
+    // here, and a schedule the local cron cannot run is refused locally.
+    assert!(list_agent_routines().await.unwrap().is_empty());
+    let routine = create_agent_routine(routine_draft()).await.unwrap();
+    assert!(routine.next_run_at.is_none(), "no schedule, no fire");
+    assert_eq!(list_agent_routines().await.unwrap().len(), 1);
+    let mut scheduled = routine_draft();
+    scheduled.schedule = Some(RoutineSchedule {
+      cron: "30 9 * * 1-5".to_string(),
+      timezone: "UTC".to_string(),
+    });
+    let scheduled = update_agent_routine(routine.id.clone(), scheduled)
+      .await
+      .unwrap();
+    assert!(scheduled.next_run_at.is_some(), "a weekday fire is planned");
+    let mut unsupported = routine_draft();
+    unsupported.schedule = Some(RoutineSchedule {
+      cron: "0 9 * * MON".to_string(),
+      timezone: "UTC".to_string(),
+    });
+    assert!(update_agent_routine(routine.id.clone(), unsupported)
       .await
       .unwrap_err()
-      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
-    assert!(create_agent_routine(routine_draft())
+      .contains("LOCAL_CRON_UNSUPPORTED"));
+    assert!(list_agent_routine_runs(routine.id.clone())
+      .await
+      .unwrap()
+      .is_empty());
+    let table = output::get_agent_routine_table(routine.id.clone(), None)
+      .await
+      .unwrap();
+    assert!(table.rows.is_empty());
+    assert!(run_agent_routine("missing-routine".into(), None)
       .await
       .unwrap_err()
-      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
-    assert!(update_agent_routine("r1".into(), routine_draft())
-      .await
-      .unwrap_err()
-      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
-    assert!(delete_agent_routine("r1".into())
-      .await
-      .unwrap_err()
-      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
-    assert!(list_agent_routine_runs("r1".into())
-      .await
-      .unwrap_err()
-      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
-    assert!(run_agent_routine("r1".into(), None)
-      .await
-      .unwrap_err()
-      .contains("LOCAL_CAPABILITY_UNAVAILABLE"));
+      .contains("AGENT_ROUTINE_NOT_FOUND"));
+    delete_agent_routine(routine.id.clone()).await.unwrap();
+    assert!(list_agent_routines().await.unwrap().is_empty());
 
     // Profile-bound entries fail on the missing profile, before any wire.
     assert!(
