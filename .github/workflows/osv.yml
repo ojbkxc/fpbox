@@ -22,6 +22,8 @@ on:
       - "donut-sync/Cargo.lock"
       - "src-tauri/Cargo.toml"
       - "src-tauri/Cargo.lock"
+      - "services/relay/Cargo.toml"
+      - "services/relay/Cargo.lock"
       - "osv-scanner.toml"
       - ".github/workflows/osv.yml"
 
