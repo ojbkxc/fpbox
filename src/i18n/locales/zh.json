@@ -2417,6 +2417,11 @@
     "tooltipDefault": "检查 VPN 配置有效性"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "列视图",
+      "daily": "日常",
+      "management": "管理"
+    },
     "syncTooltipDisabled": "同步已禁用",
     "syncTooltipSyncing": "同步中...",
     "syncTooltipSyncedAt": "已同步 {{time}}",

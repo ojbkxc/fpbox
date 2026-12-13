@@ -2417,6 +2417,11 @@
     "tooltipDefault": "VPN 構成の有効性をチェック"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "列の表示",
+      "daily": "日常",
+      "management": "管理"
+    },
     "syncTooltipDisabled": "同期無効",
     "syncTooltipSyncing": "同期中...",
     "syncTooltipSyncedAt": "同期済み {{time}}",

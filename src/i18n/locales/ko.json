@@ -2417,6 +2417,11 @@
     "tooltipDefault": "VPN 구성 유효성 확인"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "열 보기",
+      "daily": "일상",
+      "management": "관리"
+    },
     "syncTooltipDisabled": "동기화 사용 안 함",
     "syncTooltipSyncing": "동기화 중...",
     "syncTooltipSyncedAt": "{{time}}에 동기화됨",

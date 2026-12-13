@@ -2455,6 +2455,11 @@
     "tooltipDefault": "Проверить конфигурацию VPN"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "Вид столбцов",
+      "daily": "Повседневный",
+      "management": "Управление"
+    },
     "syncTooltipDisabled": "Синхронизация отключена",
     "syncTooltipSyncing": "Синхронизация...",
     "syncTooltipSyncedAt": "Синхронизировано {{time}}",

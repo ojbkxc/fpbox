@@ -209,7 +209,13 @@ import {
   resolveTableVisibility,
   togglePins,
 } from "@/lib/table-tools";
-import { moveRows, orderRows, stepRows } from "@/lib/table-views";
+import {
+  activeProfileColumnPreset,
+  applyProfileColumnPreset,
+  moveRows,
+  orderRows,
+  stepRows,
+} from "@/lib/table-views";
 import { contentColumnWidth, fontTextWidth, textWidth } from "@/lib/text-width";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
@@ -534,7 +540,8 @@ const NAME_MIN_WIDTH = 180;
  * OS icon beside the checkbox), launch, sync and details.
  */
 const SELECT_COLUMN_WIDTH = 60;
-const FIXED_COLUMNS_WIDTH = SELECT_COLUMN_WIDTH + 44 + 28 + 32;
+const SYNC_COLUMN_WIDTH = 28;
+const FIXED_COLUMNS_WIDTH = SELECT_COLUMN_WIDTH + 44 + SYNC_COLUMN_WIDTH + 32;
 
 /** Columns sized to their content: padding of the cell and of its button. */
 const CONTENT_CHROME = 32;
@@ -2376,6 +2383,9 @@ export function ProfilesDataTable({
     "pointer" | "keyboard"
   >("pointer");
   const view = useTablePreferences("profiles");
+  const activeColumnPreset = activeProfileColumnPreset(
+    view.preferences.visibility,
+  );
   const pinned = React.useMemo(() => new Set(view.pinned), [view.pinned]);
   const togglePinned = React.useCallback(
     (ids: string[]) => {
@@ -4032,7 +4042,7 @@ export function ProfilesDataTable({
       {
         id: "sync",
         header: "",
-        size: 28,
+        size: SYNC_COLUMN_WIDTH,
         cell: ({ row, table }) => {
           const profile = row.original;
           const meta = table.options.meta as TableMeta;
@@ -4235,7 +4245,7 @@ export function ProfilesDataTable({
     }
     return fitColumns(
       containerWidth,
-      FIXED_COLUMNS_WIDTH,
+      FIXED_COLUMNS_WIDTH - (choices.sync === false ? SYNC_COLUMN_WIDTH : 0),
       candidates,
       contentWants.name,
     );
@@ -4843,7 +4853,34 @@ export function ProfilesDataTable({
         className="mb-3 flex shrink-0 flex-wrap items-start justify-between gap-2"
       >
         {filterControls}
-        <TableViewControls table={table} view={view} labels={columnLabels} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div
+            role="group"
+            aria-label={t("profileTable.columnPresets.label")}
+            className="flex items-center gap-0.5 rounded-lg bg-foreground/5 p-0.5"
+          >
+            {(["daily", "management"] as const).map((preset) => (
+              <Button
+                key={preset}
+                type="button"
+                size="sm"
+                variant={activeColumnPreset === preset ? "soft" : "subtle"}
+                aria-pressed={activeColumnPreset === preset}
+                data-profile-column-preset={preset}
+                disabled={!view.loaded}
+                className="h-7 rounded-md px-2 text-xs"
+                onClick={() =>
+                  view.setVisibility((previous) =>
+                    applyProfileColumnPreset(previous, preset),
+                  )
+                }
+              >
+                {t(`profileTable.columnPresets.${preset}`)}
+              </Button>
+            ))}
+          </div>
+          <TableViewControls table={table} view={view} labels={columnLabels} />
+        </div>
       </div>
       <div
         ref={workspaceRef}

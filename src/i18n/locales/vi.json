@@ -2417,6 +2417,11 @@
     "tooltipDefault": "Kiểm tra tính hợp lệ cấu hình VPN"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "Chế độ xem cột",
+      "daily": "Hằng ngày",
+      "management": "Quản lý"
+    },
     "syncTooltipDisabled": "Đã tắt đồng bộ",
     "syncTooltipSyncing": "Đang đồng bộ...",
     "syncTooltipSyncedAt": "Đã đồng bộ {{time}}",

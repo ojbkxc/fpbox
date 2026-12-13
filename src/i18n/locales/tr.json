@@ -2417,6 +2417,11 @@
     "tooltipDefault": "VPN yapılandırmasının geçerliliğini denetle"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "Sütun görünümü",
+      "daily": "Günlük",
+      "management": "Yönetim"
+    },
     "syncTooltipDisabled": "Eşitleme devre dışı",
     "syncTooltipSyncing": "Eşitleniyor...",
     "syncTooltipSyncedAt": "Eşitlendi: {{time}}",

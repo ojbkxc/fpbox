@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  activeProfileColumnPreset,
+  applyProfileColumnPreset,
   captureTableView,
   findTableViewByName,
   limitTableViewName,
@@ -237,4 +239,25 @@ test("a keyboard step goes past the nearest row outside the moving block", () =>
   assert.equal(stepRows(shown, ["a"], -1), null);
   assert.equal(stepRows(shown, ["d"], 1), null);
   assert.equal(stepRows(shown, ["z"], 1), null);
+});
+
+test("profile column presets are independent from saved view and alternate columns", () => {
+  const original = { futureColumn: false, proxy: true, tags: false };
+  const daily = applyProfileColumnPreset(original, "daily");
+  assert.equal(activeProfileColumnPreset({}), "management");
+  assert.equal(activeProfileColumnPreset(original), null);
+  assert.equal(activeProfileColumnPreset(daily), "daily");
+  assert.equal(daily.tags, true);
+  assert.equal(daily.state, true);
+  for (const id of ["proxy", "ext", "dns", "sync", "note"]) {
+    assert.equal(daily[id], false);
+  }
+  for (const id of ["name", "select", "actions", "settings"]) {
+    assert.equal(daily[id], undefined, `${id} remains controlled by the table`);
+  }
+  assert.equal(activeProfileColumnPreset({ ...daily, note: true }), null);
+  const management = applyProfileColumnPreset(daily, "management");
+  assert.equal(activeProfileColumnPreset(management), "management");
+  assert.deepEqual(management, { futureColumn: false });
+  assert.deepEqual(original, { futureColumn: false, proxy: true, tags: false });
 });

@@ -2436,6 +2436,11 @@
     "tooltipDefault": "Vérifier la validité de la configuration VPN"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "Vue des colonnes",
+      "daily": "Quotidien",
+      "management": "Gestion"
+    },
     "syncTooltipDisabled": "Sync désactivée",
     "syncTooltipSyncing": "Synchronisation...",
     "syncTooltipSyncedAt": "Synchronisé {{time}}",

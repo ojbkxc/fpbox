@@ -4,6 +4,45 @@ import type {
 } from "@tanstack/react-table";
 import type { TableFilterValues, TablePreferences } from "@/lib/table-tools";
 
+/** Built-in layouts switch columns only, unlike saved views which also restore filters. */
+const DAILY_PROFILE_COLUMNS: ColumnVisibilityState = {
+  state: true,
+  tags: true,
+  profileId: false,
+  launched: false,
+  note: false,
+  proxy: false,
+  ext: false,
+  dns: false,
+  bot: false,
+  agent: false,
+  sync: false,
+};
+
+export type ProfileColumnPreset = "daily" | "management";
+
+export function applyProfileColumnPreset(
+  visibility: ColumnVisibilityState,
+  preset: ProfileColumnPreset,
+): ColumnVisibilityState {
+  const next = { ...visibility };
+  for (const id of Object.keys(DAILY_PROFILE_COLUMNS)) {
+    if (preset === "daily") next[id] = DAILY_PROFILE_COLUMNS[id];
+    else delete next[id]; // Management uses the existing width-adaptive layout.
+  }
+  return next;
+}
+
+export function activeProfileColumnPreset(
+  visibility: ColumnVisibilityState,
+): ProfileColumnPreset | null {
+  const ids = Object.keys(DAILY_PROFILE_COLUMNS);
+  if (ids.every((id) => visibility[id] === DAILY_PROFILE_COLUMNS[id]))
+    return "daily";
+  if (ids.every((id) => visibility[id] === undefined)) return "management";
+  return null;
+}
+
 /** Matches the Rust limit in `settings_manager.rs`. */
 export const TABLE_VIEW_LIMIT = 32;
 export const TABLE_VIEW_NAME_LIMIT = 80;

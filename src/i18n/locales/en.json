@@ -2417,6 +2417,11 @@
     "tooltipDefault": "Check VPN config validity"
   },
   "profileTable": {
+    "columnPresets": {
+      "label": "Column view",
+      "daily": "Daily",
+      "management": "Management"
+    },
     "syncTooltipDisabled": "Sync disabled",
     "syncTooltipSyncing": "Syncing...",
     "syncTooltipSyncedAt": "Synced {{time}}",
