@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createLogReadSession } from "./log-read-session.ts";
-import { filterLogLines, formatLogLine } from "./log-viewer-tools.ts";
+import { filterLogLines, formatLogLine, sameLogLines } from "./log-viewer-tools.ts";
 
 test("log searches work on severity and timestamp while preserving target, text and order", () => {
   const lines = [
@@ -59,4 +59,25 @@ test("poll ticks are coalesced while a read is pending and can retry after failu
   await session.refresh();
   assert.equal(reads, 2);
   assert.deepEqual(delivered, ["temporary read failure", "recovered"]);
+});
+
+test("an unchanged log window compares equal without hiding updates or rotation", () => {
+  const first = { key: "1", time: "10:00:01", level: "warn", target: "core", message: "Old" };
+  const second = { key: "2", time: "10:00:02", level: "info", target: "core", message: "New" };
+  const window = [first, second];
+
+  assert.equal(sameLogLines([], []), true);
+  assert.equal(sameLogLines(window, [{ ...first }, { ...second }]), true);
+  assert.equal(sameLogLines(window, [second, first]), false);
+  assert.equal(sameLogLines(window, [second]), false);
+  assert.equal(sameLogLines(window, [second, { ...first, key: "3" }]), false);
+  for (const update of [
+    { key: "3" },
+    { time: "10:01:01" },
+    { level: "error" },
+    { target: "service" },
+    { message: "Updated" },
+  ]) {
+    assert.equal(sameLogLines(window, [{ ...first, ...update }, second]), false);
+  }
 });

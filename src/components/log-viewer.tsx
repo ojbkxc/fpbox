@@ -20,6 +20,7 @@ import {
   filterLogLines,
   formatLogLine,
   type LogLine,
+  sameLogLines,
 } from "@/lib/log-viewer-tools";
 import { MOTION_DURATION, MOTION_EASE_OUT } from "@/lib/motion";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
@@ -101,6 +102,7 @@ export function LogViewer({ profileId }: { profileId?: string }) {
   useEffect(() => {
     stickToEnd.current = true;
     let previous: LogLine[] | null = null;
+    let lastError: string | null = null;
     const session = createLogReadSession(
       () =>
         invoke<LogLine[]>("read_app_log", {
@@ -109,6 +111,12 @@ export function LogViewer({ profileId }: { profileId?: string }) {
           limit: LIMIT,
         }),
       (next) => {
+        // Idle polling frequently returns the same retained window. Keep the
+        // current row DOM, selection, and scroll position intact on those ticks.
+        if (lastError === null && previous && sameLogLines(previous, next)) {
+          return;
+        }
+        lastError = null;
         const known = previous && new Set(previous.map((line) => line.key));
         const fresh = new Set(
           known
@@ -121,11 +129,14 @@ export function LogViewer({ profileId }: { profileId?: string }) {
         setSnapshot({ profileId, level, lines: next, error: null, fresh });
       },
       (err) => {
+        const error = translateBackendError(t, err);
+        if (error === lastError) return;
+        lastError = error;
         setSnapshot({
           profileId,
           level,
           lines: previous ?? EMPTY_LINES,
-          error: translateBackendError(t, err),
+          error,
           fresh: new Set(),
         });
       },
