@@ -2,7 +2,6 @@ import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { motion } from "motion/react";
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -16,21 +15,27 @@ import { FOCUS_RING } from "@/components/ui/focus-ring";
 import { Input } from "@/components/ui/input";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { translateBackendError } from "@/lib/backend-errors";
+import { createLogReadSession } from "@/lib/log-read-session";
+import {
+  filterLogLines,
+  formatLogLine,
+  type LogLine,
+} from "@/lib/log-viewer-tools";
 import { MOTION_DURATION, MOTION_EASE_OUT } from "@/lib/motion";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
 
-type LogLevel = "trace" | "debug" | "info" | "warn" | "error";
 type LevelFilter = "all" | "warn" | "error";
 
-interface LogLine {
-  key: string;
-  time: string;
-  level: LogLevel;
-  target: string;
-  message: string;
+interface LogSnapshot {
+  profileId?: string;
+  level: LevelFilter;
+  lines: LogLine[];
+  error: string | null;
+  fresh: ReadonlySet<string>;
 }
 
+const EMPTY_LINES: LogLine[] = [];
 const LIMIT = 500;
 const REFRESH_MS = 2000;
 /** New lines animate only at the end of the list, where they arrive. */
@@ -39,17 +44,13 @@ const STICK_DISTANCE_PX = 24;
 
 const LEVEL_FILTERS: LevelFilter[] = ["all", "warn", "error"];
 
-const LEVEL_CLASS: Record<LogLevel, string> = {
+const LEVEL_CLASS: Record<LogLine["level"], string> = {
   trace: "text-muted-foreground",
   debug: "text-muted-foreground",
   info: "text-muted-foreground",
   warn: "text-warning",
   error: "text-destructive",
 };
-
-function lineText(line: LogLine): string {
-  return `[${line.time}][${line.target}][${line.level.toUpperCase()}] ${line.message}`;
-}
 
 /** Visible on screen and in a window the person is looking at. */
 function useOnScreen(ref: React.RefObject<HTMLElement | null>): boolean {
@@ -80,65 +81,73 @@ export function LogViewer({ profileId }: { profileId?: string }) {
   const motionAllowed = useMotionAllowed();
   const [level, setLevel] = useState<LevelFilter>("all");
   const [search, setSearch] = useState("");
-  const [lines, setLines] = useState<LogLine[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [fresh, setFresh] = useState<ReadonlySet<string>>(new Set());
+  const [snapshot, setSnapshot] = useState<LogSnapshot | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const stickToEnd = useRef(true);
-  const known = useRef<Set<string> | null>(null);
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
   const onScreen = useOnScreen(rootRef);
 
-  const load = useCallback(async () => {
-    try {
-      const next = await invoke<LogLine[]>("read_app_log", {
-        profileId: profileId ?? null,
-        level: level === "all" ? null : level,
-        limit: LIMIT,
-      });
-      const previous = known.current;
-      known.current = new Set(next.map((line) => line.key));
-      setFresh(
-        previous
-          ? new Set(
-              next
-                .filter((line) => !previous.has(line.key))
-                .map((line) => line.key),
-            )
-          : new Set(),
-      );
-      setLines(next);
-      setError(null);
-    } catch (err) {
-      setError(translateBackendError(t, err));
-    } finally {
-      setLoaded(true);
-    }
-  }, [profileId, level, t]);
+  // Never show or copy rows from the previous profile or severity while the
+  // new query is loading, including the render before effects run.
+  const current =
+    snapshot?.profileId === profileId && snapshot?.level === level
+      ? snapshot
+      : null;
+  const lines = current?.lines ?? EMPTY_LINES;
+  const loaded = current !== null;
+  const error = current?.error;
 
-  // A new filter is a new list: it appears at once, without animation.
   useEffect(() => {
-    known.current = null;
     stickToEnd.current = true;
-    void load();
-  }, [load]);
+    let previous: LogLine[] | null = null;
+    const session = createLogReadSession(
+      () =>
+        invoke<LogLine[]>("read_app_log", {
+          profileId: profileId ?? null,
+          level: level === "all" ? null : level,
+          limit: LIMIT,
+        }),
+      (next) => {
+        const known = previous && new Set(previous.map((line) => line.key));
+        const fresh = new Set(
+          known
+            ? next
+                .filter((line) => !known.has(line.key))
+                .map((line) => line.key)
+            : [],
+        );
+        previous = next;
+        setSnapshot({ profileId, level, lines: next, error: null, fresh });
+      },
+      (err) => {
+        setSnapshot({
+          profileId,
+          level,
+          lines: previous ?? EMPTY_LINES,
+          error: translateBackendError(t, err),
+          fresh: new Set(),
+        });
+      },
+    );
+    refreshRef.current = session.refresh;
+    void session.refresh();
+    return () => {
+      session.dispose();
+      refreshRef.current = null;
+    };
+  }, [profileId, level, t]);
 
   useEffect(() => {
     if (!onScreen) return;
-    const id = window.setInterval(() => void load(), REFRESH_MS);
-    return () => window.clearInterval(id);
-  }, [onScreen, load]);
-
-  const shown = useMemo(() => {
-    const needle = search.trim().toLowerCase();
-    if (!needle) return lines;
-    return lines.filter(
-      (line) =>
-        line.message.toLowerCase().includes(needle) ||
-        line.target.toLowerCase().includes(needle),
+    const id = window.setInterval(
+      () => void refreshRef.current?.(),
+      REFRESH_MS,
     );
-  }, [lines, search]);
+    return () => window.clearInterval(id);
+  }, [onScreen]);
+
+  const shown = useMemo(() => filterLogLines(lines, search), [lines, search]);
 
   useLayoutEffect(() => {
     const element = scrollRef.current;
@@ -157,7 +166,7 @@ export function LogViewer({ profileId }: { profileId?: string }) {
 
   const copy = async () => {
     try {
-      await writeText(shown.map(lineText).join("\n"));
+      await writeText(shown.map(formatLogLine).join("\n"));
       showSuccessToast(t("logViewer.copied"), {
         description: t("logViewer.copiedDescription", { count: shown.length }),
       });
@@ -174,22 +183,20 @@ export function LogViewer({ profileId }: { profileId?: string }) {
     error: t("logViewer.levels.error"),
   };
 
-  const emptyText = error
-    ? error
-    : !loaded
-      ? t("common.buttons.loading")
-      : lines.length === 0
-        ? profileId
-          ? t("logViewer.emptyProfile")
-          : t("logViewer.empty")
-        : t("logViewer.noMatches");
+  const emptyText = !loaded
+    ? t("common.buttons.loading")
+    : lines.length === 0
+      ? profileId
+        ? t("logViewer.emptyProfile")
+        : t("logViewer.empty")
+      : t("logViewer.noMatches");
 
   return (
     <div ref={rootRef} className="flex min-h-0 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <fieldset
           aria-label={t("logViewer.levelFilter")}
-          className="flex items-center gap-1"
+          className="flex items-center gap-0.5 rounded-full bg-foreground/5 p-0.5"
         >
           {LEVEL_FILTERS.map((value) => (
             <button
@@ -201,7 +208,7 @@ export function LogViewer({ profileId }: { profileId?: string }) {
                 "h-7 rounded-full px-3 text-xs transition-colors",
                 FOCUS_RING,
                 level === value
-                  ? "bg-primary/10 text-foreground"
+                  ? "bg-background font-medium text-foreground"
                   : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground",
               )}
             >
@@ -209,7 +216,7 @@ export function LogViewer({ profileId }: { profileId?: string }) {
             </button>
           ))}
         </fieldset>
-        <div className="relative min-w-40 flex-1">
+        <div className="relative min-w-36 flex-1">
           <LuSearch
             aria-hidden
             className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -221,7 +228,7 @@ export function LogViewer({ profileId }: { profileId?: string }) {
             onChange={(event) => setSearch(event.target.value)}
             placeholder={t("logViewer.searchPlaceholder")}
             aria-label={t("logViewer.searchPlaceholder")}
-            className="h-8 pl-8 text-xs md:text-xs"
+            className="h-8 rounded-full pl-8 text-xs md:text-xs"
           />
         </div>
         <Button
@@ -237,6 +244,21 @@ export function LogViewer({ profileId }: { profileId?: string }) {
         </Button>
       </div>
 
+      {error && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
+          <p role="status" className="min-w-0 break-words text-xs text-destructive">
+            {error}
+          </p>
+          <Button
+            type="button"
+            variant="soft"
+            size="sm"
+            onClick={() => void refreshRef.current?.()}
+          >
+            {t("common.buttons.retry")}
+          </Button>
+        </div>
+      )}
       <div
         ref={scrollRef}
         onScroll={onScroll}
@@ -246,14 +268,16 @@ export function LogViewer({ profileId }: { profileId?: string }) {
         // biome-ignore lint/a11y/noNoninteractiveTabindex: the scrolling log takes keyboard scrolling
         tabIndex={0}
         className={cn(
-          "h-80 overflow-y-auto overflow-x-hidden rounded-lg bg-foreground/5 py-1.5 font-mono text-[11px] leading-[1.45]",
+          "h-80 overflow-y-auto overflow-x-hidden rounded-xl border border-border bg-background py-1.5 font-mono text-[11px] leading-[1.45]",
           FOCUS_RING,
         )}
       >
         {shown.length === 0 ? (
-          <p className="px-3 py-6 text-center font-sans text-xs text-muted-foreground">
-            {emptyText}
-          </p>
+          !error && (
+            <p className="px-3 py-6 text-center font-sans text-xs text-muted-foreground">
+              {emptyText}
+            </p>
+          )
         ) : (
           shown.map((line, index) => {
             const content = (
@@ -287,7 +311,7 @@ export function LogViewer({ profileId }: { profileId?: string }) {
               "flex gap-2 px-3 py-px hover:bg-foreground/5 select-text";
             const animate =
               motionAllowed &&
-              fresh.has(line.key) &&
+              current?.fresh.has(line.key) &&
               index >= shown.length - ANIMATED_TAIL;
             return animate ? (
               <motion.div
