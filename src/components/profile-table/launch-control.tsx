@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from "motion/react";
 import * as React from "react";
 import { useTranslation } from "react-i18next";
-import { LuPlay, LuSquare } from "react-icons/lu";
+import { LuPlay, LuRotateCw, LuSquare } from "react-icons/lu";
 import { RippleButton } from "@/components/ui/ripple";
 import {
   Tooltip,
@@ -140,6 +140,7 @@ export interface LaunchControlProps {
   isLaunching: boolean;
   isStopping: boolean;
   canLaunch: boolean;
+  retry?: boolean;
   /** A synchronizer follower keeps the neutral look while it runs. */
   isFollower: boolean;
   tooltip: React.ReactNode;
@@ -161,6 +162,7 @@ export function LaunchControl({
   isLaunching,
   isStopping,
   canLaunch,
+  retry = false,
   isFollower,
   tooltip,
   onLaunch,
@@ -171,7 +173,7 @@ export function LaunchControl({
   const motionAllowed = useMotionAllowed();
   const stage = useLaunchActivity(profileId).at(-1)?.stage;
   const busy = isLaunching || isStopping;
-  const mark = busy ? "ring" : isRunning ? "stop" : "play";
+  const mark = busy ? "ring" : isRunning ? "stop" : retry ? "retry" : "play";
 
   const wasRunning = React.useRef(isRunning);
   const [ping, setPing] = React.useState<number | null>(null);
@@ -196,6 +198,8 @@ export function LaunchControl({
       />
     ) : mark === "stop" ? (
       <LuSquare className="size-3 fill-current" />
+    ) : mark === "retry" ? (
+      <LuRotateCw className="size-3.5" />
     ) : (
       <LuPlay className="size-3 translate-x-px fill-current" />
     );
@@ -204,7 +208,7 @@ export function LaunchControl({
     <LaunchControlTooltip
       stage={stage}
       launching={isLaunching}
-      content={tooltip}
+      content={tooltip || (mark === "retry" ? t("common.buttons.retry") : null)}
     >
       <span className="relative inline-flex" {...tipAnchor("row-launch")}>
         {ping !== null && (
@@ -223,13 +227,16 @@ export function LaunchControl({
           size="sm"
           data-running={isRunning ? "true" : undefined}
           data-launch-control={profileId}
+          data-launch-retry={mark === "retry" || undefined}
           disabled={isStopping || (isLaunching ? !onCancel : !canLaunch)}
           aria-label={
             isLaunching
               ? t("profileTable.aria.cancelLaunch", { name: profileName })
               : isRunning
                 ? t("profileTable.aria.stop", { name: profileName })
-                : t("profileTable.aria.launch", { name: profileName })
+                : mark === "retry"
+                  ? `${t("common.buttons.retry")}: ${profileName}`
+                  : t("profileTable.aria.launch", { name: profileName })
           }
           aria-busy={busy || undefined}
           className={cn(

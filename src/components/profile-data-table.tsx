@@ -94,6 +94,7 @@ import {
   LaunchControl,
   LiveDot,
 } from "@/components/profile-table/launch-control";
+import { visibleProfileLaunchFailure } from "@/components/profile-table/launch-failure";
 import { RowContextMenuContent } from "@/components/profile-table/row-context-menu";
 import {
   RowExits,
@@ -3455,6 +3456,12 @@ export function ProfilesDataTable({
           const meta = table.options.meta as TableMeta;
           const profile = row.original;
           const runtime = getRowRuntime(profile, meta);
+          const retry =
+            runtime.canToggle &&
+            visibleProfileLaunchFailure(
+              meta.launchErrors[profile.id],
+              runtime,
+            ) !== null;
           const lockEmail = meta.getProfileLockEmail(profile.id);
           const tooltipContent = runtime.isRunningRemotely
             ? meta.t("profiles.remote.runningTooltip")
@@ -3508,6 +3515,7 @@ export function ProfilesDataTable({
                 isLaunching={runtime.isLaunching}
                 isStopping={runtime.isStopping}
                 canLaunch={runtime.canLaunch}
+                retry={retry}
                 isFollower={isFollower}
                 tooltip={runtime.isRunning ? stopTooltip : tooltipContent}
                 onLaunch={() => meta.launchRow(profile)}
@@ -3666,7 +3674,10 @@ export function ProfilesDataTable({
           const dragProfiles = meta.selectedProfiles.includes(profile.id)
             ? meta.selectedDragProfiles
             : [profile];
-          const launchError = meta.launchErrors[profile.id];
+          const launchError = visibleProfileLaunchFailure(
+            meta.launchErrors[profile.id],
+            runtime,
+          );
           const launchErrorText = launchError
             ? readableError(
                 meta.t,
@@ -5088,10 +5099,17 @@ export function ProfilesDataTable({
               const infoProfile =
                 allProfiles.find((p) => p.id === profileForInfoDialog.id) ??
                 profileForInfoDialog;
-              const infoIsRunning =
-                browserState.isClient && runningProfiles.has(infoProfile.id);
-              const infoIsLaunching = launchingProfiles.has(infoProfile.id);
-              const infoIsStopping = stoppingProfiles.has(infoProfile.id);
+              const infoRuntime = getRowRuntime(infoProfile, tableMeta);
+              const {
+                isRunning: infoIsRunning,
+                isLaunching: infoIsLaunching,
+                isStopping: infoIsStopping,
+                canToggle: infoCanToggle,
+              } = infoRuntime;
+              const infoLaunchError = visibleProfileLaunchFailure(
+                launchErrors[infoProfile.id],
+                infoRuntime,
+              );
               const infoIsCrossOs = isCrossOsProfile(infoProfile);
               const infoIsDisabled =
                 infoIsRunning ||
@@ -5150,8 +5168,15 @@ export function ProfilesDataTable({
                     isCrossOs={infoIsCrossOs}
                     syncStatuses={syncStatuses}
                     onToggleRun={() => toggleRowRun(infoProfile, tableMeta)}
-                    canToggleRun={
-                      getRowRuntime(infoProfile, tableMeta).canToggle
+                    canToggleRun={infoCanToggle}
+                    launchFailure={
+                      infoLaunchError
+                        ? readableError(
+                            t,
+                            infoLaunchError,
+                            t("appFeedback.launch.failed"),
+                          )
+                        : null
                     }
                     isLaunching={infoIsLaunching}
                     isStopping={infoIsStopping}

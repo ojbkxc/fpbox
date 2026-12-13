@@ -11,6 +11,7 @@ import {
   LuLoaderCircle,
   LuLock,
   LuPlay,
+  LuRotateCw,
   LuSquare,
   LuTrash2,
 } from "react-icons/lu";
@@ -183,6 +184,7 @@ export function RunToggleButton({
   isLaunching,
   isStopping,
   canToggle,
+  retry = false,
   onToggle,
   className,
 }: {
@@ -191,6 +193,7 @@ export function RunToggleButton({
   isLaunching: boolean;
   isStopping: boolean;
   canToggle: boolean;
+  retry?: boolean;
   onToggle: () => void | Promise<unknown>;
   className?: string;
 }) {
@@ -198,6 +201,7 @@ export function RunToggleButton({
   const [pending, setPending] = React.useState(false);
   const busy = pending || isLaunching || isStopping;
   const stop = isRunning || isStopping;
+  const mayRetry = !busy && !stop && retry;
 
   const run = async () => {
     setPending(true);
@@ -217,7 +221,9 @@ export function RunToggleButton({
       aria-label={
         stop
           ? t("profileTable.aria.stop", { name: profile.name })
-          : t("profileTable.aria.launch", { name: profile.name })
+          : mayRetry
+            ? `${t("common.buttons.retry")}: ${profile.name}`
+            : t("profileTable.aria.launch", { name: profile.name })
       }
       aria-busy={busy || undefined}
       className={className ?? "h-7 gap-1.5 px-2.5 text-xs"}
@@ -228,10 +234,16 @@ export function RunToggleButton({
         <LuLoaderCircle className="size-3.5 animate-spin" />
       ) : stop ? (
         <LuSquare className="size-3 fill-current" />
+      ) : mayRetry ? (
+        <LuRotateCw className="size-3.5" />
       ) : (
         <LuPlay className="size-3 fill-current" />
       )}
-      {stop ? t("profiles.actions.stop") : t("profiles.actions.launch")}
+      {stop
+        ? t("profiles.actions.stop")
+        : mayRetry
+          ? t("common.buttons.retry")
+          : t("profiles.actions.launch")}
     </Button>
   );
 }

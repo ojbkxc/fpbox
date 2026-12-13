@@ -12,6 +12,7 @@ import * as React from "react";
 import { useTranslation } from "react-i18next";
 import {
   LuActivity,
+  LuCircleAlert,
   LuClipboard,
   LuClipboardCheck,
   LuCookie,
@@ -179,6 +180,7 @@ interface ProfileInfoDialogProps {
   /** Launches a stopped profile or stops a running one, as the row does. */
   onToggleRun?: () => void | Promise<unknown>;
   canToggleRun?: boolean;
+  launchFailure?: string | null;
   isLaunching?: boolean;
   isStopping?: boolean;
 }
@@ -712,6 +714,7 @@ function ProfileInfoContents({
   syncStatuses,
   onToggleRun,
   canToggleRun = true,
+  launchFailure,
   isLaunching = false,
   isStopping = false,
   onRequestClose,
@@ -949,6 +952,7 @@ function ProfileInfoContents({
       crossOsUnlocked={crossOsUnlocked}
       onToggleRun={onToggleRun}
       canToggleRun={canToggleRun}
+      launchFailure={launchFailure}
       isLaunching={isLaunching}
       isStopping={isStopping}
       visibleActions={visibleActions}
@@ -982,6 +986,7 @@ interface ProfileInfoLayoutProps {
   crossOsUnlocked: boolean;
   onToggleRun?: () => void | Promise<unknown>;
   canToggleRun: boolean;
+  launchFailure?: string | null;
   isLaunching: boolean;
   isStopping: boolean;
   visibleActions: ProfileAction[];
@@ -1020,6 +1025,7 @@ function ProfileInfoLayout({
   crossOsUnlocked,
   onToggleRun,
   canToggleRun,
+  launchFailure,
   isLaunching,
   isStopping,
   visibleActions,
@@ -1198,6 +1204,7 @@ function ProfileInfoLayout({
             isLaunching={isLaunching}
             isStopping={isStopping}
             canToggle={canToggleRun}
+            retry={Boolean(launchFailure) && canToggleRun}
             onToggle={onToggleRun}
           />
         )}
@@ -1234,6 +1241,21 @@ function ProfileInfoLayout({
           isStopping={isStopping}
           onStop={onToggleRun}
         />
+      )}
+
+      {launchFailure && (
+        <div
+          role="status"
+          data-slot="profile-info-launch-failure"
+          className="mx-3 mb-2 flex max-h-24 shrink-0 items-start gap-2 overflow-y-auto rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive-text"
+        >
+          <LuCircleAlert aria-hidden="true" className="size-3.5 shrink-0" />
+          <p className="min-w-0 break-words">
+            {launchFailure === t("appFeedback.launch.failed")
+              ? launchFailure
+              : t("profileTable.aria.launchError", { error: launchFailure })}
+          </p>
+        </div>
       )}
 
       {/* Body */}
