@@ -54,6 +54,7 @@ import {
 } from "@/lib/palette-search";
 import {
   groupShortcutKeys,
+  isImeKey,
   type KeyToken,
   keyToken,
   matchesGroupDigit,
@@ -528,7 +529,7 @@ export function CommandPalette({
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     const native = event.nativeEvent;
-    if (native.isComposing) return;
+    if (isImeKey(native)) return;
     if (event.key === "Backspace" && page && !search && !event.repeat) {
       event.preventDefault();
       closePage(true);

@@ -56,6 +56,27 @@ test("a keydown without a key matches nothing", () => {
   assert.equal(matchesGroupDigit(keyEvent("3", { mod: true })), 3);
 });
 
+test("IME composition owns candidate keys and shortcut chords", () => {
+  const palette = SHORTCUTS.find((s) => s.id === "openPalette");
+  const back = SHORTCUTS.find((s) => s.id === "goBack");
+  for (const ime of [{ isComposing: true }, { keyCode: 229 }]) {
+    assert.equal(
+      matchesShortcut(back, { ...keyEvent("Escape"), ...ime }),
+      false,
+    );
+    assert.equal(
+      matchesShortcut(palette, { ...keyEvent("k", { mod: true }), ...ime }),
+      false,
+    );
+    assert.equal(
+      matchesGroupDigit({ ...keyEvent("1", { mod: true }), ...ime }),
+      null,
+    );
+  }
+  assert.ok(matchesShortcut(palette, keyEvent("k", { mod: true })));
+  assert.equal(matchesGroupDigit(keyEvent("1", { mod: true })), 1);
+});
+
 test("no two shortcuts share a chord", () => {
   const seen = new Map();
   for (const s of SHORTCUTS) {

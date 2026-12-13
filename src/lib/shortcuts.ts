@@ -265,8 +265,13 @@ export function isKey(e: Pick<KeyboardEvent, "key">): boolean {
   return typeof e.key === "string";
 }
 
+// The first or last IME keydown can have keyCode 229 outside composition events.
+export function isImeKey(e: KeyboardEvent): boolean {
+  return e.isComposing || e.keyCode === 229;
+}
+
 export function matchesGroupDigit(e: KeyboardEvent): number | null {
-  if (!isKey(e) || !/^[1-9]$/.test(e.key)) return null;
+  if (!isKey(e) || isImeKey(e) || !/^[1-9]$/.test(e.key)) return null;
   const mod = isMac() ? e.metaKey : e.ctrlKey;
   const oppositeMod = isMac() ? e.ctrlKey : e.metaKey;
   if (!mod || oppositeMod || e.shiftKey || e.altKey) return null;
@@ -377,7 +382,7 @@ function prettyKey(key: string): string {
  * Ctrl+K).
  */
 export function matchesShortcut(s: ShortcutDef, e: KeyboardEvent): boolean {
-  if (!isKey(e)) return false;
+  if (!isKey(e) || isImeKey(e)) return false;
   const pressed = e.key.toLowerCase();
   if (
     pressed !== s.key.toLowerCase() &&
