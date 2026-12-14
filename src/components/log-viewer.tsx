@@ -1,13 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { writeText } from "@tauri-apps/plugin-clipboard-manager";
 import { motion } from "motion/react";
-import {
-  useEffect,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuCopy, LuSearch } from "react-icons/lu";
 import { Button } from "@/components/ui/button";
@@ -257,7 +251,10 @@ export function LogViewer({ profileId }: { profileId?: string }) {
 
       {error && (
         <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2">
-          <p role="status" className="min-w-0 break-words text-xs text-destructive">
+          <p
+            role="status"
+            className="min-w-0 break-words text-xs text-destructive"
+          >
             {error}
           </p>
           <Button
@@ -283,68 +280,68 @@ export function LogViewer({ profileId }: { profileId?: string }) {
           FOCUS_RING,
         )}
       >
-        {shown.length === 0 ? (
-          !error && (
-            <p className="px-3 py-6 text-center font-sans text-xs text-muted-foreground">
-              {emptyText}
-            </p>
-          )
-        ) : (
-          shown.map((line, index) => {
-            const content = (
-              <>
-                <span className="shrink-0 text-muted-foreground tabular-nums">
-                  {line.time.slice(11)}
-                </span>
-                <span
-                  className={cn(
-                    "w-10 shrink-0 font-medium uppercase",
-                    LEVEL_CLASS[line.level],
-                  )}
-                >
-                  {line.level}
-                </span>
-                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
-                  <span className="text-muted-foreground">{line.target} </span>
-                  <span
-                    className={
-                      line.level === "error"
-                        ? "text-destructive"
-                        : "text-foreground"
-                    }
-                  >
-                    {line.message}
+        {shown.length === 0
+          ? !error && (
+              <p className="px-3 py-6 text-center font-sans text-xs text-muted-foreground">
+                {emptyText}
+              </p>
+            )
+          : shown.map((line, index) => {
+              const content = (
+                <>
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    {line.time.slice(11)}
                   </span>
-                </span>
-              </>
-            );
-            const rowClass =
-              "flex gap-2 px-3 py-px hover:bg-foreground/5 select-text";
-            const animate =
-              motionAllowed &&
-              current?.fresh.has(line.key) &&
-              index >= shown.length - ANIMATED_TAIL;
-            return animate ? (
-              <motion.div
-                key={line.key}
-                className={rowClass}
-                title={line.time}
-                initial={{ opacity: 0.6, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{
-                  duration: MOTION_DURATION.base,
-                  ease: MOTION_EASE_OUT,
-                }}
-              >
-                {content}
-              </motion.div>
-            ) : (
-              <div key={line.key} className={rowClass} title={line.time}>
-                {content}
-              </div>
-            );
-          })
-        )}
+                  <span
+                    className={cn(
+                      "w-10 shrink-0 font-medium uppercase",
+                      LEVEL_CLASS[line.level],
+                    )}
+                  >
+                    {line.level}
+                  </span>
+                  <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">
+                    <span className="text-muted-foreground">
+                      {line.target}{" "}
+                    </span>
+                    <span
+                      className={
+                        line.level === "error"
+                          ? "text-destructive"
+                          : "text-foreground"
+                      }
+                    >
+                      {line.message}
+                    </span>
+                  </span>
+                </>
+              );
+              const rowClass =
+                "flex gap-2 px-3 py-px hover:bg-foreground/5 select-text";
+              const animate =
+                motionAllowed &&
+                current?.fresh.has(line.key) &&
+                index >= shown.length - ANIMATED_TAIL;
+              return animate ? (
+                <motion.div
+                  key={line.key}
+                  className={rowClass}
+                  title={line.time}
+                  initial={{ opacity: 0.6, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    duration: MOTION_DURATION.base,
+                    ease: MOTION_EASE_OUT,
+                  }}
+                >
+                  {content}
+                </motion.div>
+              ) : (
+                <div key={line.key} className={rowClass} title={line.time}>
+                  {content}
+                </div>
+              );
+            })}
       </div>
       {lines.length >= LIMIT && (
         <p className="text-[11px] text-muted-foreground">
