@@ -1,6 +1,28 @@
 # Changelog
 
 
+## v0.38.0 (2026-12-16)
+
+### Features
+
+- local team identity and collaboration: donut-sync `SYNC_AUTH_MODE=local` with bootstrap/login/invite sign-up, owner/admin/member/launcher roles and group access, Argon2id passwords, RS256 JWT/JWKS, rotating refresh tokens with replay revocation and at-rest sealing
+- team activity log `/v1/team/activity(.csv)` with server events and `prune-activity`, `GET /v1/locks`, and local mode in `/readyz`
+- desktop local team sign-in, routing and sync credentials (`SyncSourceKind::LocalIdentity`), settings local team section and 11 locales
+- local UI gates: launcher read-only, E2E encryption disabled for non-owners, Team usage official-only
+
+### Bug Fixes
+
+- local remote without a sync source reports `LOCAL_REMOTE_REQUIRES_SYNC` from REST and Tauri instead of a stuck `REMOTE_SYNC_IN_PROGRESS`
+- local identity probe treats 401/403 refusals as reachable instead of unreachable
+- sync scheduler queues nothing without a target so profiles do not stay pending
+- retry the transient rclone conditional create 500s
+
+### Maintenance
+
+- W6 mock e2e and real donut-sync integration tests; self-hosted design §5.6
+- Windows local rclone runs use `--vfs-cache-mode off`
+
+
 ## v0.37.3 (2026-12-10)
 
 ### Features
