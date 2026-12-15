@@ -184,6 +184,19 @@ pub async fn current() -> Option<SyncSource> {
   resolve(&settings, signed_in, team_seat)
 }
 
+/// Whether this device has anywhere to sync right now. Read-only: it uses the
+/// same source rule as [`current`] without writing settled settings, and asks
+/// the auth manager for a cached sign-in state rather than the network.
+pub async fn source_configured() -> bool {
+  let signed_in = crate::cloud_auth::CLOUD_AUTH.get_user().await.is_some();
+  load().is_some_and(|settings| source_configured_with(&settings, signed_in))
+}
+
+/// The source rule without the process state around it.
+fn source_configured_with(settings: &AppSettings, signed_in: bool) -> bool {
+  resolve(settings, signed_in, false).is_some()
+}
+
 /// The own server this signed-in account syncs with, or `None`.
 pub async fn configured() -> Option<String> {
   match current().await {
@@ -420,6 +433,18 @@ mod tests {
       None,
       "an own server needs a signed-in account"
     );
+  }
+
+  #[test]
+  fn a_signed_out_install_without_a_token_server_has_no_sync_source() {
+    assert!(!source_configured_with(&settings(None, None, None), false));
+    assert!(source_configured_with(
+      &settings(None, Some(SHARED), None),
+      false
+    ));
+    // Signed in, a source always exists (own server, pick, or cloud), so an
+    // official launch never reaches the missing-source refusal.
+    assert!(source_configured_with(&settings(None, None, None), true));
   }
 
   #[test]

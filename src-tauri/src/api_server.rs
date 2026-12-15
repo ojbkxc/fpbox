@@ -3897,6 +3897,18 @@ pub async fn remote_launch_precondition(
   if let Some(refusal) = crate::sync::account_server::cloud_run_refusal() {
     return Err(refusal);
   }
+  // Under a local relay the profile comes from this install's own donut-sync.
+  // A profile without sync, or an install with no sync source at all, cannot
+  // be served there — and letting the pending-upload check answer would pin
+  // `REMOTE_SYNC_IN_PROGRESS` on an install whose queued upload can never
+  // start. Official launches keep their own wording and flow.
+  let local = crate::local_relay::selected_session_now();
+  let sync_enabled = profile.is_sync_enabled();
+  let sync_source_configured =
+    local && sync_enabled && crate::sync::account_server::source_configured().await;
+  if local_remote_requires_sync(local, sync_enabled, sync_source_configured) {
+    return Err(crate::backend_error("LOCAL_REMOTE_REQUIRES_SYNC"));
+  }
   remote_launch_profile_rules(profile, crate::sync::encryption::has_e2e_password())?;
 
   // The manifest is written last, so a host pulling mid-upload gets files
@@ -3913,6 +3925,17 @@ pub async fn remote_launch_precondition(
   }
 
   Ok(())
+}
+
+/// Whether a local relay launch lacks the sync prerequisite it needs to obtain
+/// the profile. Split out so every combination is testable without process
+/// settings; official launches never take this path.
+pub fn local_remote_requires_sync(
+  local: bool,
+  sync_enabled: bool,
+  sync_source_configured: bool,
+) -> bool {
+  local && (!sync_enabled || !sync_source_configured)
 }
 
 /// The parts of the rule that depend only on the profile itself.
@@ -6099,6 +6122,23 @@ mod tests {
     let err = remote_launch_profile_rules(&profile, false)
       .expect_err("the custom list exists only on this computer");
     assert!(err.contains("custom DNS list"), "unhelpful message: {err}");
+  }
+
+  #[test]
+  fn a_local_relay_launch_needs_a_sync_source_not_a_pending_upload_code() {
+    // Official launches never take the local prerequisite.
+    for sync_enabled in [false, true] {
+      for source in [false, true] {
+        assert!(!local_remote_requires_sync(false, sync_enabled, source));
+      }
+    }
+    // Under a local relay: sync off, or sync on with nowhere to sync from, is
+    // the missing prerequisite the window already names — never the
+    // pending-upload code that would never clear.
+    assert!(local_remote_requires_sync(true, false, false));
+    assert!(local_remote_requires_sync(true, false, true));
+    assert!(local_remote_requires_sync(true, true, false));
+    assert!(!local_remote_requires_sync(true, true, true));
   }
 
   #[test]
