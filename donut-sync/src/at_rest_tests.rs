@@ -287,6 +287,7 @@ mod sealed_store {
           content_type: Some("application/octet-stream"),
           metadata: &metadata,
           if_match: None,
+          if_none_match: false,
         },
       )
       .await

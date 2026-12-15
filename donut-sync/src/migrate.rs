@@ -303,6 +303,7 @@ pub async fn honors_if_match(store: &dyn Store) -> Result<bool, StoreError> {
         content_type: Some("text/plain"),
         metadata: &[],
         if_match: Some("\"00000000000000000000000000000000\""),
+        if_none_match: false,
       },
     )
     .await;
@@ -417,6 +418,7 @@ impl Migration {
       content_type: head.content_type.as_deref(),
       metadata: &metadata,
       if_match: None,
+      if_none_match: false,
     };
     if self.conditional {
       self

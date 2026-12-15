@@ -444,6 +444,9 @@ impl Store for MemoryStore {
     {
       return Err(precondition_failed());
     }
+    if upload.if_none_match && self.raw(key).is_some() {
+      return Err(precondition_failed());
+    }
     self.insert(
       key,
       body,

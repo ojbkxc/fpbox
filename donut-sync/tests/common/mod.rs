@@ -235,9 +235,17 @@ fn spawn(args: &[&str], env: &[(String, String)]) -> Child {
   // A directory without a `.env`, so a developer's file cannot leak in.
   let dir = std::env::temp_dir().join("donut-sync-test-cwd");
   std::fs::create_dir_all(&dir).unwrap();
-  Command::new(env!("CARGO_BIN_EXE_donut-sync"))
-    .args(args)
-    .env_clear()
+  let mut command = Command::new(env!("CARGO_BIN_EXE_donut-sync"));
+  command.args(args).env_clear();
+  // A cleared environment has no SystemRoot, and on Windows the socket
+  // provider then fails to initialize (WSAEPROVIDERFAILEDINIT). The child is
+  // still this machine's binary; it needs the system directory like any other.
+  for name in ["SystemRoot", "SYSTEMROOT"] {
+    if let Some(value) = std::env::var_os(name) {
+      command.env(name, value);
+    }
+  }
+  command
     .envs(env.iter().map(|(k, v)| (k.as_str(), v.as_str())))
     .current_dir(dir)
     .stdout(Stdio::piped())

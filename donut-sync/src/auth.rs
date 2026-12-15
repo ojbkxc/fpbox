@@ -8,6 +8,7 @@ use crate::accounts::{DonutAccounts, TeamScope};
 use crate::backend::Backend;
 use crate::jsval::truthy;
 use crate::jwt::{PublicKey, verify_rs256};
+use crate::local_auth::LocalAuth;
 use crate::log;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -19,6 +20,8 @@ pub enum Mode {
   /// A Donut account on a server the customer runs, with the same namespace
   /// and team rules as `Cloud`.
   Account,
+  /// The server's own accounts and single team (`SYNC_AUTH_MODE=local`).
+  Local,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -164,6 +167,7 @@ pub struct Guard {
   jwt_key: Option<Result<PublicKey, String>>,
   backend: Option<Arc<Backend>>,
   accounts: Option<DonutAccounts>,
+  local: Option<Arc<LocalAuth>>,
 }
 
 impl Guard {
@@ -188,10 +192,32 @@ impl Guard {
       jwt_key,
       backend,
       accounts,
+      local: None,
     }
   }
 
+  /// A guard that authenticates only this server's own access tokens.
+  pub fn new_local(local: Arc<LocalAuth>) -> Self {
+    Self {
+      sync_token: None,
+      jwt_key: None,
+      backend: None,
+      accounts: None,
+      local: Some(local),
+    }
+  }
+
+  pub fn local(&self) -> Option<&Arc<LocalAuth>> {
+    self.local.as_ref()
+  }
+
   pub async fn authenticate(&self, authorization: Option<&str>) -> Result<UserContext, AuthError> {
+    if let Some(local) = &self.local {
+      return local
+        .authenticate_token(authorization)
+        .await
+        .map(|caller| caller.context);
+    }
     let Some(token) = authorization.and_then(|h| h.strip_prefix("Bearer ")) else {
       return Err(AuthError::Unauthorized(
         "Missing or invalid authorization header",

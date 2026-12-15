@@ -31,7 +31,13 @@ pub struct AppState {
   pub internal_key: Option<String>,
   /// The normalized `SYNC_PUBLIC_URL`, for `/readyz`.
   pub account_url: Option<String>,
+  /// Set when `SYNC_AUTH_MODE=local`: the server's own identity.
+  pub local: Option<Arc<crate::local_auth::LocalAuth>>,
 }
+
+/// The address a connection came from, added by the accept loop.
+#[derive(Clone, Copy, Debug)]
+pub struct PeerAddr(pub std::net::SocketAddr);
 
 pub fn full(bytes: impl Into<Bytes>) -> ResBody {
   Full::new(bytes.into())
@@ -49,7 +55,15 @@ pub(crate) fn json_response(status: u16, body: &Value) -> Response<ResBody> {
     .expect("static response parts are valid")
 }
 
-fn error_response(error: ApiError) -> Response<ResBody> {
+pub(crate) fn no_content() -> Response<ResBody> {
+  Response::builder()
+    .status(StatusCode::NO_CONTENT)
+    .header(header::CONTENT_LENGTH, 0)
+    .body(full(Bytes::new()))
+    .expect("static response parts are valid")
+}
+
+pub(crate) fn error_response(error: ApiError) -> Response<ResBody> {
   if let ApiError::Internal(message) = &error {
     log::error("ExceptionsHandler", message);
   }
@@ -178,14 +192,16 @@ fn with_cors(mut response: Response<ResBody>) -> Response<ResBody> {
   response
 }
 
-fn preflight() -> Response<ResBody> {
+fn preflight(state: &AppState) -> Response<ResBody> {
+  let methods = if state.local.is_some() {
+    "GET,POST,PUT,PATCH,DELETE,OPTIONS"
+  } else {
+    "GET,POST,PUT,DELETE,OPTIONS"
+  };
   Response::builder()
     .status(StatusCode::NO_CONTENT)
     .header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*")
-    .header(
-      header::ACCESS_CONTROL_ALLOW_METHODS,
-      "GET,POST,PUT,DELETE,OPTIONS",
-    )
+    .header(header::ACCESS_CONTROL_ALLOW_METHODS, methods)
     .header(
       header::ACCESS_CONTROL_ALLOW_HEADERS,
       "Content-Type,Authorization",
@@ -212,7 +228,7 @@ pub async fn handle(
     Err(response) => return Ok(*response),
   };
   if parts.method == Method::OPTIONS {
-    return Ok(preflight());
+    return Ok(preflight(&state));
   }
   Ok(with_cors(route(&state, &parts, body).await))
 }
@@ -285,6 +301,12 @@ async fn route(state: &Arc<AppState>, parts: &Parts, body: Body) -> Response<Res
       match object_route_call(&state.sync, name, &body, &ctx, &origin(state, parts)).await {
         Ok(value) => json_response(200, &value),
         Err(error) => error_response(error),
+      }
+    }
+    _ if path.starts_with("/v1/auth/") || path.starts_with("/v1/team/") => {
+      match crate::local_http::dispatch(state, &method, &path, parts, &body).await {
+        Some(response) => response,
+        None => not_found(parts),
       }
     }
     _ => not_found(parts),

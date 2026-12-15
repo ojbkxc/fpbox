@@ -430,6 +430,7 @@ async fn upload(
         content_type: content_type.as_deref(),
         metadata: &signed,
         if_match: None,
+        if_none_match: false,
       },
     )
     .await

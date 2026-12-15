@@ -1064,6 +1064,9 @@ impl Store for S3Store {
     if let Some(etag) = upload.if_match {
       headers.push(("if-match".to_string(), etag.to_string()));
     }
+    if upload.if_none_match {
+      headers.push(("if-none-match".to_string(), "*".to_string()));
+    }
     for (name, value) in upload.metadata {
       headers.push((format!("x-amz-meta-{name}"), value.clone()));
     }

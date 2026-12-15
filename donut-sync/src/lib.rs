@@ -11,6 +11,9 @@ pub mod error;
 pub mod http;
 pub mod jsval;
 pub mod jwt;
+pub mod local_auth;
+pub mod local_http;
+pub mod local_team;
 pub mod log;
 #[cfg(test)]
 mod memory_store;
@@ -71,6 +74,39 @@ pub fn validate_env(config: &Config) -> Result<(), String> {
         "SYNC_PUBLIC_URL must be the http(s) address Donut Browser uses for this server, e.g. https://sync.example.com"
           .to_string(),
       );
+  }
+  if let Some(mode) = &config.sync_auth_mode
+    && mode != "local"
+  {
+    return Err(format!(
+      "SYNC_AUTH_MODE must be `local` when set, not `{mode}`"
+    ));
+  }
+  if config.local_identity() {
+    for (name, set) in [
+      ("SYNC_TOKEN", config.sync_token.is_some()),
+      ("SYNC_JWT_PUBLIC_KEY", config.jwt_public_key.is_some()),
+      (
+        "BACKEND_INTERNAL_URL",
+        config.backend_internal_url.is_some(),
+      ),
+      (
+        "BACKEND_INTERNAL_KEY",
+        config.backend_internal_key.is_some(),
+      ),
+      ("DONUT_API_URL", config.donut_api_url.is_some()),
+    ] {
+      if set {
+        return Err(format!(
+          "SYNC_AUTH_MODE=local cannot be combined with {name}"
+        ));
+      }
+    }
+    crate::local_auth::validate_local_config(config)?;
+    if let Some(value) = &config.at_rest_key {
+      Keyring::parse(value)?;
+    }
+    return Ok(());
   }
   if config.sync_token.is_none()
     && config.sync_public_url.is_none()
@@ -193,9 +229,22 @@ pub async fn build_state(config: &Config) -> Result<Arc<AppState>, String> {
     storage.region,
   );
 
-  let backend = config
-    .backend()
-    .map(|(url, key)| Arc::new(Backend::new(url, key)));
+  let local = if config.local_identity() {
+    Some(crate::local_auth::LocalAuth::from_config(
+      store.clone(),
+      config,
+    )?)
+  } else {
+    None
+  };
+  // Local mode never builds a Donut client: nothing can call the official API.
+  let backend = if local.is_some() {
+    None
+  } else {
+    config
+      .backend()
+      .map(|(url, key)| Arc::new(Backend::new(url, key)))
+  };
   let sync = Arc::new(SyncService::new(
     store,
     SyncOptions {
@@ -207,12 +256,15 @@ pub async fn build_state(config: &Config) -> Result<Arc<AppState>, String> {
       backend: backend.clone(),
     },
   ));
-  let guard = Guard::new(
-    config.sync_token.clone(),
-    config.jwt_public_key.clone(),
-    backend,
-    DonutAccounts::from_config(config),
-  );
+  let guard = match &local {
+    Some(local) => Guard::new_local(local.clone()),
+    None => Guard::new(
+      config.sync_token.clone(),
+      config.jwt_public_key.clone(),
+      backend,
+      DonutAccounts::from_config(config),
+    ),
+  };
 
   sync.ensure_bucket_exists().await?;
   sync.warn_if_presign_endpoint_is_server_only();
@@ -223,14 +275,24 @@ pub async fn build_state(config: &Config) -> Result<Arc<AppState>, String> {
     crate::sealer::spawn_flusher(sync.store().clone(), direct.clone());
   }
 
+  let local_mode = local.is_some();
   Ok(Arc::new(AppState {
     guard,
     sync,
-    internal_key: config.internal_key.clone(),
-    account_url: config
-      .sync_public_url
-      .as_deref()
-      .and_then(normalize_sync_server_url),
+    internal_key: if local_mode {
+      None
+    } else {
+      config.internal_key.clone()
+    },
+    account_url: if local_mode {
+      None
+    } else {
+      config
+        .sync_public_url
+        .as_deref()
+        .and_then(normalize_sync_server_url)
+    },
+    local,
   }))
 }
 
@@ -270,10 +332,16 @@ pub async fn serve(
   loop {
     tokio::select! {
       accepted = listener.accept() => {
-        let Ok((stream, _)) = accepted else { continue };
+        let Ok((stream, addr)) = accepted else { continue };
         let _ = stream.set_nodelay(true);
         let state = state.clone();
-        let service = service_fn(move |request| http::handle(state.clone(), request));
+        let service = service_fn(
+          move |mut request: hyper::Request<hyper::body::Incoming>| {
+            let state = state.clone();
+            request.extensions_mut().insert(http::PeerAddr(addr));
+            async move { http::handle(state, request).await }
+          },
+        );
         let connection = hyper::server::conn::http1::Builder::new()
           .timer(TokioTimer::new())
           .header_read_timeout(Duration::from_secs(60))
@@ -324,6 +392,9 @@ pub async fn run() -> i32 {
   match args.first().map(String::as_str) {
     Some(migrate::COMMAND) => return migrate::run(&config, &args[1..]).await,
     Some(verify::COMMAND) => return verify::run(&config, &args[1..]).await,
+    Some(local_team::CREATE_OWNER_COMMAND) => {
+      return local_team::run_create_owner(&config, &args[1..]).await;
+    }
     _ => {}
   }
   if let Err(message) = validate_env(&config) {

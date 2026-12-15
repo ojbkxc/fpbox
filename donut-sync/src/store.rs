@@ -261,6 +261,10 @@ pub struct Upload<'a> {
   /// Names without `x-amz-meta-`.
   pub metadata: &'a [(String, String)],
   pub if_match: Option<&'a str>,
+  /// Only create the object: the store refuses (412) when the key already
+  /// exists. Used for records whose key is the uniqueness check (e-mail
+  /// index, team bootstrap, invite tokens).
+  pub if_none_match: bool,
 }
 
 /// All of a stream, in memory.

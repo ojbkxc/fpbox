@@ -4,9 +4,14 @@
 //! leeway, `exp` and `nbf` are checked only when present, and the audience is
 //! not checked.
 
-use aws_lc_rs::signature::{RSA_PKCS1_2048_8192_SHA256, UnparsedPublicKey};
+use aws_lc_rs::rand::SystemRandom;
+use aws_lc_rs::signature::{
+  KeyPair, RSA_PKCS1_2048_8192_SHA256, RSA_PKCS1_SHA256, RsaKeyPair, RsaPublicKeyComponents,
+  UnparsedPublicKey,
+};
 use base64::Engine;
 use serde_json::{Map, Value};
+use sha2::{Digest, Sha256};
 
 /// An RSA public key as PKCS#1 `RSAPublicKey` DER.
 #[derive(Clone, Debug)]
@@ -145,6 +150,199 @@ pub fn verify_rs256(token: &str, key: &PublicKey) -> Result<Map<String, Value>, 
   Ok(claims)
 }
 
+// --- Signing (local identity) ----------------------------------------------
+
+const INTEGER: u8 = 0x02;
+
+fn b64url_bytes(bytes: &[u8]) -> String {
+  base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(bytes)
+}
+
+/// The base64url modulus, exponent and RFC 7638 thumbprint id of an RSA key.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PublicParts {
+  pub n: String,
+  pub e: String,
+  pub kid: String,
+}
+
+fn public_parts(n: &[u8], e: &[u8]) -> PublicParts {
+  let n = b64url_bytes(n);
+  let e = b64url_bytes(e);
+  // RFC 7638: the required members only, lexicographic order, no whitespace.
+  let thumbprint = format!("{{\"e\":\"{e}\",\"kty\":\"RSA\",\"n\":\"{n}\"}}");
+  let kid = b64url_bytes(&Sha256::digest(thumbprint.as_bytes()));
+  PublicParts { n, e, kid }
+}
+
+fn strip_leading_zero(bytes: &[u8]) -> &[u8] {
+  let mut start = 0;
+  while start + 1 < bytes.len() && bytes[start] == 0 {
+    start += 1;
+  }
+  &bytes[start..]
+}
+
+/// The modulus and exponent of a PKCS#1 `RSAPublicKey` DER.
+fn pkcs1_parts(pkcs1: &[u8]) -> Result<(Vec<u8>, Vec<u8>), String> {
+  let malformed = || "malformed public key".to_string();
+  let (tag, content, _) = der(pkcs1).ok_or_else(malformed)?;
+  if tag != SEQUENCE {
+    return Err(malformed());
+  }
+  let (n_tag, n, rest) = der(content).ok_or_else(malformed)?;
+  let (e_tag, e, _) = der(rest).ok_or_else(malformed)?;
+  if n_tag != INTEGER || e_tag != INTEGER {
+    return Err(malformed());
+  }
+  Ok((
+    strip_leading_zero(n).to_vec(),
+    strip_leading_zero(e).to_vec(),
+  ))
+}
+
+/// A `PublicKey` from a modulus and exponent (the bytes a JWK carries as
+/// `n` and `e`, without leading zeroes).
+pub fn public_key_from_parts(n: &[u8], e: &[u8]) -> Result<PublicKey, String> {
+  fn der_length(length: usize) -> Vec<u8> {
+    if length < 0x80 {
+      return vec![length as u8];
+    }
+    let mut digits = Vec::new();
+    let mut rest = length;
+    while rest > 0 {
+      digits.push((rest & 0xff) as u8);
+      rest >>= 8;
+    }
+    digits.reverse();
+    let mut out = vec![0x80 | digits.len() as u8];
+    out.extend(digits);
+    out
+  }
+  fn der_integer(value: &[u8]) -> Vec<u8> {
+    let value = strip_leading_zero(value);
+    let mut body = Vec::with_capacity(value.len() + 1);
+    if value.first().is_some_and(|byte| byte & 0x80 != 0) {
+      body.push(0);
+    }
+    body.extend_from_slice(value);
+    let mut out = vec![INTEGER];
+    out.extend(der_length(body.len()));
+    out.extend(body);
+    out
+  }
+  let n = der_integer(n);
+  let e = der_integer(e);
+  let mut content = Vec::with_capacity(n.len() + e.len());
+  content.extend_from_slice(&n);
+  content.extend_from_slice(&e);
+  let mut der = vec![SEQUENCE];
+  der.extend(der_length(content.len()));
+  der.extend(content);
+  Ok(PublicKey(der))
+}
+
+/// An RSA signing key (PKCS#8 `PRIVATE KEY` PEM) for the access tokens the
+/// local identity mode issues. The public half is derived from it, and `kid`
+/// is its RFC 7638 thumbprint, so a key needs no operator-chosen name.
+pub struct SigningKey {
+  pair: RsaKeyPair,
+  verifier: PublicKey,
+  parts: PublicParts,
+}
+
+impl SigningKey {
+  pub fn from_pem(pem: &str) -> Result<Self, String> {
+    let (label, der) = pem_decode(pem)?;
+    if label != "PRIVATE KEY" {
+      return Err(format!("unsupported private key type: {label}"));
+    }
+    let pair = RsaKeyPair::from_pkcs8(&der)
+      .map_err(|_| "the private key is not a PKCS#8 RSA key".to_string())?;
+    let verifier = PublicKey(pair.public_key().as_ref().to_vec());
+    let components: RsaPublicKeyComponents<Vec<u8>> = pair.public_key().into();
+    let parts = public_parts(&components.n, &components.e);
+    Ok(Self {
+      pair,
+      verifier,
+      parts,
+    })
+  }
+
+  /// The modulus length in bits (the smallest accepted key is 2048).
+  pub fn modulus_bits(&self) -> usize {
+    self.pair.public_modulus_len() * 8
+  }
+
+  pub fn kid(&self) -> &str {
+    &self.parts.kid
+  }
+
+  /// The public key the verify path uses.
+  pub fn verifier(&self) -> PublicKey {
+    self.verifier.clone()
+  }
+
+  /// The `RSA` JWK for the JWKS document.
+  pub fn jwk(&self) -> Value {
+    serde_json::json!({
+      "kty": "RSA", "use": "sig", "alg": "RS256", "kid": self.parts.kid,
+      "n": self.parts.n, "e": self.parts.e,
+    })
+  }
+
+  /// Signs `claims` as an RS256 JWT whose header carries `kid`.
+  pub fn sign(&self, claims: &Map<String, Value>) -> Result<String, String> {
+    let header = serde_json::json!({
+      "alg": "RS256", "typ": "JWT", "kid": self.parts.kid,
+    });
+    let enc = |value: &Value| b64url_bytes(value.to_string().as_bytes());
+    let input = format!("{}.{}", enc(&header), enc(&Value::Object(claims.clone())));
+    let mut signature = vec![0u8; self.pair.public_modulus_len()];
+    self
+      .pair
+      .sign(
+        &RSA_PKCS1_SHA256,
+        &SystemRandom::new(),
+        input.as_bytes(),
+        &mut signature,
+      )
+      .map_err(|_| "signing failed".to_string())?;
+    Ok(format!("{input}.{}", b64url_bytes(&signature)))
+  }
+}
+
+/// Any RSA PEM — a PKCS#8 private key or a public key/certificate — as the
+/// verifier key, its JWK and its `kid`.
+pub fn verify_key_from_pem(pem: &str) -> Result<(PublicKey, Value, String), String> {
+  if let Ok(signing) = SigningKey::from_pem(pem) {
+    let jwk = signing.jwk();
+    let kid = signing.parts.kid.clone();
+    return Ok((signing.verifier, jwk, kid));
+  }
+  let public = PublicKey::from_pem(pem)?;
+  let (n, e) = pkcs1_parts(&public.0)?;
+  let parts = public_parts(&n, &e);
+  let jwk = serde_json::json!({
+    "kty": "RSA", "use": "sig", "alg": "RS256", "kid": parts.kid,
+    "n": parts.n, "e": parts.e,
+  });
+  Ok((public, jwk, parts.kid))
+}
+
+/// The header of `token`, unverified, for picking a key by `kid`.
+pub fn token_header(token: &str) -> Result<Map<String, Value>, String> {
+  let Some(header) = token.split('.').next() else {
+    return Err("jwt malformed".to_string());
+  };
+  match serde_json::from_slice::<Value>(&b64url(header)?)
+    .map_err(|_| "invalid token".to_string())?
+  {
+    Value::Object(map) => Ok(map),
+    _ => Err("invalid token".to_string()),
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -234,5 +432,43 @@ mod tests {
     );
     assert!(PublicKey::from_pem(PRIVATE).is_err());
     assert!(PublicKey::from_pem("nothing").is_err());
+  }
+
+  #[test]
+  fn signing_keys_sign_jwks_and_thumbprints() {
+    let key = SigningKey::from_pem(PRIVATE).unwrap();
+    assert_eq!(key.modulus_bits(), 2048);
+    assert_eq!(key.kid().len(), 43);
+    let mut claims = Map::new();
+    claims.insert("sub".to_string(), json!("u1"));
+    claims.insert("exp".to_string(), json!(crate::time::now_ms() / 1000 + 60));
+    let signed = key.sign(&claims).unwrap();
+    let header = token_header(&signed).unwrap();
+    assert_eq!(header["alg"], "RS256");
+    assert_eq!(header["kid"], key.kid());
+    let verified = verify_rs256(&signed, &key.verifier()).unwrap();
+    assert_eq!(verified["sub"], "u1");
+
+    // The JWK's n/e rebuild the same verifier, and the fixture's public
+    // key is that key.
+    let jwk = key.jwk();
+    let decode = |field: &str| {
+      base64::engine::general_purpose::URL_SAFE_NO_PAD
+        .decode(jwk[field].as_str().unwrap())
+        .unwrap()
+    };
+    let rebuilt = public_key_from_parts(&decode("n"), &decode("e")).unwrap();
+    assert_eq!(verify_rs256(&signed, &rebuilt).unwrap()["sub"], "u1");
+    let (public, public_jwk, public_kid) = verify_key_from_pem(PUBLIC).unwrap();
+    assert_eq!(public_kid, key.kid());
+    assert_eq!(public_jwk["n"], jwk["n"]);
+    assert_eq!(public_jwk["e"], jwk["e"]);
+    assert_eq!(verify_rs256(&signed, &public).unwrap()["sub"], "u1");
+    // A PKCS#8 key also yields its public JWK and the same thumbprint.
+    let (_, private_jwk, private_kid) = verify_key_from_pem(PRIVATE).unwrap();
+    assert_eq!(private_kid, key.kid());
+    assert_eq!(private_jwk["n"], jwk["n"]);
+    let again = SigningKey::from_pem(PRIVATE).unwrap();
+    assert_eq!(again.kid(), key.kid());
   }
 }
