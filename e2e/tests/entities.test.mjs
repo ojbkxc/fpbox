@@ -3110,6 +3110,280 @@ test("local relay pairing redeems a code against the configured relay and unpair
   }
 });
 
+test("local identity signs in, rotates, logs out and redeems invites against the configured service", async () => {
+  // A stand-in identity service: the contract the desktop speaks, and nothing
+  // more. Tokens only ever leave through the sealed session file.
+  const requests = [];
+  const bodies = [];
+  const jwt = (payload) => {
+    const encode = (value) =>
+      Buffer.from(JSON.stringify(value)).toString("base64url");
+    return `${encode({ alg: "EdDSA", typ: "JWT" })}.${encode(payload)}.sig`;
+  };
+  let issued = 0;
+  let current = null;
+  const accept = new Map();
+  const reply = (email, role = "owner", teamName = "Local Team") => {
+    issued += 1;
+    const access = jwt({
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      tv: 0,
+      sid: `sid-${issued}`,
+    });
+    const refresh = `rt_e2e_${issued}`;
+    const auth = {
+      accessToken: access,
+      refreshToken: refresh,
+      tokenType: "Bearer",
+      expiresIn: 3600,
+      user: { id: "u1", email, name: "Owner" },
+      team: { id: "t1", name: teamName, ownerId: "u1", role, groupIds: null },
+    };
+    accept.set(access, auth);
+    current = auth;
+    return auth;
+  };
+  const server = http.createServer(async (request, response) => {
+    const answer = (status, body) => {
+      response.writeHead(status, { "content-type": "application/json" });
+      if (body === undefined) {
+        response.end();
+      } else {
+        response.end(JSON.stringify(body));
+      }
+    };
+    let body = "";
+    for await (const chunk of request) body += chunk;
+    const parsed = body ? JSON.parse(body) : null;
+    requests.push(`${request.method} ${request.url}`);
+    if (body) bodies.push({ path: request.url, body: parsed });
+    if (request.url === "/health") {
+      answer(200, { ok: true });
+      return;
+    }
+    if (request.url === "/v1/auth/login" && request.method === "POST") {
+      if (parsed.password !== "correct-horse") {
+        answer(401, { code: "AUTH_INVALID_CREDENTIALS", message: "invalid" });
+        return;
+      }
+      answer(200, reply(parsed.email));
+      return;
+    }
+    if (request.url === "/v1/auth/bootstrap" && request.method === "POST") {
+      if (parsed.email === "taken@example.com") {
+        answer(409, { code: "ALREADY_BOOTSTRAPPED", message: "already" });
+        return;
+      }
+      answer(200, reply(parsed.email, "owner", parsed.teamName ?? "Boot Team"));
+      return;
+    }
+    if (request.url === "/v1/auth/register" && request.method === "POST") {
+      if (parsed.inviteToken !== "invite-ok") {
+        answer(400, { code: "INVITE_INVALID", message: "bad invite" });
+        return;
+      }
+      answer(200, reply(parsed.email, "member"));
+      return;
+    }
+    if (request.url === "/v1/auth/refresh" && request.method === "POST") {
+      if (!current || parsed.refreshToken !== current.refreshToken) {
+        answer(400, { code: "REFRESH_REPLAYED", message: "replayed" });
+        return;
+      }
+      answer(
+        200,
+        reply(current.user.email, current.team.role, current.team.name),
+      );
+      return;
+    }
+    if (request.url === "/v1/auth/me" && request.method === "GET") {
+      const token = (request.headers.authorization ?? "").replace(
+        /^Bearer /,
+        "",
+      );
+      const auth = accept.get(token);
+      if (!auth) {
+        answer(401, { code: "AUTH_INVALID_TOKEN", message: "invalid" });
+        return;
+      }
+      answer(200, {
+        user: {
+          id: auth.user.id,
+          email: auth.user.email,
+          name: auth.user.name,
+          teamId: auth.team.id,
+          role: auth.team.role,
+          groupIds: auth.team.groupIds,
+        },
+        team: {
+          id: auth.team.id,
+          name: auth.team.name,
+          ownerId: auth.team.ownerId,
+          memberCount: 2,
+        },
+      });
+      return;
+    }
+    if (request.url === "/v1/auth/logout" && request.method === "POST") {
+      current = null;
+      response.writeHead(204);
+      response.end();
+      return;
+    }
+    answer(404, { code: "INVITE_INVALID", message: "not found" });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const identityUrl = `http://127.0.0.1:${server.address().port}`;
+  try {
+    await withApp("entities-local-identity", async (app) => {
+      const settings = await app.invoke("get_app_settings");
+      settings.community_services = {
+        ...settings.community_services,
+        team_local: true,
+        auth_url: identityUrl,
+      };
+      await app.invoke("save_app_settings", { settings });
+
+      const before = await app.invoke("local_identity_status");
+      assert.equal(before.configured, true);
+      assert.equal(before.baseUrl, identityUrl);
+      assert.equal(before.loggedIn, false);
+      assert.equal(before.user, null);
+
+      // A refused sign-in answers the server's code and leaves the install
+      // signed out.
+      assert.match(
+        await app.invokeError("local_identity_login", {
+          email: "owner@example.com",
+          password: "wrong",
+          deviceName: "E2E desk",
+        }),
+        /"code":"AUTH_INVALID_CREDENTIALS"/,
+      );
+      assert.equal((await app.invoke("local_identity_status")).loggedIn, false);
+      const loginAttempt = bodies.find(
+        (entry) => entry.path === "/v1/auth/login",
+      );
+      assert.equal(loginAttempt.body.deviceName, "E2E desk");
+
+      const signedIn = await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "correct-horse",
+        deviceName: "E2E desk",
+      });
+      assert.equal(signedIn.loggedIn, true);
+      assert.equal(signedIn.user.userId, "u1");
+      assert.equal(signedIn.user.teamRole, "owner");
+      assert.equal(signedIn.user.teamName, "Local Team");
+      assert.equal(signedIn.health.reachable, true);
+      assert.equal(signedIn.health.authorized, true);
+
+      // Neither token reaches app_settings.json, and the session file is
+      // sealed (the bearer never appears in plaintext).
+      const settingsText = await readFile(
+        path.join(app.dataRoot, "data", "settings", "app_settings.json"),
+        "utf8",
+      );
+      assert.doesNotMatch(settingsText, /rt_e2e_/);
+      assert.doesNotMatch(settingsText, /accessToken/);
+      const sessionFile = path.join(
+        app.dataRoot,
+        "data",
+        "settings",
+        "local_identity_session.dat",
+      );
+      const sealed = await readFile(sessionFile);
+      assert.ok(sealed.length > 0);
+      assert.equal(sealed.includes(Buffer.from("rt_e2e_")), false);
+
+      const tested = await app.invoke("local_identity_test");
+      assert.equal(tested.configured, true);
+      assert.equal(tested.loggedIn, true);
+      assert.equal(tested.reachable, true);
+      assert.equal(tested.authorized, true);
+      assert.equal(tested.error, null);
+
+      // Refresh rotates the sealed tokens: the old refresh token is presented
+      // once, and the next login state carries the rotated pair.
+      const refreshed = await app.invoke("local_identity_refresh");
+      assert.equal(refreshed.loggedIn, true);
+      assert.ok(requests.some((line) => line === "POST /v1/auth/refresh"));
+      const refreshBodies = bodies.filter(
+        (entry) => entry.path === "/v1/auth/refresh",
+      );
+      assert.equal(refreshBodies.at(-1).body.refreshToken, "rt_e2e_1");
+
+      const loggedOut = await app.invoke("local_identity_logout");
+      assert.equal(loggedOut.loggedIn, false);
+      assert.equal(loggedOut.user, null);
+      assert.equal(existsSync(sessionFile), false);
+      assert.ok(requests.includes("POST /v1/auth/logout"));
+      // Logging out again is idempotent.
+      assert.equal((await app.invoke("local_identity_logout")).loggedIn, false);
+
+      // A service that already has an owner switches the form to sign-in.
+      assert.match(
+        await app.invokeError("local_identity_bootstrap", {
+          email: "taken@example.com",
+          password: "pw",
+        }),
+        /"code":"ALREADY_BOOTSTRAPPED"/,
+      );
+      const bootstrapped = await app.invoke("local_identity_bootstrap", {
+        email: "owner@example.com",
+        password: "pw",
+        name: "Owner",
+        teamName: "Boot Team",
+        setupToken: "setup-ok",
+      });
+      assert.equal(bootstrapped.loggedIn, true);
+      assert.equal(bootstrapped.user.teamName, "Boot Team");
+      const bootstrapBody = bodies.find(
+        (entry) => entry.path === "/v1/auth/bootstrap",
+      );
+      assert.equal(bootstrapBody.body.setupToken, "setup-ok");
+      await app.invoke("local_identity_logout");
+
+      assert.match(
+        await app.invokeError("local_identity_accept_invite", {
+          inviteToken: "invite-bad",
+          email: "member@example.com",
+          password: "pw",
+        }),
+        /"code":"INVITE_INVALID"/,
+      );
+      const accepted = await app.invoke("local_identity_accept_invite", {
+        inviteToken: "invite-ok",
+        email: "member@example.com",
+        password: "pw",
+        name: "Member",
+        deviceName: "E2E laptop",
+      });
+      assert.equal(accepted.loggedIn, true);
+      assert.equal(accepted.user.teamRole, "member");
+      assert.equal(accepted.user.userId, "u1");
+      const registerBody = bodies.find(
+        (entry) => entry.path === "/v1/auth/register",
+      );
+      assert.equal(registerBody.body.inviteToken, "invite-ok");
+      await app.invoke("local_identity_logout");
+
+      // Signed out, the explicit test still asks /health.
+      const openTest = await app.invoke("local_identity_test");
+      assert.equal(openTest.configured, true);
+      assert.equal(openTest.loggedIn, false);
+      assert.equal(openTest.reachable, true);
+      assert.equal(openTest.authorized, null);
+      assert.ok(requests.includes("GET /health"));
+    });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test("a ready local Cookie Bot opens its local command surface without an account", async () => {
   await withApp(
     "entities-local-capabilities-ready",

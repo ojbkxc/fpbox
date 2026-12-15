@@ -18,6 +18,7 @@ use serde_json::{json, Value};
 
 use crate::cloud_auth::CloudUser;
 use crate::cloud_errors::FailureCodes;
+use crate::community_identity::LocalUser;
 use crate::log_streak::Streak;
 
 /// The cloud's limits: events per report, and the longest id and name.
@@ -46,6 +47,16 @@ static REPORT: Streak = Streak::new(module_path!(), "Team activity report");
 pub fn observe(user: Option<&CloudUser>) {
   let enabled =
     user.is_some_and(|user| user.team_id.is_some() && user.entitlements().team_collaboration);
+  if !enabled {
+    queue().clear();
+  }
+  ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+/// Record the signed-in local identity account, or `None` once signed out.
+/// The local identity service has no plan gate: any team seat reports.
+pub fn observe_local(user: Option<&LocalUser>) {
+  let enabled = user.is_some_and(|user| !user.team_id.is_empty());
   if !enabled {
     queue().clear();
   }
@@ -361,6 +372,9 @@ mod tests {
   #[test]
   fn nothing_queues_for_a_seat_that_does_not_report() {
     observe(None);
+    record("profile.delete", "p1", None, None);
+    assert!(queue().is_empty());
+    observe_local(None);
     record("profile.delete", "p1", None, None);
     assert!(queue().is_empty());
   }

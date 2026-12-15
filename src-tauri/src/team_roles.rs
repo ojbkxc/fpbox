@@ -9,6 +9,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::cloud_auth::CloudUser;
+use crate::community_identity::LocalUser;
 
 static READ_ONLY: AtomicBool = AtomicBool::new(false);
 
@@ -145,15 +146,32 @@ const TEAM_DATA_TOOLS: &[&str] = &[
   "delete_profile_template",
 ];
 
+/// Whether `team_id`/`role` is a seat that may run the team's profiles but not
+/// change them. Shared by the official and local identity shapes.
+pub fn is_launcher_role(team_id: &str, role: &str) -> bool {
+  !team_id.is_empty() && role == "launcher"
+}
+
 /// Whether `user` holds a seat that may run the team's profiles but not change
 /// them.
 pub fn is_launcher(user: &CloudUser) -> bool {
-  user.team_id.is_some() && user.team_role.as_deref() == Some("launcher")
+  match (user.team_id.as_deref(), user.team_role.as_deref()) {
+    (Some(team_id), Some(role)) => is_launcher_role(team_id, role),
+    _ => false,
+  }
 }
 
 /// Record the signed-in account, or `None` once signed out.
 pub fn observe(user: Option<&CloudUser>) {
   let read_only = user.is_some_and(is_launcher);
+  if READ_ONLY.swap(read_only, Ordering::Relaxed) != read_only {
+    log::info!("Team role changed read_only={read_only}");
+  }
+}
+
+/// Record the signed-in local identity account, or `None` once signed out.
+pub fn observe_local(user: Option<&LocalUser>) {
+  let read_only = user.is_some_and(|user| is_launcher_role(&user.team_id, &user.team_role));
   if READ_ONLY.swap(read_only, Ordering::Relaxed) != read_only {
     log::info!("Team role changed read_only={read_only}");
   }
@@ -238,6 +256,32 @@ mod tests {
     assert!(!is_launcher(&user(Some("t1"), None)));
     // A stale role from a team the account has left gives no restriction.
     assert!(!is_launcher(&user(None, Some("launcher"))));
+  }
+
+  #[test]
+  fn a_local_launcher_sets_the_same_read_only_switch() {
+    // Initializing the cloud auth singleton replays the official observer,
+    // which would overwrite the flag after a first observe_local.
+    std::sync::LazyLock::force(&crate::cloud_auth::CLOUD_AUTH);
+    let local = |team_id: &str, role: &str| LocalUser {
+      user_id: "u1".into(),
+      email: "a@example.com".into(),
+      name: None,
+      team_id: team_id.into(),
+      team_name: "Team".into(),
+      team_role: role.into(),
+      group_ids: None,
+      is_owner: false,
+    };
+    observe_local(Some(&local("t1", "launcher")));
+    assert!(is_read_only());
+    observe_local(Some(&local("t1", "owner")));
+    assert!(!is_read_only());
+    // No team id, no restriction even with a stale launcher role.
+    observe_local(Some(&local("", "launcher")));
+    assert!(!is_read_only());
+    observe_local(None);
+    assert!(!is_read_only());
   }
 
   #[test]

@@ -58,6 +58,18 @@ export interface LocalIdentityStatus {
   health: LocalIdentityHealth | null;
 }
 
+/** What the explicit local identity connection test answered. */
+export interface LocalIdentityTest {
+  configured: boolean;
+  loggedIn: boolean;
+  reachable: boolean;
+  authorized: boolean | null;
+  checkedAt: number;
+  ms: number;
+  /** Last failure as the `{"code":…}` envelope the UI translates. */
+  error: string | null;
+}
+
 /** The answer before the backend has spoken: nothing is claimed. */
 export const NONE_LOCAL_IDENTITY_STATUS: LocalIdentityStatus = {
   configured: false,

@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import {
   getLocalIdentityStatus,
   type LocalIdentityStatus,
+  type LocalIdentityTest,
   setLocalIdentityStatus,
   subscribeLocalIdentity,
 } from "@/lib/community-identity";
@@ -70,4 +71,86 @@ export function useCommunityIdentity(): LocalIdentityStatus {
   }, []);
 
   return status;
+}
+
+/**
+ * Sign in to this install's own team service. Every mutation answers the new
+ * status, which replaces the shared snapshot right away; the backend also
+ * emits a change event, so other surfaces re-read it.
+ */
+export async function localIdentityLogin(
+  email: string,
+  password: string,
+  deviceName?: string,
+): Promise<LocalIdentityStatus> {
+  const status = await invoke<LocalIdentityStatus>("local_identity_login", {
+    email,
+    password,
+    deviceName: deviceName ?? null,
+  });
+  setLocalIdentityStatus(status);
+  return status;
+}
+
+/** Create the first owner and team on a fresh identity service. */
+export async function localIdentityBootstrap(
+  email: string,
+  password: string,
+  options: {
+    name?: string;
+    teamName?: string;
+    setupToken?: string;
+    deviceName?: string;
+  } = {},
+): Promise<LocalIdentityStatus> {
+  const status = await invoke<LocalIdentityStatus>("local_identity_bootstrap", {
+    email,
+    password,
+    name: options.name ?? null,
+    teamName: options.teamName ?? null,
+    setupToken: options.setupToken ?? null,
+    deviceName: options.deviceName ?? null,
+  });
+  setLocalIdentityStatus(status);
+  return status;
+}
+
+/** Redeem a team invite: creates the member account and signs it in. */
+export async function localIdentityAcceptInvite(
+  inviteToken: string,
+  email: string,
+  password: string,
+  options: { name?: string; deviceName?: string } = {},
+): Promise<LocalIdentityStatus> {
+  const status = await invoke<LocalIdentityStatus>(
+    "local_identity_accept_invite",
+    {
+      inviteToken,
+      email,
+      password,
+      name: options.name ?? null,
+      deviceName: options.deviceName ?? null,
+    },
+  );
+  setLocalIdentityStatus(status);
+  return status;
+}
+
+/** Rotate the local session tokens now. */
+export async function localIdentityRefresh(): Promise<LocalIdentityStatus> {
+  const status = await invoke<LocalIdentityStatus>("local_identity_refresh");
+  setLocalIdentityStatus(status);
+  return status;
+}
+
+/** Sign out and forget the sealed local session. */
+export async function localIdentityLogout(): Promise<LocalIdentityStatus> {
+  const status = await invoke<LocalIdentityStatus>("local_identity_logout");
+  setLocalIdentityStatus(status);
+  return status;
+}
+
+/** Probe the configured identity service once and answer a receipt. */
+export function localIdentityTest(): Promise<LocalIdentityTest> {
+  return invoke<LocalIdentityTest>("local_identity_test");
 }

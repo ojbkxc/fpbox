@@ -69,6 +69,19 @@ export const commandCoverage = {
       "local_relay::local_relay_test",
     ],
   },
+  communityIdentity: {
+    suite: "entities",
+    level: "integration",
+    commands: [
+      "community_identity::local::local_identity_status",
+      "community_identity::local::local_identity_login",
+      "community_identity::local::local_identity_bootstrap",
+      "community_identity::local::local_identity_accept_invite",
+      "community_identity::local::local_identity_refresh",
+      "community_identity::local::local_identity_logout",
+      "community_identity::local::local_identity_test",
+    ],
+  },
   profileEntities: {
     suite: "entities",
     level: "integration",

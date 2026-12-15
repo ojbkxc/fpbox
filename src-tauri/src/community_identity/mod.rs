@@ -10,11 +10,13 @@
 //! normalized `auth_url` (falling back to the self-hosted sync URL).
 
 pub mod api;
+pub mod local;
 pub mod probe;
 pub mod session;
 pub mod types;
 
 pub use api::{current_route, route_for, TeamRoute};
+pub use local::{current_access_token, identity_status, refresh_session, LocalIdentityTest};
 pub use probe::{
   clear_health, health_for, probe_once, probe_team, record_health, refresh_health_if_stale,
   refresh_health_now,
