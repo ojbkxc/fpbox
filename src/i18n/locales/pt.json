@@ -960,7 +960,53 @@
     "enabledDescription": "A sincronização do perfil foi ativada",
     "disabledDescription": "A sincronização do perfil foi desativada",
     "bulkEnabledToast": "Sincronização ativada para {{count}} perfis",
-    "bulkEnableNone": "A sincronização já está ativada para os perfis selecionados."
+    "bulkEnableNone": "A sincronização já está ativada para os perfis selecionados.",
+    "teamLocal": {
+      "title": "Conta de equipa local",
+      "description": "Inicie sessão no serviço de equipa desta instalação para sincronizar perfis, proxies e grupos da equipa.",
+      "tabLogin": "Iniciar sessão",
+      "tabBootstrap": "Configuração inicial",
+      "tabInvite": "Resgatar convite",
+      "email": "E-mail",
+      "emailPlaceholder": "voce@exemplo.com",
+      "password": "Palavra-passe",
+      "passwordPlaceholder": "Palavra-passe",
+      "name": "Nome de exibição",
+      "namePlaceholder": "O seu nome",
+      "deviceName": "Nome do dispositivo",
+      "deviceNamePlaceholder": "Nome deste computador",
+      "teamName": "Nome da equipa",
+      "teamNamePlaceholder": "A minha equipa",
+      "setupToken": "Token de configuração",
+      "setupTokenPlaceholder": "Token de configuração opcional",
+      "inviteToken": "Código de convite",
+      "inviteTokenPlaceholder": "Cole o código de convite",
+      "login": "Iniciar sessão",
+      "bootstrap": "Criar equipa",
+      "acceptInvite": "Criar conta",
+      "working": "A processar…",
+      "connected": "Sessão iniciada no serviço de equipa local",
+      "server": "Servidor",
+      "team": "Equipa",
+      "role": "Função",
+      "user": "Utilizador",
+      "logout": "Terminar sessão",
+      "refresh": "Renovar sessão",
+      "test": "Testar ligação",
+      "testOk": "O serviço de identidade respondeu ({{status}} · {{ms}} ms).",
+      "testFailed": "Sem resposta: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "Sessão iniciada no serviço de equipa local",
+      "logoutSuccess": "Sessão terminada no serviço de equipa local",
+      "refreshed": "Sessão renovada",
+      "switchedToLogin": "Este serviço já tem um proprietário. Inicie sessão com a sua conta.",
+      "needsAuthTitle": "Endereço de identidade não definido",
+      "needsAuthDescription": "Defina o endereço de identidade em Definições → Serviços da comunidade antes de iniciar sessão na equipa local.",
+      "openCommunitySettings": "Abrir Serviços da comunidade",
+      "healthError": "Último erro: {{detail}}",
+      "notSignedIn": "Sem sessão",
+      "expires": "A sessão expira"
+    }
   },
   "integrations": {
     "title": "Integrações",
@@ -3052,7 +3098,27 @@
     "localRelayProtocol": "O relay respondeu algo que esta versão não consegue ler.",
     "localRelayNoHost": "Ainda não há nenhum host registrado no relay.",
     "localRemoteSessionRefused": "O relay recusou o pedido de sessão.",
-    "localRemoteRequiresSync": "Uma sessão remota auto-hospedada precisa de sincronização na nuvem para este perfil."
+    "localRemoteRequiresSync": "Uma sessão remota auto-hospedada precisa de sincronização na nuvem para este perfil.",
+    "teamConflict": "A alteração entra em conflito com o estado atual da equipa. Atualize e tente novamente.",
+    "teamOwnerOnly": "Só o proprietário da equipa pode fazer isso.",
+    "authRequired": "Inicie sessão novamente para continuar.",
+    "authInvalidToken": "A sua sessão já não é válida. Inicie sessão novamente.",
+    "authInvalidCredentials": "O e-mail ou a palavra-passe estão incorretos.",
+    "authRefreshInvalid": "A sua sessão expirou. Inicie sessão novamente.",
+    "refreshReplayed": "Esta sessão já foi renovada noutro local. Inicie sessão novamente.",
+    "rateLimited": "Demasiadas tentativas. Aguarde um momento e tente novamente.",
+    "emailTaken": "Esse e-mail já está registado.",
+    "inviteInvalid": "Este convite é inválido ou expirou.",
+    "alreadyBootstrapped": "Este serviço já tem um proprietário. Inicie sessão.",
+    "bootstrapForbidden": "Este serviço não permite configuração.",
+    "bootstrapRequiresToken": "É necessário um token de configuração para criar a primeira equipa.",
+    "validationError": "Alguns dos dados introduzidos não são válidos.",
+    "serviceUnavailable": "O serviço está temporariamente indisponível. Tente novamente daqui a pouco.",
+    "localTeamNotConfigured": "Não há serviço de equipa local configurado para esta instalação.",
+    "localTeamNotLoggedIn": "Inicie sessão primeiro no serviço de equipa local.",
+    "localTeamUnreachable": "Não é possível contactar o serviço de equipa local.",
+    "localTeamLogoutRequired": "Termine sessão da conta de equipa local antes de guardar um token de sincronização partilhado.",
+    "localTeamNotReady": "O serviço de identidade local ainda não está pronto."
   },
   "rail": {
     "profiles": "Perfis",
@@ -3201,6 +3267,10 @@
       "backup": "Mantenha uma cópia criptografada dos seus perfis na nuvem",
       "team": "Compartilhe perfis com sua equipe",
       "remote": "Execute perfis na nuvem e mantenha os cookies ativos com o Cookie Bot"
+    },
+    "localTeam": {
+      "title": "Conta de equipa local",
+      "description": "Esta instalação tem sessão iniciada no seu próprio serviço de equipa."
     }
   },
   "shortcutsPage": {
@@ -5300,7 +5370,8 @@
       "statusUpdate": "alterou o status {{target}}",
       "statusDelete": "excluiu o status {{target}}",
       "other": "fez {{action}} em {{target}}",
-      "memberAccessChange": "alterou o acesso de {{target}}"
+      "memberAccessChange": "alterou o acesso de {{target}}",
+      "memberLogin": "entrou na equipa"
     },
     "fields": {
       "name": "Nome",
@@ -5346,7 +5417,8 @@
       "extension": "Extensões",
       "template": "Modelos",
       "status": "Status",
-      "member": "Membros"
+      "member": "Membros",
+      "invitation": "Convites"
     },
     "periods": {
       "1": "Últimas 24 horas",
@@ -5665,7 +5737,8 @@
       "relayHosts": "{{count}} hosts disponíveis",
       "relayHostsUnknown": "Número de hosts indisponível",
       "relayPairingField": "emparelhamento do relay",
-      "relayHealthOk": "Relay acessível"
+      "relayHealthOk": "Relay acessível",
+      "localTeamLoginField": "início de sessão da equipa local"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

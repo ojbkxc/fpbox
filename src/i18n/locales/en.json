@@ -955,7 +955,53 @@
     "enabledDescription": "Profile sync has been enabled",
     "disabledDescription": "Profile sync has been disabled",
     "bulkEnabledToast": "Sync is on for {{count}} profiles",
-    "bulkEnableNone": "Sync is already on for the selected profiles."
+    "bulkEnableNone": "Sync is already on for the selected profiles.",
+    "teamLocal": {
+      "title": "Local team account",
+      "description": "Sign in to the team service that this install runs, to sync team profiles, proxies and groups.",
+      "tabLogin": "Sign in",
+      "tabBootstrap": "First setup",
+      "tabInvite": "Redeem invite",
+      "email": "Email",
+      "emailPlaceholder": "you@example.com",
+      "password": "Password",
+      "passwordPlaceholder": "Password",
+      "name": "Display name",
+      "namePlaceholder": "Your name",
+      "deviceName": "Device name",
+      "deviceNamePlaceholder": "This computer's name",
+      "teamName": "Team name",
+      "teamNamePlaceholder": "My team",
+      "setupToken": "Setup token",
+      "setupTokenPlaceholder": "Optional setup token",
+      "inviteToken": "Invite code",
+      "inviteTokenPlaceholder": "Paste the invite code",
+      "login": "Sign in",
+      "bootstrap": "Create team",
+      "acceptInvite": "Create account",
+      "working": "Working…",
+      "connected": "Signed in to the local team service",
+      "server": "Server",
+      "team": "Team",
+      "role": "Role",
+      "user": "User",
+      "logout": "Sign out",
+      "refresh": "Refresh session",
+      "test": "Test connection",
+      "testOk": "The identity service answered ({{status}} · {{ms}} ms).",
+      "testFailed": "No answer: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "Signed in to the local team service",
+      "logoutSuccess": "Signed out of the local team service",
+      "refreshed": "Session refreshed",
+      "switchedToLogin": "This service already has an owner. Sign in with your account instead.",
+      "needsAuthTitle": "Identity address not set",
+      "needsAuthDescription": "Set the identity address under Settings → Community services before signing in to the local team.",
+      "openCommunitySettings": "Open Community services",
+      "healthError": "Last error: {{detail}}",
+      "notSignedIn": "Not signed in",
+      "expires": "Session expires"
+    }
   },
   "integrations": {
     "title": "Integrations",
@@ -3032,7 +3078,27 @@
     "localRelayProtocol": "The relay answered something this build cannot read.",
     "localRelayNoHost": "No host is registered on the relay yet.",
     "localRemoteSessionRefused": "The relay refused the session request.",
-    "localRemoteRequiresSync": "A self-hosted remote session needs cloud sync for this profile."
+    "localRemoteRequiresSync": "A self-hosted remote session needs cloud sync for this profile.",
+    "teamConflict": "The change conflicts with the team's current state. Refresh and try again.",
+    "teamOwnerOnly": "Only the team owner can do that.",
+    "authRequired": "Sign in again to continue.",
+    "authInvalidToken": "Your session is no longer valid. Sign in again.",
+    "authInvalidCredentials": "The email or password is incorrect.",
+    "authRefreshInvalid": "Your session has expired. Sign in again.",
+    "refreshReplayed": "This session was already refreshed elsewhere. Sign in again.",
+    "rateLimited": "Too many attempts. Wait a moment and try again.",
+    "emailTaken": "That email is already registered.",
+    "inviteInvalid": "This invite is not valid or has expired.",
+    "alreadyBootstrapped": "This service already has an owner. Sign in instead.",
+    "bootstrapForbidden": "This service does not allow setup.",
+    "bootstrapRequiresToken": "A setup token is required to create the first team.",
+    "validationError": "Some of the entered details are not valid.",
+    "serviceUnavailable": "The service is temporarily unavailable. Try again shortly.",
+    "localTeamNotConfigured": "No local team service is configured for this install.",
+    "localTeamNotLoggedIn": "Sign in to the local team service first.",
+    "localTeamUnreachable": "The local team service cannot be reached.",
+    "localTeamLogoutRequired": "Sign out of the local team account before saving a shared sync token.",
+    "localTeamNotReady": "The local identity service is not ready yet."
   },
   "rail": {
     "profiles": "Profiles",
@@ -3181,6 +3247,10 @@
       "backup": "Keep an encrypted copy of your profiles in the cloud",
       "team": "Share profiles with your team",
       "remote": "Run profiles in the cloud and keep their cookies warm with Cookie Bot"
+    },
+    "localTeam": {
+      "title": "Local team account",
+      "description": "This install is signed in to its own team service."
     }
   },
   "shortcutsPage": {
@@ -5246,7 +5316,8 @@
       "statusUpdate": "changed the status {{target}}",
       "statusDelete": "deleted the status {{target}}",
       "other": "did {{action}} on {{target}}",
-      "memberAccessChange": "changed the access of {{target}}"
+      "memberAccessChange": "changed the access of {{target}}",
+      "memberLogin": "signed in to the team"
     },
     "fields": {
       "name": "Name",
@@ -5291,7 +5362,8 @@
       "extension": "Extensions",
       "template": "Templates",
       "status": "Statuses",
-      "member": "Members"
+      "member": "Members",
+      "invitation": "Invitations"
     },
     "periods": {
       "1": "Last 24 hours",
@@ -5609,7 +5681,8 @@
       "relayHosts": "{{count}} hosts available",
       "relayHostsUnknown": "Host count unavailable",
       "relayPairingField": "relay pairing",
-      "relayHealthOk": "Relay reachable"
+      "relayHealthOk": "Relay reachable",
+      "localTeamLoginField": "local team login"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

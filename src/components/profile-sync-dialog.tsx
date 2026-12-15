@@ -15,7 +15,9 @@ import {
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
-import { effectivePlanOf, getEntitlements } from "@/lib/entitlements";
+import { useCommunityIdentity } from "@/hooks/use-community-identity";
+import { activeLocalTeam } from "@/lib/community-identity";
+import { canUseTeamEncryption, getEntitlements } from "@/lib/entitlements";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import type { BrowserProfile, SyncMode, SyncSettings } from "@/types";
 import { isSyncEnabled } from "@/types";
@@ -35,12 +37,13 @@ export function ProfileSyncDialog({
 }: ProfileSyncDialogProps) {
   const { t } = useTranslation();
   const { user: cloudUser } = useCloudAuth();
+  const localStatus = useCommunityIdentity();
+  const localTeam = activeLocalTeam(localStatus);
   const isCloudSyncEligible = getEntitlements(cloudUser).cloudBackup;
-  // Encryption available to everyone except team members who aren't owners
-  const canUseEncryption =
-    cloudUser == null ||
-    effectivePlanOf(cloudUser) !== "team" ||
-    cloudUser.teamRole === "owner";
+  // Encryption available to everyone except team members who aren't owners,
+  // and only to the owner of a local team.
+  const canUseEncryption = canUseTeamEncryption(cloudUser, localTeam);
+  const hasLocalSync = localTeam !== null;
   const [isSaving, setIsSaving] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncMode, setSyncMode] = useState<SyncMode>(
@@ -51,7 +54,7 @@ export function ProfileSyncDialog({
   const [isCheckingConfig, setIsCheckingConfig] = useState(false);
   const [userChangedMode, setUserChangedMode] = useState(false);
 
-  const hasConfig = isCloudSyncEligible || hasSelfHostedConfig;
+  const hasConfig = isCloudSyncEligible || hasSelfHostedConfig || hasLocalSync;
 
   const checkSyncConfig = useCallback(async () => {
     setIsCheckingConfig(true);

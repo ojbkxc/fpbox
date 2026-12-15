@@ -154,6 +154,21 @@ export type BackendErrorCode =
   | "TEAM_MEMBER_NOT_FOUND"
   | "TEAM_GROUP_ACCESS_DENIED"
   | "TEAM_ACCESS_NOT_ENTITLED"
+  | "TEAM_CONFLICT"
+  | "TEAM_OWNER_ONLY"
+  | "AUTH_REQUIRED"
+  | "AUTH_INVALID_TOKEN"
+  | "AUTH_INVALID_CREDENTIALS"
+  | "AUTH_REFRESH_INVALID"
+  | "REFRESH_REPLAYED"
+  | "RATE_LIMITED"
+  | "EMAIL_TAKEN"
+  | "INVITE_INVALID"
+  | "ALREADY_BOOTSTRAPPED"
+  | "BOOTSTRAP_FORBIDDEN"
+  | "BOOTSTRAP_REQUIRES_TOKEN"
+  | "VALIDATION_ERROR"
+  | "SERVICE_UNAVAILABLE"
   | "REPLAY_RECIPE_NOT_FOUND"
   | "INDEXED_DB_UNAVAILABLE"
   | "INDEXED_DB_TOO_LARGE"
@@ -307,6 +322,11 @@ export type BackendErrorCode =
   // local install off the official wire).
   | "LOCAL_AGENT_STEP_LIMIT"
   | "LOCAL_CAPABILITY_UNAVAILABLE"
+  | "LOCAL_TEAM_NOT_CONFIGURED"
+  | "LOCAL_TEAM_NOT_LOGGED_IN"
+  | "LOCAL_TEAM_UNREACHABLE"
+  | "LOCAL_TEAM_LOGOUT_REQUIRED"
+  | "LOCAL_TEAM_NOT_READY"
   // The install's own relay. Selection and pairing are separate: an enabled
   // switch with no address, an address with no pairing, a refused code, a
   // refused token and an unreachable host each ask the person to fix a
@@ -961,6 +981,36 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.teamGroupAccessDenied");
     case "TEAM_ACCESS_NOT_ENTITLED":
       return t("backendErrors.teamAccessNotEntitled");
+    case "TEAM_CONFLICT":
+      return t("backendErrors.teamConflict");
+    case "TEAM_OWNER_ONLY":
+      return t("backendErrors.teamOwnerOnly");
+    case "AUTH_REQUIRED":
+      return t("backendErrors.authRequired");
+    case "AUTH_INVALID_TOKEN":
+      return t("backendErrors.authInvalidToken");
+    case "AUTH_INVALID_CREDENTIALS":
+      return t("backendErrors.authInvalidCredentials");
+    case "AUTH_REFRESH_INVALID":
+      return t("backendErrors.authRefreshInvalid");
+    case "REFRESH_REPLAYED":
+      return t("backendErrors.refreshReplayed");
+    case "RATE_LIMITED":
+      return t("backendErrors.rateLimited");
+    case "EMAIL_TAKEN":
+      return t("backendErrors.emailTaken");
+    case "INVITE_INVALID":
+      return t("backendErrors.inviteInvalid");
+    case "ALREADY_BOOTSTRAPPED":
+      return t("backendErrors.alreadyBootstrapped");
+    case "BOOTSTRAP_FORBIDDEN":
+      return t("backendErrors.bootstrapForbidden");
+    case "BOOTSTRAP_REQUIRES_TOKEN":
+      return t("backendErrors.bootstrapRequiresToken");
+    case "VALIDATION_ERROR":
+      return t("backendErrors.validationError");
+    case "SERVICE_UNAVAILABLE":
+      return t("backendErrors.serviceUnavailable");
     case "REPLAY_RECIPE_NOT_FOUND":
       return t("backendErrors.replayRecipeNotFound");
     case "INDEXED_DB_UNAVAILABLE":
@@ -1214,6 +1264,16 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.localAgentStepLimit");
     case "LOCAL_CAPABILITY_UNAVAILABLE":
       return t("backendErrors.localCapabilityUnavailable");
+    case "LOCAL_TEAM_NOT_CONFIGURED":
+      return t("backendErrors.localTeamNotConfigured");
+    case "LOCAL_TEAM_NOT_LOGGED_IN":
+      return t("backendErrors.localTeamNotLoggedIn");
+    case "LOCAL_TEAM_UNREACHABLE":
+      return t("backendErrors.localTeamUnreachable");
+    case "LOCAL_TEAM_LOGOUT_REQUIRED":
+      return t("backendErrors.localTeamLogoutRequired");
+    case "LOCAL_TEAM_NOT_READY":
+      return t("backendErrors.localTeamNotReady");
     case "LOCAL_RELAY_NOT_CONFIGURED":
       return t("backendErrors.localRelayNotConfigured");
     case "LOCAL_RELAY_NOT_PAIRED":

@@ -90,6 +90,7 @@ import { useAgentAvailability } from "@/hooks/use-agent-tasks";
 import { useAppUpdateNotifications } from "@/hooks/use-app-update-notifications";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { useCommercialTrial } from "@/hooks/use-commercial-trial";
+import { useCommunityIdentity } from "@/hooks/use-community-identity";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
 import { useGroupEvents } from "@/hooks/use-group-events";
 import { useGroupOrder } from "@/hooks/use-group-order";
@@ -121,6 +122,7 @@ import {
   translateBackendError,
 } from "@/lib/backend-errors";
 import { isCrossOsProfile } from "@/lib/browser-utils";
+import { activeLocalTeam } from "@/lib/community-identity";
 import { fireSprinkleConfetti } from "@/lib/confetti";
 import type { CreateKind } from "@/lib/create-drafts";
 import {
@@ -396,6 +398,8 @@ export default function Home() {
     isLoading: cloudAuthLoading,
     communityMode,
   } = useCloudAuth();
+  const localStatus = useCommunityIdentity();
+  const localTeam = activeLocalTeam(localStatus);
   const crossOsUnlocked = getEntitlements(cloudUser).crossOsFingerprints;
   // Shown once when the commercial trial runs out; modal, so it goes first.
   // Not in community mode: this build sells nothing, so a trial-expired sale
@@ -559,7 +563,7 @@ export default function Home() {
     setProxyTabPage(currentPage);
     setProxyPageTab(null);
   }
-  const teamReadOnly = isTeamLauncher(cloudUser);
+  const teamReadOnly = isTeamLauncher(cloudUser, localTeam);
   const teamReadOnlyRef = useRef(teamReadOnly);
   teamReadOnlyRef.current = teamReadOnly;
   // A launcher's new profile, group, proxy or VPN would be refused; say so
@@ -902,6 +906,7 @@ export default function Home() {
     !commercialTrialModalOpen;
   const tipsFlow = useTips({
     cloudUser,
+    localTeam,
     accountLoading: cloudAuthLoading,
     loggedInAt: cloudLoggedInAt,
     ready: settledLaunch,
@@ -3894,6 +3899,11 @@ export default function Home() {
             // can't end up stacked on top of the profile selector either).
             setSyncConfigDialogOpen(false);
             setDeviceCodeDialogOpen(true);
+          }}
+          onOpenSettings={() => {
+            setSyncConfigDialogOpen(false);
+            navigateNow("settings");
+            setSettingsInitialSection("community");
           }}
         />
 

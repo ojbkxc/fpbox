@@ -955,7 +955,53 @@
     "enabledDescription": "Die Profilsynchronisierung wurde aktiviert",
     "disabledDescription": "Die Profilsynchronisierung wurde deaktiviert",
     "bulkEnabledToast": "Synchronisierung für {{count}} Profile aktiv",
-    "bulkEnableNone": "Die Synchronisierung ist für die ausgewählten Profile bereits aktiv."
+    "bulkEnableNone": "Die Synchronisierung ist für die ausgewählten Profile bereits aktiv.",
+    "teamLocal": {
+      "title": "Lokales Teamkonto",
+      "description": "Melde dich beim Teamdienst dieser Installation an, um Teamprofile, Proxys und Gruppen zu synchronisieren.",
+      "tabLogin": "Anmelden",
+      "tabBootstrap": "Erste Einrichtung",
+      "tabInvite": "Einladung einlösen",
+      "email": "E-Mail",
+      "emailPlaceholder": "du@beispiel.de",
+      "password": "Passwort",
+      "passwordPlaceholder": "Passwort",
+      "name": "Anzeigename",
+      "namePlaceholder": "Dein Name",
+      "deviceName": "Gerätename",
+      "deviceNamePlaceholder": "Name dieses Computers",
+      "teamName": "Teamname",
+      "teamNamePlaceholder": "Mein Team",
+      "setupToken": "Einrichtungstoken",
+      "setupTokenPlaceholder": "Optionales Einrichtungstoken",
+      "inviteToken": "Einladungscode",
+      "inviteTokenPlaceholder": "Einladungscode einfügen",
+      "login": "Anmelden",
+      "bootstrap": "Team erstellen",
+      "acceptInvite": "Konto erstellen",
+      "working": "Wird verarbeitet…",
+      "connected": "Beim lokalen Teamdienst angemeldet",
+      "server": "Server",
+      "team": "Team",
+      "role": "Rolle",
+      "user": "Benutzer",
+      "logout": "Abmelden",
+      "refresh": "Sitzung erneuern",
+      "test": "Verbindung testen",
+      "testOk": "Der Identitätsdienst hat geantwortet ({{status}} · {{ms}} ms).",
+      "testFailed": "Keine Antwort: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "Beim lokalen Teamdienst angemeldet",
+      "logoutSuccess": "Vom lokalen Teamdienst abgemeldet",
+      "refreshed": "Sitzung erneuert",
+      "switchedToLogin": "Dieser Dienst hat bereits einen Besitzer. Melde dich stattdessen mit deinem Konto an.",
+      "needsAuthTitle": "Identitätsadresse nicht festgelegt",
+      "needsAuthDescription": "Lege die Identitätsadresse unter Einstellungen → Community-Dienste fest, bevor du dich beim lokalen Team anmeldest.",
+      "openCommunitySettings": "Community-Dienste öffnen",
+      "healthError": "Letzter Fehler: {{detail}}",
+      "notSignedIn": "Nicht angemeldet",
+      "expires": "Sitzung läuft ab"
+    }
   },
   "integrations": {
     "title": "Integrationen",
@@ -3032,7 +3078,27 @@
     "localRelayProtocol": "Das Relay hat etwas geantwortet, das dieser Build nicht lesen kann.",
     "localRelayNoHost": "Auf dem Relay ist noch kein Host registriert.",
     "localRemoteSessionRefused": "Das Relay hat die Sitzungsanfrage abgelehnt.",
-    "localRemoteRequiresSync": "Eine selbst gehostete Remote-Sitzung benötigt Cloud-Sync für dieses Profil."
+    "localRemoteRequiresSync": "Eine selbst gehostete Remote-Sitzung benötigt Cloud-Sync für dieses Profil.",
+    "teamConflict": "Die Änderung widerspricht dem aktuellen Teamzustand. Aktualisiere und versuche es erneut.",
+    "teamOwnerOnly": "Das darf nur der Teambesitzer.",
+    "authRequired": "Melde dich erneut an, um fortzufahren.",
+    "authInvalidToken": "Deine Sitzung ist nicht mehr gültig. Melde dich erneut an.",
+    "authInvalidCredentials": "E-Mail oder Passwort ist falsch.",
+    "authRefreshInvalid": "Deine Sitzung ist abgelaufen. Melde dich erneut an.",
+    "refreshReplayed": "Diese Sitzung wurde bereits woanders erneuert. Melde dich erneut an.",
+    "rateLimited": "Zu viele Versuche. Warte kurz und versuche es erneut.",
+    "emailTaken": "Diese E-Mail ist bereits registriert.",
+    "inviteInvalid": "Diese Einladung ist ungültig oder abgelaufen.",
+    "alreadyBootstrapped": "Dieser Dienst hat bereits einen Besitzer. Melde dich stattdessen an.",
+    "bootstrapForbidden": "Dieser Dienst erlaubt keine Einrichtung.",
+    "bootstrapRequiresToken": "Zum Erstellen des ersten Teams ist ein Einrichtungstoken erforderlich.",
+    "validationError": "Einige der eingegebenen Angaben sind nicht gültig.",
+    "serviceUnavailable": "Der Dienst ist vorübergehend nicht verfügbar. Versuche es gleich noch einmal.",
+    "localTeamNotConfigured": "Für diese Installation ist kein lokaler Teamdienst konfiguriert.",
+    "localTeamNotLoggedIn": "Melde dich zuerst beim lokalen Teamdienst an.",
+    "localTeamUnreachable": "Der lokale Teamdienst ist nicht erreichbar.",
+    "localTeamLogoutRequired": "Melde dich vom lokalen Teamkonto ab, bevor du ein gemeinsames Sync-Token speicherst.",
+    "localTeamNotReady": "Der lokale Identitätsdienst ist noch nicht bereit."
   },
   "rail": {
     "profiles": "Profile",
@@ -3181,6 +3247,10 @@
       "backup": "Eine verschlüsselte Kopie Ihrer Profile in der Cloud behalten",
       "team": "Profile mit Ihrem Team teilen",
       "remote": "Profile in der Cloud ausführen und ihre Cookies mit Cookie Bot frisch halten"
+    },
+    "localTeam": {
+      "title": "Lokales Teamkonto",
+      "description": "Diese Installation ist bei ihrem eigenen Teamdienst angemeldet."
     }
   },
   "shortcutsPage": {
@@ -5246,7 +5316,8 @@
       "statusUpdate": "hat den Status {{target}} geändert",
       "statusDelete": "hat den Status {{target}} gelöscht",
       "other": "hat {{action}} für {{target}} ausgeführt",
-      "memberAccessChange": "hat den Zugriff von {{target}} geändert"
+      "memberAccessChange": "hat den Zugriff von {{target}} geändert",
+      "memberLogin": "hat sich beim Team angemeldet"
     },
     "fields": {
       "name": "Name",
@@ -5291,7 +5362,8 @@
       "extension": "Erweiterungen",
       "template": "Vorlagen",
       "status": "Status",
-      "member": "Mitglieder"
+      "member": "Mitglieder",
+      "invitation": "Einladungen"
     },
     "periods": {
       "1": "Letzte 24 Stunden",
@@ -5609,7 +5681,8 @@
       "relayHosts": "{{count}} Hosts verfügbar",
       "relayHostsUnknown": "Host-Anzahl nicht verfügbar",
       "relayPairingField": "Relay-Kopplung",
-      "relayHealthOk": "Relay erreichbar"
+      "relayHealthOk": "Relay erreichbar",
+      "localTeamLoginField": "lokale Team-Anmeldung"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

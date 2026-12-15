@@ -5,6 +5,7 @@ import { listAgentChats } from "@/lib/agent-chat";
 import { getAgentConsole } from "@/lib/agent-console";
 import { listAgentBatches, listAgentRoutines } from "@/lib/agent-tasks";
 import { COACH_MARK_EXIT_MS } from "@/lib/coach-mark";
+import type { LocalTeamIdentity } from "@/lib/community-identity";
 import {
   effectivePlanOf,
   getEntitlements,
@@ -263,6 +264,8 @@ export interface PageTip {
 
 interface UseTipsOptions {
   cloudUser: CloudUser | null;
+  /** The local team seat this install is signed in to, when it is one. */
+  localTeam?: LocalTeamIdentity | null;
   /** The account is still loading, so the plan's tips are not known yet. */
   accountLoading: boolean;
   loggedInAt: string | null;
@@ -286,6 +289,7 @@ interface UseTipsOptions {
  */
 export function useTips({
   cloudUser,
+  localTeam = null,
   accountLoading,
   loggedInAt,
   ready,
@@ -305,13 +309,13 @@ export function useTips({
   const [clock, setClock] = useState(() => Date.now());
 
   const entitlements = useMemo(() => getEntitlements(cloudUser), [cloudUser]);
-  const launcher = isTeamLauncher(cloudUser);
+  const launcher = isTeamLauncher(cloudUser, localTeam);
   const tips = useMemo(
     () => tipsFor(entitlements, launcher),
     [entitlements, launcher],
   );
   const planTips = useMemo(() => tips.filter(isPlanTip), [tips]);
-  const inTeam = Boolean(cloudUser?.teamId);
+  const inTeam = Boolean(cloudUser?.teamId) || Boolean(localTeam?.teamId);
 
   useEffect(() => {
     let cancelled = false;

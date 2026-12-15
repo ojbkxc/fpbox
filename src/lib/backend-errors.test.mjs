@@ -71,6 +71,30 @@ const LOCAL_AGENT_CODES = [
   "LOCAL_CAPABILITY_UNAVAILABLE",
 ];
 
+/** The codes the local identity plane and its team routes can emit. */
+const LOCAL_TEAM_CODES = [
+  "LOCAL_TEAM_NOT_CONFIGURED",
+  "LOCAL_TEAM_NOT_LOGGED_IN",
+  "LOCAL_TEAM_UNREACHABLE",
+  "LOCAL_TEAM_LOGOUT_REQUIRED",
+  "LOCAL_TEAM_NOT_READY",
+  "TEAM_OWNER_ONLY",
+  "TEAM_CONFLICT",
+  "AUTH_REQUIRED",
+  "AUTH_INVALID_TOKEN",
+  "AUTH_INVALID_CREDENTIALS",
+  "AUTH_REFRESH_INVALID",
+  "REFRESH_REPLAYED",
+  "RATE_LIMITED",
+  "EMAIL_TAKEN",
+  "INVITE_INVALID",
+  "ALREADY_BOOTSTRAPPED",
+  "BOOTSTRAP_FORBIDDEN",
+  "BOOTSTRAP_REQUIRES_TOKEN",
+  "VALIDATION_ERROR",
+  "SERVICE_UNAVAILABLE",
+];
+
 function localeFiles() {
   return readdirSync(LOCALES)
     .filter((name) => name.endsWith(".json"))
@@ -195,4 +219,49 @@ test("an unknown code still renders something rather than throwing", () => {
   const rendered = translateBackendError(t, '{"code":"SOMETHING_NEWER"}');
   assert.equal(typeof rendered, "string");
   assert.ok(rendered.length > 0);
+});
+
+test("every local team error code resolves to a sentence in every locale", () => {
+  const locales = localeFiles();
+  for (const [locale, bundle] of locales) {
+    const t = translatorFor(bundle, locale);
+    for (const code of LOCAL_TEAM_CODES) {
+      const rendered = translateBackendError(t, JSON.stringify({ code }));
+      assert.ok(
+        rendered.length > 0,
+        `${locale}/${code} rendered an empty string`,
+      );
+      assert.ok(
+        !rendered.includes(code),
+        `${locale}/${code} fell through to the raw envelope: ${rendered}`,
+      );
+      assert.ok(
+        !rendered.startsWith("{"),
+        `${locale}/${code} rendered JSON: ${rendered}`,
+      );
+    }
+  }
+});
+
+test("each local team code says something DIFFERENT, in every locale", () => {
+  for (const [locale, bundle] of localeFiles()) {
+    const t = translatorFor(bundle, locale);
+    const rendered = LOCAL_TEAM_CODES.map((code) =>
+      translateBackendError(t, JSON.stringify({ code })),
+    );
+    assert.equal(
+      new Set(rendered).size,
+      LOCAL_TEAM_CODES.length,
+      `${locale} reuses one sentence for two different local team failures: ${JSON.stringify(rendered)}`,
+    );
+  }
+});
+
+test("a bare TEAM_OWNER_ONLY refusal translates like the envelope", () => {
+  const [, bundle] = localeFiles()[0];
+  const t = translatorFor(bundle, "en");
+  assert.equal(
+    translateBackendError(t, "TEAM_OWNER_ONLY"),
+    translateBackendError(t, '{"code":"TEAM_OWNER_ONLY"}'),
+  );
 });

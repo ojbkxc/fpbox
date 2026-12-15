@@ -955,7 +955,53 @@
     "enabledDescription": "プロファイルの同期が有効になりました",
     "disabledDescription": "プロファイルの同期が無効になりました",
     "bulkEnabledToast": "{{count}} 件のプロファイルで同期をオンにしました",
-    "bulkEnableNone": "選択したプロファイルの同期はすでにオンです。"
+    "bulkEnableNone": "選択したプロファイルの同期はすでにオンです。",
+    "teamLocal": {
+      "title": "ローカルチームアカウント",
+      "description": "このインストールのチームサービスにサインインして、チームのプロファイル、プロキシ、グループを同期します。",
+      "tabLogin": "サインイン",
+      "tabBootstrap": "初回セットアップ",
+      "tabInvite": "招待を適用",
+      "email": "メールアドレス",
+      "emailPlaceholder": "you@example.com",
+      "password": "パスワード",
+      "passwordPlaceholder": "パスワード",
+      "name": "表示名",
+      "namePlaceholder": "あなたの名前",
+      "deviceName": "デバイス名",
+      "deviceNamePlaceholder": "このコンピューターの名前",
+      "teamName": "チーム名",
+      "teamNamePlaceholder": "マイチーム",
+      "setupToken": "セットアップトークン",
+      "setupTokenPlaceholder": "任意のセットアップトークン",
+      "inviteToken": "招待コード",
+      "inviteTokenPlaceholder": "招待コードを貼り付け",
+      "login": "サインイン",
+      "bootstrap": "チームを作成",
+      "acceptInvite": "アカウントを作成",
+      "working": "処理中…",
+      "connected": "ローカルチームサービスにサインイン済み",
+      "server": "サーバー",
+      "team": "チーム",
+      "role": "役割",
+      "user": "ユーザー",
+      "logout": "サインアウト",
+      "refresh": "セッションを更新",
+      "test": "接続をテスト",
+      "testOk": "ID サービスが応答しました ({{status}} · {{ms}} ms)。",
+      "testFailed": "応答なし: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "ローカルチームサービスにサインインしました",
+      "logoutSuccess": "ローカルチームサービスからサインアウトしました",
+      "refreshed": "セッションを更新しました",
+      "switchedToLogin": "このサービスにはすでにオーナーがいます。代わりにアカウントでサインインしてください。",
+      "needsAuthTitle": "ID アドレスが未設定",
+      "needsAuthDescription": "ローカルチームにサインインする前に、設定 → コミュニティサービスで ID アドレスを設定してください。",
+      "openCommunitySettings": "コミュニティサービスを開く",
+      "healthError": "最後のエラー: {{detail}}",
+      "notSignedIn": "未サインイン",
+      "expires": "セッションの有効期限"
+    }
   },
   "integrations": {
     "title": "統合",
@@ -3032,7 +3078,27 @@
     "localRelayProtocol": "このビルドでは解読できない応答がリレーから返されました。",
     "localRelayNoHost": "リレーにはまだホストが登録されていません。",
     "localRemoteSessionRefused": "リレーがセッション要求を拒否しました。",
-    "localRemoteRequiresSync": "セルフホストのリモートセッションには、このプロファイルのクラウド同期が必要です。"
+    "localRemoteRequiresSync": "セルフホストのリモートセッションには、このプロファイルのクラウド同期が必要です。",
+    "teamConflict": "変更がチームの現在の状態と競合しています。更新して再試行してください。",
+    "teamOwnerOnly": "これを行えるのはチームのオーナーだけです。",
+    "authRequired": "続行するには再度サインインしてください。",
+    "authInvalidToken": "セッションが無効になりました。再度サインインしてください。",
+    "authInvalidCredentials": "メールアドレスまたはパスワードが正しくありません。",
+    "authRefreshInvalid": "セッションの有効期限が切れました。再度サインインしてください。",
+    "refreshReplayed": "このセッションは別の場所で既に更新されています。再度サインインしてください。",
+    "rateLimited": "試行が多すぎます。少し待ってから再試行してください。",
+    "emailTaken": "そのメールアドレスはすでに登録されています。",
+    "inviteInvalid": "この招待は無効か期限切れです。",
+    "alreadyBootstrapped": "このサービスにはすでにオーナーがいます。代わりにサインインしてください。",
+    "bootstrapForbidden": "このサービスはセットアップを許可していません。",
+    "bootstrapRequiresToken": "最初のチームを作成するにはセットアップトークンが必要です。",
+    "validationError": "入力された内容の一部が正しくありません。",
+    "serviceUnavailable": "サービスは一時的に利用できません。しばらくしてから再試行してください。",
+    "localTeamNotConfigured": "このインストールにはローカルチームサービスが設定されていません。",
+    "localTeamNotLoggedIn": "先にローカルチームサービスにサインインしてください。",
+    "localTeamUnreachable": "ローカルチームサービスに接続できません。",
+    "localTeamLogoutRequired": "共有同期トークンを保存する前に、ローカルチームアカウントからサインアウトしてください。",
+    "localTeamNotReady": "ローカル ID サービスはまだ準備できていません。"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -3181,6 +3247,10 @@
       "backup": "プロファイルの暗号化コピーをクラウドに保存",
       "team": "チームとプロファイルを共有",
       "remote": "クラウドでプロファイルを実行し、Cookie Bot で Cookie を維持"
+    },
+    "localTeam": {
+      "title": "ローカルチームアカウント",
+      "description": "このインストールは独自のチームサービスにサインインしています。"
     }
   },
   "shortcutsPage": {
@@ -5246,7 +5316,8 @@
       "statusUpdate": "がステータス {{target}} を変更しました",
       "statusDelete": "がステータス {{target}} を削除しました",
       "other": "が {{target}} に {{action}} を実行しました",
-      "memberAccessChange": "が {{target}} のアクセスを変更しました"
+      "memberAccessChange": "が {{target}} のアクセスを変更しました",
+      "memberLogin": "チームにサインインしました"
     },
     "fields": {
       "name": "名前",
@@ -5291,7 +5362,8 @@
       "extension": "拡張機能",
       "template": "テンプレート",
       "status": "ステータス",
-      "member": "メンバー"
+      "member": "メンバー",
+      "invitation": "招待"
     },
     "periods": {
       "1": "過去 24 時間",
@@ -5609,7 +5681,8 @@
       "relayHosts": "利用可能なホスト: {{count}} 台",
       "relayHostsUnknown": "ホスト数を取得できません",
       "relayPairingField": "リレーのペアリング",
-      "relayHealthOk": "リレーに到達可能"
+      "relayHealthOk": "リレーに到達可能",
+      "localTeamLoginField": "ローカルチームのログイン"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

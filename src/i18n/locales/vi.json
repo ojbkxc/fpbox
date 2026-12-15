@@ -955,7 +955,53 @@
     "enabledDescription": "Đồng bộ profile đã được bật",
     "disabledDescription": "Đồng bộ profile đã được tắt",
     "bulkEnabledToast": "Đã bật đồng bộ cho {{count}} profile",
-    "bulkEnableNone": "Các profile đã chọn đã bật đồng bộ."
+    "bulkEnableNone": "Các profile đã chọn đã bật đồng bộ.",
+    "teamLocal": {
+      "title": "Tài khoản nhóm cục bộ",
+      "description": "Đăng nhập vào dịch vụ nhóm của bản cài này để đồng bộ hồ sơ, proxy và nhóm của nhóm.",
+      "tabLogin": "Đăng nhập",
+      "tabBootstrap": "Thiết lập lần đầu",
+      "tabInvite": "Đổi lời mời",
+      "email": "Email",
+      "emailPlaceholder": "ban@vi-du.com",
+      "password": "Mật khẩu",
+      "passwordPlaceholder": "Mật khẩu",
+      "name": "Tên hiển thị",
+      "namePlaceholder": "Tên của bạn",
+      "deviceName": "Tên thiết bị",
+      "deviceNamePlaceholder": "Tên máy tính này",
+      "teamName": "Tên nhóm",
+      "teamNamePlaceholder": "Nhóm của tôi",
+      "setupToken": "Mã thiết lập",
+      "setupTokenPlaceholder": "Mã thiết lập tùy chọn",
+      "inviteToken": "Mã mời",
+      "inviteTokenPlaceholder": "Dán mã mời",
+      "login": "Đăng nhập",
+      "bootstrap": "Tạo nhóm",
+      "acceptInvite": "Tạo tài khoản",
+      "working": "Đang xử lý…",
+      "connected": "Đã đăng nhập dịch vụ nhóm cục bộ",
+      "server": "Máy chủ",
+      "team": "Nhóm",
+      "role": "Vai trò",
+      "user": "Người dùng",
+      "logout": "Đăng xuất",
+      "refresh": "Làm mới phiên",
+      "test": "Kiểm tra kết nối",
+      "testOk": "Dịch vụ định danh đã phản hồi ({{status}} · {{ms}} ms).",
+      "testFailed": "Không có phản hồi: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "Đã đăng nhập dịch vụ nhóm cục bộ",
+      "logoutSuccess": "Đã đăng xuất dịch vụ nhóm cục bộ",
+      "refreshed": "Đã làm mới phiên",
+      "switchedToLogin": "Dịch vụ này đã có chủ sở hữu. Hãy đăng nhập bằng tài khoản của bạn.",
+      "needsAuthTitle": "Chưa đặt địa chỉ định danh",
+      "needsAuthDescription": "Đặt địa chỉ định danh trong Cài đặt → Dịch vụ cộng đồng trước khi đăng nhập nhóm cục bộ.",
+      "openCommunitySettings": "Mở Dịch vụ cộng đồng",
+      "healthError": "Lỗi gần nhất: {{detail}}",
+      "notSignedIn": "Chưa đăng nhập",
+      "expires": "Phiên hết hạn"
+    }
   },
   "integrations": {
     "title": "Tích hợp",
@@ -3032,7 +3078,27 @@
     "localRelayProtocol": "Relay trả về nội dung mà bản dựng này không đọc được.",
     "localRelayNoHost": "Chưa có máy chủ nào được đăng ký trên relay.",
     "localRemoteSessionRefused": "Relay đã từ chối yêu cầu phiên.",
-    "localRemoteRequiresSync": "Phiên từ xa tự lưu trữ cần đồng bộ đám mây cho hồ sơ này."
+    "localRemoteRequiresSync": "Phiên từ xa tự lưu trữ cần đồng bộ đám mây cho hồ sơ này.",
+    "teamConflict": "Thay đổi xung đột với trạng thái hiện tại của nhóm. Làm mới và thử lại.",
+    "teamOwnerOnly": "Chỉ chủ sở hữu nhóm mới làm được điều đó.",
+    "authRequired": "Đăng nhập lại để tiếp tục.",
+    "authInvalidToken": "Phiên của bạn không còn hợp lệ. Đăng nhập lại.",
+    "authInvalidCredentials": "Email hoặc mật khẩu không đúng.",
+    "authRefreshInvalid": "Phiên của bạn đã hết hạn. Đăng nhập lại.",
+    "refreshReplayed": "Phiên này đã được làm mới ở nơi khác. Đăng nhập lại.",
+    "rateLimited": "Quá nhiều lần thử. Đợi một chút rồi thử lại.",
+    "emailTaken": "Email đó đã được đăng ký.",
+    "inviteInvalid": "Lời mời này không hợp lệ hoặc đã hết hạn.",
+    "alreadyBootstrapped": "Dịch vụ này đã có chủ sở hữu. Hãy đăng nhập.",
+    "bootstrapForbidden": "Dịch vụ này không cho phép thiết lập.",
+    "bootstrapRequiresToken": "Cần mã thiết lập để tạo nhóm đầu tiên.",
+    "validationError": "Một số thông tin đã nhập không hợp lệ.",
+    "serviceUnavailable": "Dịch vụ tạm thời không khả dụng. Thử lại sau ít phút.",
+    "localTeamNotConfigured": "Chưa cấu hình dịch vụ nhóm cục bộ cho bản cài này.",
+    "localTeamNotLoggedIn": "Hãy đăng nhập dịch vụ nhóm cục bộ trước.",
+    "localTeamUnreachable": "Không thể kết nối dịch vụ nhóm cục bộ.",
+    "localTeamLogoutRequired": "Đăng xuất khỏi tài khoản nhóm cục bộ trước khi lưu mã đồng bộ dùng chung.",
+    "localTeamNotReady": "Dịch vụ định danh cục bộ chưa sẵn sàng."
   },
   "rail": {
     "profiles": "Profile",
@@ -3181,6 +3247,10 @@
       "backup": "Lưu bản sao mã hóa của hồ sơ trên đám mây",
       "team": "Chia sẻ hồ sơ với nhóm",
       "remote": "Chạy hồ sơ trên đám mây và giữ cookie bằng Cookie Bot"
+    },
+    "localTeam": {
+      "title": "Tài khoản nhóm cục bộ",
+      "description": "Bản cài này đã đăng nhập vào dịch vụ nhóm của riêng nó."
     }
   },
   "shortcutsPage": {
@@ -5246,7 +5316,8 @@
       "statusUpdate": "đã thay đổi trạng thái {{target}}",
       "statusDelete": "đã xóa trạng thái {{target}}",
       "other": "đã thực hiện {{action}} với {{target}}",
-      "memberAccessChange": "đã đổi quyền truy cập của {{target}}"
+      "memberAccessChange": "đã đổi quyền truy cập của {{target}}",
+      "memberLogin": "đã đăng nhập vào nhóm"
     },
     "fields": {
       "name": "Tên",
@@ -5291,7 +5362,8 @@
       "extension": "Tiện ích",
       "template": "Mẫu",
       "status": "Trạng thái",
-      "member": "Thành viên"
+      "member": "Thành viên",
+      "invitation": "Lời mời"
     },
     "periods": {
       "1": "24 giờ qua",
@@ -5609,7 +5681,8 @@
       "relayHosts": "Có {{count}} máy chủ khả dụng",
       "relayHostsUnknown": "Không rõ số lượng máy chủ",
       "relayPairingField": "ghép nối relay",
-      "relayHealthOk": "Relay có thể truy cập"
+      "relayHealthOk": "Relay có thể truy cập",
+      "localTeamLoginField": "đăng nhập nhóm cục bộ"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

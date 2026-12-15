@@ -960,7 +960,53 @@
     "enabledDescription": "La synchronisation du profil a été activée",
     "disabledDescription": "La synchronisation du profil a été désactivée",
     "bulkEnabledToast": "Synchronisation activée pour {{count}} profils",
-    "bulkEnableNone": "La synchronisation est déjà activée pour les profils sélectionnés."
+    "bulkEnableNone": "La synchronisation est déjà activée pour les profils sélectionnés.",
+    "teamLocal": {
+      "title": "Compte d'équipe local",
+      "description": "Connectez-vous au service d'équipe de cette installation pour synchroniser les profils, proxys et groupes de l'équipe.",
+      "tabLogin": "Se connecter",
+      "tabBootstrap": "Première configuration",
+      "tabInvite": "Utiliser une invitation",
+      "email": "E-mail",
+      "emailPlaceholder": "vous@exemple.com",
+      "password": "Mot de passe",
+      "passwordPlaceholder": "Mot de passe",
+      "name": "Nom affiché",
+      "namePlaceholder": "Votre nom",
+      "deviceName": "Nom de l'appareil",
+      "deviceNamePlaceholder": "Nom de cet ordinateur",
+      "teamName": "Nom de l'équipe",
+      "teamNamePlaceholder": "Mon équipe",
+      "setupToken": "Jeton de configuration",
+      "setupTokenPlaceholder": "Jeton de configuration facultatif",
+      "inviteToken": "Code d'invitation",
+      "inviteTokenPlaceholder": "Collez le code d'invitation",
+      "login": "Se connecter",
+      "bootstrap": "Créer l'équipe",
+      "acceptInvite": "Créer le compte",
+      "working": "En cours…",
+      "connected": "Connecté au service d'équipe local",
+      "server": "Serveur",
+      "team": "Équipe",
+      "role": "Rôle",
+      "user": "Utilisateur",
+      "logout": "Se déconnecter",
+      "refresh": "Renouveler la session",
+      "test": "Tester la connexion",
+      "testOk": "Le service d'identité a répondu ({{status}} · {{ms}} ms).",
+      "testFailed": "Aucune réponse : {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "Connecté au service d'équipe local",
+      "logoutSuccess": "Déconnecté du service d'équipe local",
+      "refreshed": "Session renouvelée",
+      "switchedToLogin": "Ce service a déjà un propriétaire. Connectez-vous plutôt avec votre compte.",
+      "needsAuthTitle": "Adresse d'identité non définie",
+      "needsAuthDescription": "Définissez l'adresse d'identité dans Paramètres → Services communautaires avant de vous connecter à l'équipe locale.",
+      "openCommunitySettings": "Ouvrir Services communautaires",
+      "healthError": "Dernière erreur : {{detail}}",
+      "notSignedIn": "Non connecté",
+      "expires": "Expiration de la session"
+    }
   },
   "integrations": {
     "title": "Intégrations",
@@ -3052,7 +3098,27 @@
     "localRelayProtocol": "Le relais a répondu quelque chose que cette version ne sait pas lire.",
     "localRelayNoHost": "Aucun hôte n'est encore enregistré sur le relais.",
     "localRemoteSessionRefused": "Le relais a refusé la demande de session.",
-    "localRemoteRequiresSync": "Une session distante auto-hébergée nécessite la synchronisation cloud pour ce profil."
+    "localRemoteRequiresSync": "Une session distante auto-hébergée nécessite la synchronisation cloud pour ce profil.",
+    "teamConflict": "La modification est en conflit avec l'état actuel de l'équipe. Actualisez et réessayez.",
+    "teamOwnerOnly": "Seul le propriétaire de l'équipe peut le faire.",
+    "authRequired": "Reconnectez-vous pour continuer.",
+    "authInvalidToken": "Votre session n'est plus valide. Reconnectez-vous.",
+    "authInvalidCredentials": "L'e-mail ou le mot de passe est incorrect.",
+    "authRefreshInvalid": "Votre session a expiré. Reconnectez-vous.",
+    "refreshReplayed": "Cette session a déjà été renouvelée ailleurs. Reconnectez-vous.",
+    "rateLimited": "Trop de tentatives. Attendez un instant et réessayez.",
+    "emailTaken": "Cet e-mail est déjà enregistré.",
+    "inviteInvalid": "Cette invitation n'est pas valide ou a expiré.",
+    "alreadyBootstrapped": "Ce service a déjà un propriétaire. Connectez-vous plutôt.",
+    "bootstrapForbidden": "Ce service n'autorise pas la configuration.",
+    "bootstrapRequiresToken": "Un jeton de configuration est requis pour créer la première équipe.",
+    "validationError": "Certaines informations saisies ne sont pas valides.",
+    "serviceUnavailable": "Le service est temporairement indisponible. Réessayez dans un instant.",
+    "localTeamNotConfigured": "Aucun service d'équipe local n'est configuré pour cette installation.",
+    "localTeamNotLoggedIn": "Connectez-vous d'abord au service d'équipe local.",
+    "localTeamUnreachable": "Le service d'équipe local est injoignable.",
+    "localTeamLogoutRequired": "Déconnectez-vous du compte d'équipe local avant d'enregistrer un jeton de synchronisation partagé.",
+    "localTeamNotReady": "Le service d'identité local n'est pas encore prêt."
   },
   "rail": {
     "profiles": "Profils",
@@ -3201,6 +3267,10 @@
       "backup": "Gardez une copie chiffrée de vos profils dans le cloud",
       "team": "Partagez des profils avec votre équipe",
       "remote": "Lancez des profils dans le cloud et gardez leurs cookies à jour avec Cookie Bot"
+    },
+    "localTeam": {
+      "title": "Compte d'équipe local",
+      "description": "Cette installation est connectée à son propre service d'équipe."
     }
   },
   "shortcutsPage": {
@@ -5300,7 +5370,8 @@
       "statusUpdate": "a modifié le statut {{target}}",
       "statusDelete": "a supprimé le statut {{target}}",
       "other": "a effectué {{action}} sur {{target}}",
-      "memberAccessChange": "a modifié l’accès de {{target}}"
+      "memberAccessChange": "a modifié l’accès de {{target}}",
+      "memberLogin": "s'est connecté à l'équipe"
     },
     "fields": {
       "name": "Nom",
@@ -5346,7 +5417,8 @@
       "extension": "Extensions",
       "template": "Modèles",
       "status": "Statuts",
-      "member": "Membres"
+      "member": "Membres",
+      "invitation": "Invitations"
     },
     "periods": {
       "1": "Dernières 24 heures",
@@ -5665,7 +5737,8 @@
       "relayHosts": "{{count}} hôtes disponibles",
       "relayHostsUnknown": "Nombre d'hôtes indisponible",
       "relayPairingField": "appairage du relais",
-      "relayHealthOk": "Relais joignable"
+      "relayHealthOk": "Relais joignable",
+      "localTeamLoginField": "connexion à l'équipe locale"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

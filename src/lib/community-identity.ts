@@ -10,7 +10,7 @@
  * `use-community-identity.ts` owns the invoke and event plumbing.
  */
 
-import { capabilityReady, type LocalCapabilities } from "./local-capabilities";
+import type { LocalCapabilities } from "./local-capabilities";
 
 /** The role names a local team member can hold. */
 export type LocalTeamRole = "owner" | "admin" | "member" | "launcher";
@@ -99,11 +99,15 @@ export function subscribeLocalIdentity(listener: () => void): () => void {
   };
 }
 
-/** Whether the local identity plane is switched on and ready. */
+/**
+ * Whether the local identity plane is switched on and ready. Mirrors
+ * `capabilityReady(capabilities, "team")` without a runtime import so the
+ * helpers stay exercisable by the Node tests.
+ */
 export function localIdentitySelected(
   capabilities: LocalCapabilities,
 ): boolean {
-  return capabilityReady(capabilities, "team");
+  return capabilities.active && capabilities.team.state === "ready";
 }
 
 export function localRoleIsOwner(role: string | null | undefined): boolean {
@@ -121,4 +125,16 @@ export function localRoleIsLauncher(role: string | null | undefined): boolean {
 /** Whether the local session is the one the status names. */
 export function localIdentityLoggedIn(status: LocalIdentityStatus): boolean {
   return status.loggedIn && status.user !== null;
+}
+
+/**
+ * The local team this install is signed in to, or null. The backend already
+ * folds the selection rules (community mode, the team switch, official sign-in
+ * priority) into `loggedIn`, so the UI reads that answer rather than
+ * re-deriving it.
+ */
+export function activeLocalTeam(
+  status: LocalIdentityStatus,
+): LocalTeamIdentity | null {
+  return localIdentityLoggedIn(status) ? status.user : null;
 }

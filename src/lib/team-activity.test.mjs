@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  ACTIVITY_TARGET_TYPES,
   actionKey,
   actorKind,
   canChangeAccess,
@@ -13,7 +14,14 @@ test("known actions have words and unknown ones do not", () => {
   assert.equal(actionKey("profile.bulk_update"), "profileBulkUpdate");
   assert.equal(actionKey("extension.group_create"), "extensionGroupCreate");
   assert.equal(actionKey("member.role_change"), "memberRoleChange");
+  assert.equal(actionKey("member.login"), "memberLogin");
+  assert.equal(actionKey("invitation.cancel"), "invitationCancel");
   assert.equal(actionKey("profile.teleport"), null);
+});
+
+test("the log can be narrowed to invitations as well as members", () => {
+  assert.ok(ACTIVITY_TARGET_TYPES.includes("invitation"));
+  assert.ok(ACTIVITY_TARGET_TYPES.includes("member"));
 });
 
 test("only the fields this build can name are shown", () => {

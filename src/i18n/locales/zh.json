@@ -955,7 +955,53 @@
     "enabledDescription": "已启用配置文件同步",
     "disabledDescription": "已禁用配置文件同步",
     "bulkEnabledToast": "已为 {{count}} 个配置文件开启同步",
-    "bulkEnableNone": "所选配置文件已开启同步。"
+    "bulkEnableNone": "所选配置文件已开启同步。",
+    "teamLocal": {
+      "title": "本地团队账号",
+      "description": "登录此安装自带的团队服务，以同步团队的配置、代理和分组。",
+      "tabLogin": "登录",
+      "tabBootstrap": "首次初始化",
+      "tabInvite": "使用邀请",
+      "email": "邮箱",
+      "emailPlaceholder": "you@example.com",
+      "password": "密码",
+      "passwordPlaceholder": "密码",
+      "name": "显示名称",
+      "namePlaceholder": "你的名字",
+      "deviceName": "设备名称",
+      "deviceNamePlaceholder": "此电脑的名称",
+      "teamName": "团队名称",
+      "teamNamePlaceholder": "我的团队",
+      "setupToken": "初始化令牌",
+      "setupTokenPlaceholder": "可选的初始化令牌",
+      "inviteToken": "邀请码",
+      "inviteTokenPlaceholder": "粘贴邀请码",
+      "login": "登录",
+      "bootstrap": "创建团队",
+      "acceptInvite": "创建账号",
+      "working": "处理中…",
+      "connected": "已登录本地团队服务",
+      "server": "服务器",
+      "team": "团队",
+      "role": "角色",
+      "user": "用户",
+      "logout": "退出登录",
+      "refresh": "刷新会话",
+      "test": "测试连接",
+      "testOk": "身份服务已响应（{{status}} · {{ms}} ms）。",
+      "testFailed": "无响应：{{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "已登录本地团队服务",
+      "logoutSuccess": "已退出本地团队服务",
+      "refreshed": "会话已刷新",
+      "switchedToLogin": "该服务已有所有者。请改用你的账号登录。",
+      "needsAuthTitle": "未设置身份地址",
+      "needsAuthDescription": "请先在 设置 → 社区服务 中设置身份地址，再登录本地团队。",
+      "openCommunitySettings": "打开社区服务",
+      "healthError": "最近错误：{{detail}}",
+      "notSignedIn": "未登录",
+      "expires": "会话过期时间"
+    }
   },
   "integrations": {
     "title": "集成",
@@ -3032,7 +3078,27 @@
     "localRelayProtocol": "relay 的响应此版本无法识别。",
     "localRelayNoHost": "relay 上还没有注册主机。",
     "localRemoteSessionRefused": "relay 拒绝了该会话请求。",
-    "localRemoteRequiresSync": "自托管远程会话需要为这个配置文件开启云同步。"
+    "localRemoteRequiresSync": "自托管远程会话需要为这个配置文件开启云同步。",
+    "teamConflict": "该更改与团队当前状态冲突。请刷新后重试。",
+    "teamOwnerOnly": "只有团队所有者可以执行此操作。",
+    "authRequired": "请重新登录以继续。",
+    "authInvalidToken": "你的会话已失效，请重新登录。",
+    "authInvalidCredentials": "邮箱或密码不正确。",
+    "authRefreshInvalid": "你的会话已过期，请重新登录。",
+    "refreshReplayed": "该会话已在别处刷新，请重新登录。",
+    "rateLimited": "尝试次数过多，请稍后重试。",
+    "emailTaken": "该邮箱已注册。",
+    "inviteInvalid": "该邀请无效或已过期。",
+    "alreadyBootstrapped": "该服务已有所有者，请直接登录。",
+    "bootstrapForbidden": "该服务不允许初始化。",
+    "bootstrapRequiresToken": "创建首个团队需要初始化令牌。",
+    "validationError": "部分输入内容无效。",
+    "serviceUnavailable": "服务暂时不可用，请稍后重试。",
+    "localTeamNotConfigured": "此安装未配置本地团队服务。",
+    "localTeamNotLoggedIn": "请先登录本地团队服务。",
+    "localTeamUnreachable": "无法连接本地团队服务。",
+    "localTeamLogoutRequired": "保存共享同步令牌前，请先退出本地团队账号。",
+    "localTeamNotReady": "本地身份服务尚未就绪。"
   },
   "rail": {
     "profiles": "配置文件",
@@ -3181,6 +3247,10 @@
       "backup": "在云端保存配置文件的加密副本",
       "team": "与团队共享配置文件",
       "remote": "在云端运行配置文件，并用 Cookie Bot 保持 Cookie 活跃"
+    },
+    "localTeam": {
+      "title": "本地团队账号",
+      "description": "此安装已登录自带的团队服务。"
     }
   },
   "shortcutsPage": {
@@ -5246,7 +5316,8 @@
       "statusUpdate": "更改了状态 {{target}}",
       "statusDelete": "删除了状态 {{target}}",
       "other": "对 {{target}} 执行了 {{action}}",
-      "memberAccessChange": "更改了 {{target}} 的权限"
+      "memberAccessChange": "更改了 {{target}} 的权限",
+      "memberLogin": "登录了团队"
     },
     "fields": {
       "name": "名称",
@@ -5291,7 +5362,8 @@
       "extension": "扩展",
       "template": "模板",
       "status": "状态",
-      "member": "成员"
+      "member": "成员",
+      "invitation": "邀请"
     },
     "periods": {
       "1": "过去 24 小时",
@@ -5609,7 +5681,8 @@
       "relayHosts": "{{count}} 台主机可用",
       "relayHostsUnknown": "主机数量未知",
       "relayPairingField": "relay 配对",
-      "relayHealthOk": "relay 可达"
+      "relayHealthOk": "relay 可达",
+      "localTeamLoginField": "本地团队登录"
     },
     "local": {
       "cookieBot": "本地 Cookie Bot",

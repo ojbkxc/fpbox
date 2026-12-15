@@ -955,7 +955,53 @@
     "enabledDescription": "프로필 동기화가 활성화되었습니다",
     "disabledDescription": "프로필 동기화가 비활성화되었습니다",
     "bulkEnabledToast": "프로필 {{count}}개의 동기화를 켰습니다",
-    "bulkEnableNone": "선택한 프로필의 동기화가 이미 켜져 있습니다."
+    "bulkEnableNone": "선택한 프로필의 동기화가 이미 켜져 있습니다.",
+    "teamLocal": {
+      "title": "로컬 팀 계정",
+      "description": "이 설치의 팀 서비스에 로그인하여 팀 프로필, 프록시 및 그룹을 동기화합니다.",
+      "tabLogin": "로그인",
+      "tabBootstrap": "최초 설정",
+      "tabInvite": "초대 사용",
+      "email": "이메일",
+      "emailPlaceholder": "you@example.com",
+      "password": "비밀번호",
+      "passwordPlaceholder": "비밀번호",
+      "name": "표시 이름",
+      "namePlaceholder": "이름",
+      "deviceName": "기기 이름",
+      "deviceNamePlaceholder": "이 컴퓨터의 이름",
+      "teamName": "팀 이름",
+      "teamNamePlaceholder": "내 팀",
+      "setupToken": "설정 토큰",
+      "setupTokenPlaceholder": "선택적 설정 토큰",
+      "inviteToken": "초대 코드",
+      "inviteTokenPlaceholder": "초대 코드 붙여넣기",
+      "login": "로그인",
+      "bootstrap": "팀 만들기",
+      "acceptInvite": "계정 만들기",
+      "working": "처리 중…",
+      "connected": "로컬 팀 서비스에 로그인됨",
+      "server": "서버",
+      "team": "팀",
+      "role": "역할",
+      "user": "사용자",
+      "logout": "로그아웃",
+      "refresh": "세션 갱신",
+      "test": "연결 테스트",
+      "testOk": "ID 서비스가 응답했습니다 ({{status}} · {{ms}} ms).",
+      "testFailed": "응답 없음: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "로컬 팀 서비스에 로그인했습니다",
+      "logoutSuccess": "로컬 팀 서비스에서 로그아웃했습니다",
+      "refreshed": "세션을 갱신했습니다",
+      "switchedToLogin": "이 서비스에는 이미 소유자가 있습니다. 대신 계정으로 로그인하세요.",
+      "needsAuthTitle": "ID 주소가 설정되지 않음",
+      "needsAuthDescription": "로컬 팀에 로그인하기 전에 설정 → 커뮤니티 서비스에서 ID 주소를 설정하세요.",
+      "openCommunitySettings": "커뮤니티 서비스 열기",
+      "healthError": "마지막 오류: {{detail}}",
+      "notSignedIn": "로그인하지 않음",
+      "expires": "세션 만료"
+    }
   },
   "integrations": {
     "title": "통합",
@@ -3032,7 +3078,27 @@
     "localRelayProtocol": "이 빌드에서 읽을 수 없는 응답이 릴레이에서 왔습니다.",
     "localRelayNoHost": "릴레이에 아직 등록된 호스트가 없습니다.",
     "localRemoteSessionRefused": "릴레이가 세션 요청을 거부했습니다.",
-    "localRemoteRequiresSync": "셀프 호스트 원격 세션은 이 프로필의 클라우드 동기화가 필요합니다."
+    "localRemoteRequiresSync": "셀프 호스트 원격 세션은 이 프로필의 클라우드 동기화가 필요합니다.",
+    "teamConflict": "변경 사항이 현재 팀 상태와 충돌합니다. 새로고침 후 다시 시도하세요.",
+    "teamOwnerOnly": "팀 소유자만 할 수 있습니다.",
+    "authRequired": "계속하려면 다시 로그인하세요.",
+    "authInvalidToken": "세션이 더 이상 유효하지 않습니다. 다시 로그인하세요.",
+    "authInvalidCredentials": "이메일 또는 비밀번호가 올바르지 않습니다.",
+    "authRefreshInvalid": "세션이 만료되었습니다. 다시 로그인하세요.",
+    "refreshReplayed": "이 세션은 다른 곳에서 이미 갱신되었습니다. 다시 로그인하세요.",
+    "rateLimited": "시도가 너무 많습니다. 잠시 후 다시 시도하세요.",
+    "emailTaken": "이미 등록된 이메일입니다.",
+    "inviteInvalid": "이 초대는 유효하지 않거나 만료되었습니다.",
+    "alreadyBootstrapped": "이 서비스에는 이미 소유자가 있습니다. 대신 로그인하세요.",
+    "bootstrapForbidden": "이 서비스는 설정을 허용하지 않습니다.",
+    "bootstrapRequiresToken": "첫 팀을 만들려면 설정 토큰이 필요합니다.",
+    "validationError": "입력한 내용 중 일부가 유효하지 않습니다.",
+    "serviceUnavailable": "서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.",
+    "localTeamNotConfigured": "이 설치에 구성된 로컬 팀 서비스가 없습니다.",
+    "localTeamNotLoggedIn": "먼저 로컬 팀 서비스에 로그인하세요.",
+    "localTeamUnreachable": "로컬 팀 서비스에 연결할 수 없습니다.",
+    "localTeamLogoutRequired": "공유 동기화 토큰을 저장하기 전에 로컬 팀 계정에서 로그아웃하세요.",
+    "localTeamNotReady": "로컬 ID 서비스가 아직 준비되지 않았습니다."
   },
   "rail": {
     "profiles": "프로필",
@@ -3181,6 +3247,10 @@
       "backup": "프로필의 암호화된 사본을 클라우드에 보관",
       "team": "팀과 프로필 공유",
       "remote": "클라우드에서 프로필을 실행하고 Cookie Bot으로 쿠키 유지"
+    },
+    "localTeam": {
+      "title": "로컬 팀 계정",
+      "description": "이 설치는 자체 팀 서비스에 로그인되어 있습니다."
     }
   },
   "shortcutsPage": {
@@ -5246,7 +5316,8 @@
       "statusUpdate": "님이 상태 {{target}}을(를) 변경했습니다",
       "statusDelete": "님이 상태 {{target}}을(를) 삭제했습니다",
       "other": "님이 {{target}}에 {{action}}을(를) 실행했습니다",
-      "memberAccessChange": "님이 {{target}} 님의 접근 권한을 변경했습니다"
+      "memberAccessChange": "님이 {{target}} 님의 접근 권한을 변경했습니다",
+      "memberLogin": "팀에 로그인했습니다"
     },
     "fields": {
       "name": "이름",
@@ -5291,7 +5362,8 @@
       "extension": "확장 프로그램",
       "template": "템플릿",
       "status": "상태",
-      "member": "멤버"
+      "member": "멤버",
+      "invitation": "초대"
     },
     "periods": {
       "1": "지난 24시간",
@@ -5609,7 +5681,8 @@
       "relayHosts": "사용 가능한 호스트 {{count}}대",
       "relayHostsUnknown": "호스트 수를 알 수 없음",
       "relayPairingField": "릴레이 페어링",
-      "relayHealthOk": "릴레이 연결 가능"
+      "relayHealthOk": "릴레이 연결 가능",
+      "localTeamLoginField": "로컬 팀 로그인"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

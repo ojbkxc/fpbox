@@ -37,6 +37,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { SoftFields } from "@/components/ui/field-variant";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LocalBadge } from "@/components/ui/local-badge";
 import { RippleButton } from "@/components/ui/ripple";
 import {
   FeatureIcon,
@@ -44,8 +45,19 @@ import {
   StatusLight,
 } from "@/components/ui/settings-panel";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
+import {
+  localIdentityLogout,
+  localIdentityRefresh,
+  localIdentityTest,
+  useCommunityIdentity,
+} from "@/hooks/use-community-identity";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
 import { translateBackendError } from "@/lib/backend-errors";
+import {
+  activeLocalTeam,
+  type LocalIdentityTest,
+  localIdentityLoggedIn,
+} from "@/lib/community-identity";
 import {
   canUseCookieBot,
   canViewTeamActivity,
@@ -89,6 +101,14 @@ export function AccountPage({
   } = useCloudAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const localStatus = useCommunityIdentity();
+  const localTeam = activeLocalTeam(localStatus);
+  const localLoggedIn = !isLoggedIn && localIdentityLoggedIn(localStatus);
+  const localUser = localLoggedIn ? localStatus.user : null;
+  const [localBusy, setLocalBusy] = useState<
+    "refresh" | "logout" | "test" | null
+  >(null);
+  const [localTest, setLocalTest] = useState<LocalIdentityTest | null>(null);
 
   // Remote hours are plan truth, so they belong here rather than only next to
   // the controls that spend them. Until this landed, `remote-sessions/quota`
@@ -96,7 +116,9 @@ export function AccountPage({
   // a refused launch.
   const remoteHoursVisible = isLoggedIn && canUseCookieBot(user);
   const showTeamUsage = remoteHoursVisible && isTeamOwner(user);
-  const showTeamActivity = isLoggedIn && canViewTeamActivity(user);
+  const showTeamActivity =
+    (isLoggedIn && canViewTeamActivity(user)) ||
+    (localLoggedIn && canViewTeamActivity(null, localTeam));
   // A member's own row says "free" because the owner pays. The plan the seat
   // is served under is the one the customer expects to read here, and the
   // billing period slot names the seat instead, since a seat has no period.
@@ -110,6 +132,15 @@ export function AccountPage({
         : user?.teamRole === "launcher"
           ? t("sync.team.roleLauncher")
           : t("sync.team.roleMember");
+  const localRoleLabel =
+    localUser?.teamRole === "owner"
+      ? t("sync.team.roleOwner")
+      : localUser?.teamRole === "admin"
+        ? t("sync.team.roleAdmin")
+        : localUser?.teamRole === "launcher"
+          ? t("sync.team.roleLauncher")
+          : t("sync.team.roleMember");
+  const teamActorRole = isLoggedIn ? user?.teamRole : localUser?.teamRole;
   const seatLabel = user?.teamName
     ? t("account.teamSeat", { role: seatRole, team: user.teamName })
     : t("account.teamSeatUnnamed", { role: seatRole });
@@ -130,8 +161,10 @@ export function AccountPage({
     ) {
       setActiveTab("account");
     }
-    if (isLoggedIn && activeTab === "self-hosted") setActiveTab("account");
-  }, [showTeamUsage, showTeamActivity, isLoggedIn, activeTab]);
+    if ((isLoggedIn || localLoggedIn) && activeTab === "self-hosted") {
+      setActiveTab("account");
+    }
+  }, [showTeamUsage, showTeamActivity, isLoggedIn, localLoggedIn, activeTab]);
 
   // Self-hosted server state. Loaded once when the dialog opens and persisted
   // via `save_sync_settings` so the rest of the app picks up the new URL/token
@@ -177,6 +210,51 @@ export function AccountPage({
       showErrorToast(translateBackendError(t, e));
     } finally {
       setIsLoggingOut(false);
+    }
+  };
+
+  const restartSyncService = async () => {
+    try {
+      await invoke("restart_sync_service");
+    } catch (e) {
+      console.error("Failed to restart sync service:", e);
+    }
+  };
+
+  const handleLocalRefresh = async () => {
+    setLocalBusy("refresh");
+    try {
+      await localIdentityRefresh();
+      showSuccessToast(t("sync.teamLocal.refreshed"));
+    } catch (e) {
+      showErrorToast(translateBackendError(t, e));
+    } finally {
+      setLocalBusy(null);
+    }
+  };
+
+  const handleLocalLogout = async () => {
+    setLocalBusy("logout");
+    try {
+      await localIdentityLogout();
+      await restartSyncService();
+      setLocalTest(null);
+      showSuccessToast(t("sync.teamLocal.logoutSuccess"));
+    } catch (e) {
+      showErrorToast(translateBackendError(t, e));
+    } finally {
+      setLocalBusy(null);
+    }
+  };
+
+  const handleLocalTest = async () => {
+    setLocalBusy("test");
+    try {
+      setLocalTest(await localIdentityTest());
+    } catch (e) {
+      showErrorToast(translateBackendError(t, e));
+    } finally {
+      setLocalBusy(null);
     }
   };
 
@@ -296,7 +374,7 @@ export function AccountPage({
     1 +
     (showTeamUsage ? 1 : 0) +
     (showTeamActivity ? 2 : 0) +
-    (isLoggedIn ? 0 : 1);
+    (isLoggedIn || localLoggedIn ? 0 : 1);
 
   const details: { id: string; label: string; value: ReactNode }[] = [];
   if (isLoggedIn && user) {
@@ -369,7 +447,7 @@ export function AccountPage({
                     {t("account.tabs.teamAccess")}
                   </AnimatedTabsTrigger>
                 )}
-                {!isLoggedIn && (
+                {!isLoggedIn && !localLoggedIn && (
                   <AnimatedTabsTrigger
                     value="self-hosted"
                     disabled={selfHostedDisabled}
@@ -572,6 +650,157 @@ export function AccountPage({
                   )}
                 </SettingsPanel>
 
+                {localLoggedIn && localUser && (
+                  <SettingsPanel
+                    data-slot="account-local-identity"
+                    className="flex flex-col gap-3"
+                  >
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span
+                        aria-hidden="true"
+                        className="grid size-11 shrink-0 place-items-center rounded-full bg-primary/10 text-base font-semibold uppercase text-foreground"
+                      >
+                        {localUser.email.charAt(0)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <h2 className="truncate text-sm font-semibold">
+                            {localUser.email}
+                          </h2>
+                          <LocalBadge />
+                        </div>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {localUser.name
+                            ? `${localUser.name} · ${t("account.localTeam.description")}`
+                            : t("account.localTeam.description")}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <LoadingButton
+                          size="sm"
+                          variant="soft"
+                          isLoading={localBusy === "test"}
+                          disabled={localBusy !== null}
+                          onClick={() => {
+                            void handleLocalTest();
+                          }}
+                          className="h-8 gap-1.5 rounded-lg text-xs"
+                        >
+                          {t("sync.teamLocal.test")}
+                        </LoadingButton>
+                        <Button
+                          size="sm"
+                          variant="soft"
+                          onClick={() => {
+                            void handleLocalRefresh();
+                          }}
+                          disabled={localBusy !== null}
+                          aria-busy={localBusy === "refresh"}
+                          className="h-8 gap-1.5 rounded-lg text-xs"
+                        >
+                          <LuRefreshCw
+                            className={cn(
+                              "size-3.5",
+                              localBusy === "refresh" &&
+                                "animate-spin motion-reduce:animate-none",
+                            )}
+                          />
+                          {t("account.refresh")}
+                        </Button>
+                        <LoadingButton
+                          size="sm"
+                          variant="soft"
+                          isLoading={localBusy === "logout"}
+                          disabled={localBusy !== null}
+                          onClick={() => {
+                            void handleLocalLogout();
+                          }}
+                          className="h-8 gap-1.5 rounded-lg text-xs text-destructive-text hover:bg-destructive/10"
+                        >
+                          <LuLogOut className="size-3.5" />
+                          {t("account.logout")}
+                        </LoadingButton>
+                      </div>
+                    </div>
+
+                    <dl className="grid grid-cols-2 gap-2 text-xs @xl:grid-cols-4">
+                      <div className="min-w-0 rounded-lg bg-foreground/5 px-3 py-2">
+                        <dt className="text-[11px] text-muted-foreground">
+                          {t("sync.teamLocal.team")}
+                        </dt>
+                        <dd className="mt-0.5 truncate font-medium">
+                          {localUser.teamName}
+                        </dd>
+                      </div>
+                      <div className="min-w-0 rounded-lg bg-foreground/5 px-3 py-2">
+                        <dt className="text-[11px] text-muted-foreground">
+                          {t("sync.teamLocal.role")}
+                        </dt>
+                        <dd className="mt-0.5 truncate font-medium">
+                          {localRoleLabel}
+                        </dd>
+                      </div>
+                      {localStatus.baseUrl && (
+                        <div className="min-w-0 rounded-lg bg-foreground/5 px-3 py-2">
+                          <dt className="text-[11px] text-muted-foreground">
+                            {t("sync.teamLocal.server")}
+                          </dt>
+                          <dd className="mt-0.5 truncate font-medium">
+                            {localStatus.baseUrl}
+                          </dd>
+                        </div>
+                      )}
+                      {localStatus.expiresAt && (
+                        <div className="min-w-0 rounded-lg bg-foreground/5 px-3 py-2">
+                          <dt className="text-[11px] text-muted-foreground">
+                            {t("sync.teamLocal.expires")}
+                          </dt>
+                          <dd className="mt-0.5 truncate font-medium">
+                            {new Date(
+                              localStatus.expiresAt * 1000,
+                            ).toLocaleString()}
+                          </dd>
+                        </div>
+                      )}
+                    </dl>
+
+                    {localStatus.health?.lastError && (
+                      <p className="text-xs text-destructive-text">
+                        {t("sync.teamLocal.healthError", {
+                          detail: translateBackendError(
+                            t,
+                            localStatus.health.lastError,
+                          ),
+                        })}
+                      </p>
+                    )}
+                    {localTest && (
+                      <p
+                        data-slot="account-local-test"
+                        className={
+                          localTest.reachable && localTest.authorized !== false
+                            ? "text-xs text-muted-foreground"
+                            : "text-xs text-destructive-text"
+                        }
+                      >
+                        {localTest.reachable && localTest.authorized !== false
+                          ? t("sync.teamLocal.testOk", {
+                              status:
+                                localTest.authorized === true
+                                  ? "OK"
+                                  : t("sync.teamLocal.testStatusUnknown"),
+                              ms: localTest.ms,
+                            })
+                          : t("sync.teamLocal.testFailed", {
+                              detail: localTest.error
+                                ? translateBackendError(t, localTest.error)
+                                : t("sync.teamLocal.testStatusUnknown"),
+                            })}
+                      </p>
+                    )}
+                  </SettingsPanel>
+                )}
+
                 {remoteHoursVisible && (
                   // A headline block, not one field among six: the allowance
                   // is the number a customer needs before a launch is
@@ -640,7 +869,7 @@ export function AccountPage({
 
               {showTeamActivity && (
                 <AnimatedTabsContent value="team-access" className="mt-4">
-                  <TeamAccess actorRole={user?.teamRole} />
+                  <TeamAccess actorRole={teamActorRole} />
                 </AnimatedTabsContent>
               )}
 
@@ -648,7 +877,7 @@ export function AccountPage({
                 value="self-hosted"
                 className="@container mt-4"
               >
-                {isLoggedIn || selfHostedDisabled ? null : (
+                {isLoggedIn || localLoggedIn || selfHostedDisabled ? null : (
                   <SettingsPanel className="flex flex-col gap-4">
                     <div className="flex items-start gap-3">
                       <FeatureIcon active={connectionStatus === "connected"}>

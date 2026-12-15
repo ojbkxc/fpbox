@@ -955,7 +955,53 @@
     "enabledDescription": "Profil eşitleme etkinleştirildi",
     "disabledDescription": "Profil eşitleme devre dışı bırakıldı",
     "bulkEnabledToast": "{{count}} profil için eşitleme açık",
-    "bulkEnableNone": "Seçili profiller için eşitleme zaten açık."
+    "bulkEnableNone": "Seçili profiller için eşitleme zaten açık.",
+    "teamLocal": {
+      "title": "Yerel ekip hesabı",
+      "description": "Ekip profillerini, proxy'lerini ve gruplarını eşitlemek için bu kurulumun ekip hizmetine giriş yapın.",
+      "tabLogin": "Giriş yap",
+      "tabBootstrap": "İlk kurulum",
+      "tabInvite": "Daveti kullan",
+      "email": "E-posta",
+      "emailPlaceholder": "siz@ornek.com",
+      "password": "Şifre",
+      "passwordPlaceholder": "Şifre",
+      "name": "Görünen ad",
+      "namePlaceholder": "Adınız",
+      "deviceName": "Cihaz adı",
+      "deviceNamePlaceholder": "Bu bilgisayarın adı",
+      "teamName": "Ekip adı",
+      "teamNamePlaceholder": "Ekibim",
+      "setupToken": "Kurulum belirteci",
+      "setupTokenPlaceholder": "İsteğe bağlı kurulum belirteci",
+      "inviteToken": "Davet kodu",
+      "inviteTokenPlaceholder": "Davet kodunu yapıştırın",
+      "login": "Giriş yap",
+      "bootstrap": "Ekip oluştur",
+      "acceptInvite": "Hesap oluştur",
+      "working": "İşleniyor…",
+      "connected": "Yerel ekip hizmetine giriş yapıldı",
+      "server": "Sunucu",
+      "team": "Ekip",
+      "role": "Rol",
+      "user": "Kullanıcı",
+      "logout": "Çıkış yap",
+      "refresh": "Oturumu yenile",
+      "test": "Bağlantıyı test et",
+      "testOk": "Kimlik hizmeti yanıt verdi ({{status}} · {{ms}} ms).",
+      "testFailed": "Yanıt yok: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "Yerel ekip hizmetine giriş yapıldı",
+      "logoutSuccess": "Yerel ekip hizmetinden çıkış yapıldı",
+      "refreshed": "Oturum yenilendi",
+      "switchedToLogin": "Bu hizmetin zaten bir sahibi var. Bunun yerine hesabınızla giriş yapın.",
+      "needsAuthTitle": "Kimlik adresi ayarlanmadı",
+      "needsAuthDescription": "Yerel ekibe giriş yapmadan önce Ayarlar → Topluluk hizmetleri bölümünde kimlik adresini ayarlayın.",
+      "openCommunitySettings": "Topluluk hizmetlerini aç",
+      "healthError": "Son hata: {{detail}}",
+      "notSignedIn": "Giriş yapılmadı",
+      "expires": "Oturumun süresi doluyor"
+    }
   },
   "integrations": {
     "title": "Entegrasyonlar",
@@ -3032,7 +3078,27 @@
     "localRelayProtocol": "Röle bu sürümün okuyamadığı bir yanıt verdi.",
     "localRelayNoHost": "Rölede henüz kayıtlı ana makine yok.",
     "localRemoteSessionRefused": "Röle oturum isteğini reddetti.",
-    "localRemoteRequiresSync": "Kendi sunucunuzdaki uzak oturum için bu profilin bulut eşitlemesi gerekir."
+    "localRemoteRequiresSync": "Kendi sunucunuzdaki uzak oturum için bu profilin bulut eşitlemesi gerekir.",
+    "teamConflict": "Değişiklik ekibin mevcut durumuyla çakışıyor. Yenileyip tekrar deneyin.",
+    "teamOwnerOnly": "Bunu yalnızca ekip sahibi yapabilir.",
+    "authRequired": "Devam etmek için yeniden giriş yapın.",
+    "authInvalidToken": "Oturumunuz artık geçerli değil. Yeniden giriş yapın.",
+    "authInvalidCredentials": "E-posta veya şifre yanlış.",
+    "authRefreshInvalid": "Oturumunuzun süresi doldu. Yeniden giriş yapın.",
+    "refreshReplayed": "Bu oturum başka bir yerde zaten yenilendi. Yeniden giriş yapın.",
+    "rateLimited": "Çok fazla deneme. Biraz bekleyip tekrar deneyin.",
+    "emailTaken": "Bu e-posta zaten kayıtlı.",
+    "inviteInvalid": "Bu davet geçersiz veya süresi dolmuş.",
+    "alreadyBootstrapped": "Bu hizmetin zaten bir sahibi var. Giriş yapın.",
+    "bootstrapForbidden": "Bu hizmet kuruluma izin vermiyor.",
+    "bootstrapRequiresToken": "İlk ekibi oluşturmak için kurulum belirteci gerekli.",
+    "validationError": "Girilen bilgilerin bazıları geçersiz.",
+    "serviceUnavailable": "Hizmet geçici olarak kullanılamıyor. Biraz sonra tekrar deneyin.",
+    "localTeamNotConfigured": "Bu kurulum için yapılandırılmış yerel ekip hizmeti yok.",
+    "localTeamNotLoggedIn": "Önce yerel ekip hizmetine giriş yapın.",
+    "localTeamUnreachable": "Yerel ekip hizmetine ulaşılamıyor.",
+    "localTeamLogoutRequired": "Paylaşılan bir eşitleme belirteci kaydetmeden önce yerel ekip hesabından çıkış yapın.",
+    "localTeamNotReady": "Yerel kimlik hizmeti henüz hazır değil."
   },
   "rail": {
     "profiles": "Profiller",
@@ -3181,6 +3247,10 @@
       "backup": "Profillerinizin şifreli bir kopyasını bulutta saklayın",
       "team": "Profilleri ekibinizle paylaşın",
       "remote": "Profilleri bulutta çalıştırın ve çerezlerini Cookie Bot ile canlı tutun"
+    },
+    "localTeam": {
+      "title": "Yerel ekip hesabı",
+      "description": "Bu kurulum kendi ekip hizmetine giriş yapmış durumda."
     }
   },
   "shortcutsPage": {
@@ -5246,7 +5316,8 @@
       "statusUpdate": "{{target}} durumunu değiştirdi",
       "statusDelete": "{{target}} durumunu sildi",
       "other": "{{target}} üzerinde {{action}} yaptı",
-      "memberAccessChange": "{{target}} kişisinin erişimini değiştirdi"
+      "memberAccessChange": "{{target}} kişisinin erişimini değiştirdi",
+      "memberLogin": "ekibe giriş yaptı"
     },
     "fields": {
       "name": "Ad",
@@ -5291,7 +5362,8 @@
       "extension": "Eklentiler",
       "template": "Şablonlar",
       "status": "Durumlar",
-      "member": "Üyeler"
+      "member": "Üyeler",
+      "invitation": "Davetler"
     },
     "periods": {
       "1": "Son 24 saat",
@@ -5609,7 +5681,8 @@
       "relayHosts": "{{count}} ana makine kullanılabilir",
       "relayHostsUnknown": "Ana makine sayısı bilinmiyor",
       "relayPairingField": "röle eşleştirme",
-      "relayHealthOk": "Röleye ulaşılabilir"
+      "relayHealthOk": "Röleye ulaşılabilir",
+      "localTeamLoginField": "yerel ekip girişi"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

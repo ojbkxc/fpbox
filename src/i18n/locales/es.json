@@ -960,7 +960,53 @@
     "enabledDescription": "Se ha activado la sincronización del perfil",
     "disabledDescription": "Se ha desactivado la sincronización del perfil",
     "bulkEnabledToast": "Sincronización activada para {{count}} perfiles",
-    "bulkEnableNone": "La sincronización ya está activada para los perfiles seleccionados."
+    "bulkEnableNone": "La sincronización ya está activada para los perfiles seleccionados.",
+    "teamLocal": {
+      "title": "Cuenta de equipo local",
+      "description": "Inicia sesión en el servicio de equipo de esta instalación para sincronizar perfiles, proxies y grupos del equipo.",
+      "tabLogin": "Iniciar sesión",
+      "tabBootstrap": "Primera configuración",
+      "tabInvite": "Canjear invitación",
+      "email": "Correo electrónico",
+      "emailPlaceholder": "tu@ejemplo.com",
+      "password": "Contraseña",
+      "passwordPlaceholder": "Contraseña",
+      "name": "Nombre visible",
+      "namePlaceholder": "Tu nombre",
+      "deviceName": "Nombre del dispositivo",
+      "deviceNamePlaceholder": "Nombre de este ordenador",
+      "teamName": "Nombre del equipo",
+      "teamNamePlaceholder": "Mi equipo",
+      "setupToken": "Token de configuración",
+      "setupTokenPlaceholder": "Token de configuración opcional",
+      "inviteToken": "Código de invitación",
+      "inviteTokenPlaceholder": "Pega el código de invitación",
+      "login": "Iniciar sesión",
+      "bootstrap": "Crear equipo",
+      "acceptInvite": "Crear cuenta",
+      "working": "Procesando…",
+      "connected": "Sesión iniciada en el servicio de equipo local",
+      "server": "Servidor",
+      "team": "Equipo",
+      "role": "Rol",
+      "user": "Usuario",
+      "logout": "Cerrar sesión",
+      "refresh": "Renovar sesión",
+      "test": "Probar conexión",
+      "testOk": "El servicio de identidad respondió ({{status}} · {{ms}} ms).",
+      "testFailed": "Sin respuesta: {{detail}}",
+      "testStatusUnknown": "—",
+      "loginSuccess": "Sesión iniciada en el servicio de equipo local",
+      "logoutSuccess": "Sesión cerrada del servicio de equipo local",
+      "refreshed": "Sesión renovada",
+      "switchedToLogin": "Este servicio ya tiene un propietario. Inicia sesión con tu cuenta en su lugar.",
+      "needsAuthTitle": "Dirección de identidad no configurada",
+      "needsAuthDescription": "Configura la dirección de identidad en Ajustes → Servicios de comunidad antes de iniciar sesión en el equipo local.",
+      "openCommunitySettings": "Abrir Servicios de comunidad",
+      "healthError": "Último error: {{detail}}",
+      "notSignedIn": "Sin sesión",
+      "expires": "La sesión caduca"
+    }
   },
   "integrations": {
     "title": "Integraciones",
@@ -3052,7 +3098,27 @@
     "localRelayProtocol": "El relay respondió algo que esta versión no puede leer.",
     "localRelayNoHost": "Aún no hay ningún host registrado en el relay.",
     "localRemoteSessionRefused": "El relay rechazó la solicitud de sesión.",
-    "localRemoteRequiresSync": "Una sesión remota autoalojada necesita sincronización en la nube para este perfil."
+    "localRemoteRequiresSync": "Una sesión remota autoalojada necesita sincronización en la nube para este perfil.",
+    "teamConflict": "El cambio entra en conflicto con el estado actual del equipo. Actualiza e inténtalo de nuevo.",
+    "teamOwnerOnly": "Solo el propietario del equipo puede hacerlo.",
+    "authRequired": "Inicia sesión de nuevo para continuar.",
+    "authInvalidToken": "Tu sesión ya no es válida. Inicia sesión de nuevo.",
+    "authInvalidCredentials": "El correo o la contraseña son incorrectos.",
+    "authRefreshInvalid": "Tu sesión ha caducado. Inicia sesión de nuevo.",
+    "refreshReplayed": "Esta sesión ya se renovó en otro lugar. Inicia sesión de nuevo.",
+    "rateLimited": "Demasiados intentos. Espera un momento e inténtalo de nuevo.",
+    "emailTaken": "Ese correo ya está registrado.",
+    "inviteInvalid": "Esta invitación no es válida o ha caducado.",
+    "alreadyBootstrapped": "Este servicio ya tiene un propietario. Inicia sesión en su lugar.",
+    "bootstrapForbidden": "Este servicio no permite la configuración.",
+    "bootstrapRequiresToken": "Se necesita un token de configuración para crear el primer equipo.",
+    "validationError": "Algunos datos introducidos no son válidos.",
+    "serviceUnavailable": "El servicio no está disponible temporalmente. Inténtalo de nuevo en un momento.",
+    "localTeamNotConfigured": "No hay ningún servicio de equipo local configurado para esta instalación.",
+    "localTeamNotLoggedIn": "Inicia sesión primero en el servicio de equipo local.",
+    "localTeamUnreachable": "No se puede contactar con el servicio de equipo local.",
+    "localTeamLogoutRequired": "Cierra la sesión de la cuenta de equipo local antes de guardar un token de sincronización compartido.",
+    "localTeamNotReady": "El servicio de identidad local aún no está listo."
   },
   "rail": {
     "profiles": "Perfiles",
@@ -3201,6 +3267,10 @@
       "backup": "Guarda una copia cifrada de tus perfiles en la nube",
       "team": "Comparte perfiles con tu equipo",
       "remote": "Ejecuta perfiles en la nube y mantén sus cookies activas con Cookie Bot"
+    },
+    "localTeam": {
+      "title": "Cuenta de equipo local",
+      "description": "Esta instalación tiene iniciada sesión en su propio servicio de equipo."
     }
   },
   "shortcutsPage": {
@@ -5300,7 +5370,8 @@
       "statusUpdate": "cambió el estado {{target}}",
       "statusDelete": "eliminó el estado {{target}}",
       "other": "hizo {{action}} en {{target}}",
-      "memberAccessChange": "cambió el acceso de {{target}}"
+      "memberAccessChange": "cambió el acceso de {{target}}",
+      "memberLogin": "inició sesión en el equipo"
     },
     "fields": {
       "name": "Nombre",
@@ -5346,7 +5417,8 @@
       "extension": "Extensiones",
       "template": "Plantillas",
       "status": "Estados",
-      "member": "Miembros"
+      "member": "Miembros",
+      "invitation": "Invitaciones"
     },
     "periods": {
       "1": "Últimas 24 horas",
@@ -5665,7 +5737,8 @@
       "relayHosts": "{{count}} hosts disponibles",
       "relayHostsUnknown": "Número de hosts no disponible",
       "relayPairingField": "emparejamiento del relay",
-      "relayHealthOk": "Relay accesible"
+      "relayHealthOk": "Relay accesible",
+      "localTeamLoginField": "inicio de sesión del equipo local"
     },
     "local": {
       "cookieBot": "Local Cookie Bot",

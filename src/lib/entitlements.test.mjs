@@ -3,10 +3,14 @@ import test from "node:test";
 import {
   canUseCookieBot,
   canUseScheduledAutomation,
+  canUseTeamEncryption,
+  canViewTeamActivity,
   getEntitlements,
   hasAgentAccess,
   hasAgentIntegrations,
   isCommunityMode,
+  isTeamLauncher,
+  isTeamOwner,
   setCommunityMode,
 } from "./entitlements.ts";
 
@@ -151,4 +155,93 @@ test("community mode off returns the upstream signed-out set exactly", () => {
     requestsPerHour: 0,
     remoteBrowserHours: 0,
   });
+});
+
+const localTeam = (role, overrides = {}) => ({
+  userId: "lu1",
+  email: "local@example.com",
+  name: "Local",
+  teamId: "lt1",
+  teamName: "Local Team",
+  teamRole: role,
+  groupIds: null,
+  isOwner: role === "owner",
+  ...overrides,
+});
+
+test("a local team seat ORs the official role gates", () => {
+  setCommunityMode(true);
+  assert.equal(isTeamOwner(null), false);
+  assert.equal(isTeamOwner(null, localTeam("owner")), true);
+  assert.equal(isTeamOwner(null, localTeam("admin")), false);
+  assert.equal(isTeamOwner(null, localTeam("owner", { teamId: "" })), false);
+
+  assert.equal(isTeamLauncher(null), false);
+  assert.equal(isTeamLauncher(null, localTeam("launcher")), true);
+  assert.equal(isTeamLauncher(null, localTeam("member")), false);
+  assert.equal(
+    isTeamLauncher(null, localTeam("launcher", { teamId: "" })),
+    false,
+  );
+
+  assert.equal(canViewTeamActivity(null), false);
+  assert.equal(canViewTeamActivity(null, localTeam("owner")), true);
+  assert.equal(canViewTeamActivity(null, localTeam("admin")), true);
+  assert.equal(canViewTeamActivity(null, localTeam("member")), false);
+  assert.equal(canViewTeamActivity(null, localTeam("launcher")), false);
+});
+
+test("the official gates keep their existing answers with a local team present", () => {
+  setCommunityMode(false);
+  const proMember = user({ teamId: "t1", teamRole: "member" });
+  assert.equal(canUseTeamEncryption(proMember), true);
+  assert.equal(canUseTeamEncryption(proMember, localTeam("member")), true);
+  const teamEntitlements = {
+    active: true,
+    browserAutomation: true,
+    crossOsFingerprints: true,
+    cloudBackup: true,
+    teamCollaboration: true,
+    cookieBot: true,
+    remoteInteractive: true,
+    remoteControl: true,
+    scheduledAutomation: true,
+    agent: false,
+    profileLimit: 50,
+    requestsPerHour: 100,
+    remoteBrowserHours: 0,
+  };
+  const teamOwner = user({
+    plan: "free",
+    effectivePlan: "team",
+    teamId: "t1",
+    teamRole: "owner",
+    entitlements: teamEntitlements,
+  });
+  const teamAdmin = user({
+    plan: "free",
+    effectivePlan: "team",
+    teamId: "t1",
+    teamRole: "admin",
+    entitlements: teamEntitlements,
+  });
+  assert.equal(isTeamOwner(teamOwner), true);
+  assert.equal(isTeamOwner(teamAdmin), false);
+  assert.equal(canViewTeamActivity(teamOwner), true);
+  assert.equal(canViewTeamActivity(teamAdmin), true);
+  assert.equal(canUseTeamEncryption(teamOwner), true);
+  assert.equal(canUseTeamEncryption(teamAdmin), false);
+});
+
+test("encryption is owner-only on a local team", () => {
+  setCommunityMode(true);
+  assert.equal(canUseTeamEncryption(null), true);
+  assert.equal(canUseTeamEncryption(null, localTeam("owner")), true);
+  assert.equal(canUseTeamEncryption(null, localTeam("admin")), false);
+  assert.equal(canUseTeamEncryption(null, localTeam("member")), false);
+  assert.equal(canUseTeamEncryption(null, localTeam("launcher")), false);
+  assert.equal(
+    canUseTeamEncryption(null, localTeam("owner", { teamId: "" })),
+    true,
+  );
 });

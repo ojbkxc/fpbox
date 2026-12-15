@@ -76,6 +76,7 @@ import { ScrollStrip } from "@/components/ui/scroll-strip";
 import { StatusLight } from "@/components/ui/settings-panel";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { useCommercialTrial } from "@/hooks/use-commercial-trial";
+import { useCommunityIdentity } from "@/hooks/use-community-identity";
 import { useInterfaceZoom } from "@/hooks/use-interface-zoom";
 import { useLanguage } from "@/hooks/use-language";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
@@ -83,7 +84,8 @@ import type { PermissionType } from "@/hooks/use-permissions";
 import { usePermissions } from "@/hooks/use-permissions";
 import type { SupportedLanguage } from "@/i18n";
 import { translateBackendError } from "@/lib/backend-errors";
-import { effectivePlanOf } from "@/lib/entitlements";
+import { activeLocalTeam } from "@/lib/community-identity";
+import { canUseTeamEncryption, effectivePlanOf } from "@/lib/entitlements";
 import { INTERFACE_ZOOM_STEPS } from "@/lib/interface-zoom";
 import {
   MOTION_DURATION,
@@ -278,11 +280,11 @@ export function SettingsDialog({
   const isLinux = currentOS === "linux";
   const { trialStatus } = useCommercialTrial();
   const { user: cloudUser, communityMode } = useCloudAuth();
-  // Encryption is available to everyone except team members who aren't owners
-  const canUseEncryption =
-    cloudUser == null ||
-    effectivePlanOf(cloudUser) !== "team" ||
-    cloudUser.teamRole === "owner";
+  const localStatus = useCommunityIdentity();
+  const localTeam = activeLocalTeam(localStatus);
+  // Encryption is available to everyone except team members who aren't owners,
+  // and only to the owner of a local team (the backend's TEAM_OWNER_ONLY).
+  const canUseEncryption = canUseTeamEncryption(cloudUser, localTeam);
   const {
     currentLanguage,
     changeLanguage,

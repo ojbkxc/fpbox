@@ -180,9 +180,31 @@ export function AccountSyncServer({
     [source, restartSync, t],
   );
 
-  if (!source || (!paid && options.length < 2)) return null;
+  if (!source) return null;
 
   const active = source.active ?? "cloud";
+  if (active === "local_identity") {
+    return (
+      <div
+        data-slot="account-sync-source"
+        className="flex flex-col gap-2 border-t border-foreground/8 pt-3"
+      >
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="text-xs text-muted-foreground">
+            {t("account.ownServer.label")}
+          </span>
+          <span className="text-xs font-medium">
+            {t("community.local.team")}
+          </span>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {t("sync.teamLocal.connected")}
+        </p>
+      </div>
+    );
+  }
+  if (!paid && options.length < 2) return null;
+
   const probeTone = {
     unknown: "muted",
     testing: "muted",

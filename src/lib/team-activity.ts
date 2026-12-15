@@ -20,6 +20,7 @@ export interface TeamActivityPage {
 const ACTION_KEYS: Record<string, string> = {
   "member.invite": "memberInvite",
   "member.join": "memberJoin",
+  "member.login": "memberLogin",
   "member.remove": "memberRemove",
   "member.role_change": "memberRoleChange",
   "member.access_change": "memberAccessChange",
@@ -144,6 +145,7 @@ export const ACTIVITY_TARGET_TYPES = [
   "template",
   "status",
   "member",
+  "invitation",
 ] as const;
 
 /** How far back the log reads, in days, or every entry. */

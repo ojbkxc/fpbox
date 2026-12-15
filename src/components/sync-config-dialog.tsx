@@ -22,6 +22,7 @@ import {
 import { FOCUS_RING } from "@/components/ui/focus-ring";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { LocalBadge } from "@/components/ui/local-badge";
 import { ProBadge } from "@/components/ui/pro-badge";
 import {
   Tooltip,
@@ -29,7 +30,24 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
-import { translateBackendError } from "@/lib/backend-errors";
+import {
+  localIdentityAcceptInvite,
+  localIdentityBootstrap,
+  localIdentityLogin,
+  localIdentityLogout,
+  localIdentityRefresh,
+  localIdentityTest,
+  useCommunityIdentity,
+} from "@/hooks/use-community-identity";
+import { useLocalCapabilities } from "@/hooks/use-local-capabilities";
+import {
+  isBackendErrorCode,
+  translateBackendError,
+} from "@/lib/backend-errors";
+import {
+  type LocalIdentityTest,
+  localIdentityLoggedIn,
+} from "@/lib/community-identity";
 import { effectivePlanOf, isCommunityMode } from "@/lib/entitlements";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import { cn } from "@/lib/utils";
@@ -48,6 +66,8 @@ interface SyncConfigDialogProps {
    * dialogs (e.g. the profile selector triggered by deep links).
    */
   onLoginStarted?: () => void;
+  /** Opens Settings at Community services for an install with no auth_url. */
+  onOpenSettings?: () => void;
 }
 
 interface ProxyUsage {
@@ -62,6 +82,7 @@ export function SyncConfigDialog({
   isOpen,
   onClose,
   onLoginStarted,
+  onOpenSettings,
 }: SyncConfigDialogProps) {
   const { t } = useTranslation();
 
@@ -80,6 +101,33 @@ export function SyncConfigDialog({
     isLoading: isCloudLoading,
     logout,
   } = useCloudAuth();
+  const localStatus = useCommunityIdentity();
+  const capabilities = useLocalCapabilities();
+  const localLoggedIn = localIdentityLoggedIn(localStatus);
+  const localPlaneActive =
+    !isLoggedIn && capabilities.active && capabilities.team.state !== "off";
+  const localNeedsAuth =
+    localPlaneActive &&
+    capabilities.team.state === "needsSetup" &&
+    capabilities.team.missing.includes("authUrl");
+
+  // Local team form state
+  const [localMode, setLocalMode] = useState<"login" | "bootstrap" | "invite">(
+    "login",
+  );
+  const [localEmail, setLocalEmail] = useState("");
+  const [localPassword, setLocalPassword] = useState("");
+  const [localName, setLocalName] = useState("");
+  const [localTeamName, setLocalTeamName] = useState("");
+  const [localSetupToken, setLocalSetupToken] = useState("");
+  const [localInviteToken, setLocalInviteToken] = useState("");
+  const [localDeviceName, setLocalDeviceName] = useState("");
+  const [localBusy, setLocalBusy] = useState<
+    "login" | "bootstrap" | "invite" | "logout" | "refresh" | "test" | null
+  >(null);
+  const [localError, setLocalError] = useState<string | null>(null);
+  const [localNotice, setLocalNotice] = useState<string | null>(null);
+  const [localTest, setLocalTest] = useState<LocalIdentityTest | null>(null);
 
   const [activeTab, setActiveTab] = useState<string>("cloud");
   const [syncSource, setSyncSource] = useState<SyncSourceState | null>(null);
@@ -152,6 +200,9 @@ export function SyncConfigDialog({
   useEffect(() => {
     if (isOpen) {
       setConnectionStatus("unknown");
+      setLocalError(null);
+      setLocalNotice(null);
+      setLocalTest(null);
       void loadSettings();
       void invoke<SyncSourceState>("get_sync_source")
         .then(setSyncSource)
@@ -293,6 +344,153 @@ export function SyncConfigDialog({
     }
   }, [logout, t]);
 
+  const restartSyncService = useCallback(async () => {
+    try {
+      await invoke("restart_sync_service");
+    } catch (e) {
+      console.error("Failed to restart sync service:", e);
+    }
+  }, []);
+
+  const handleLocalLogin = useCallback(async () => {
+    const email = localEmail.trim();
+    if (!email || !localPassword) return;
+    setLocalBusy("login");
+    setLocalError(null);
+    setLocalNotice(null);
+    try {
+      await localIdentityLogin(
+        email,
+        localPassword,
+        localDeviceName.trim() || undefined,
+      );
+      await restartSyncService();
+      setLocalPassword("");
+      showSuccessToast(t("sync.teamLocal.loginSuccess"));
+    } catch (error) {
+      setLocalError(translateBackendError(t, error));
+    } finally {
+      setLocalBusy(null);
+    }
+  }, [localEmail, localPassword, localDeviceName, restartSyncService, t]);
+
+  const handleLocalBootstrap = useCallback(async () => {
+    const email = localEmail.trim();
+    if (!email || !localPassword) return;
+    setLocalBusy("bootstrap");
+    setLocalError(null);
+    setLocalNotice(null);
+    try {
+      await localIdentityBootstrap(email, localPassword, {
+        name: localName.trim() || undefined,
+        teamName: localTeamName.trim() || undefined,
+        setupToken: localSetupToken.trim() || undefined,
+        deviceName: localDeviceName.trim() || undefined,
+      });
+      await restartSyncService();
+      setLocalPassword("");
+      showSuccessToast(t("sync.teamLocal.loginSuccess"));
+    } catch (error) {
+      if (isBackendErrorCode(error, "ALREADY_BOOTSTRAPPED")) {
+        setLocalMode("login");
+        setLocalNotice(t("sync.teamLocal.switchedToLogin"));
+        return;
+      }
+      setLocalError(translateBackendError(t, error));
+    } finally {
+      setLocalBusy(null);
+    }
+  }, [
+    localEmail,
+    localPassword,
+    localName,
+    localTeamName,
+    localSetupToken,
+    localDeviceName,
+    restartSyncService,
+    t,
+  ]);
+
+  const handleLocalAcceptInvite = useCallback(async () => {
+    const email = localEmail.trim();
+    const inviteToken = localInviteToken.trim();
+    if (!inviteToken || !email || !localPassword) return;
+    setLocalBusy("invite");
+    setLocalError(null);
+    setLocalNotice(null);
+    try {
+      await localIdentityAcceptInvite(inviteToken, email, localPassword, {
+        name: localName.trim() || undefined,
+        deviceName: localDeviceName.trim() || undefined,
+      });
+      await restartSyncService();
+      setLocalPassword("");
+      showSuccessToast(t("sync.teamLocal.loginSuccess"));
+    } catch (error) {
+      setLocalError(translateBackendError(t, error));
+    } finally {
+      setLocalBusy(null);
+    }
+  }, [
+    localInviteToken,
+    localEmail,
+    localPassword,
+    localName,
+    localDeviceName,
+    restartSyncService,
+    t,
+  ]);
+
+  const handleLocalRefresh = useCallback(async () => {
+    setLocalBusy("refresh");
+    setLocalError(null);
+    try {
+      await localIdentityRefresh();
+      showSuccessToast(t("sync.teamLocal.refreshed"));
+    } catch (error) {
+      setLocalError(translateBackendError(t, error));
+    } finally {
+      setLocalBusy(null);
+    }
+  }, [t]);
+
+  const handleLocalLogout = useCallback(async () => {
+    setLocalBusy("logout");
+    setLocalError(null);
+    try {
+      await localIdentityLogout();
+      await restartSyncService();
+      setLocalTest(null);
+      setLocalPassword("");
+      showSuccessToast(t("sync.teamLocal.logoutSuccess"));
+    } catch (error) {
+      setLocalError(translateBackendError(t, error));
+    } finally {
+      setLocalBusy(null);
+    }
+  }, [restartSyncService, t]);
+
+  const handleLocalTest = useCallback(async () => {
+    setLocalBusy("test");
+    setLocalError(null);
+    try {
+      setLocalTest(await localIdentityTest());
+    } catch (error) {
+      setLocalError(translateBackendError(t, error));
+    } finally {
+      setLocalBusy(null);
+    }
+  }, [t]);
+
+  const localRoleLabel =
+    localStatus.user?.teamRole === "owner"
+      ? t("sync.team.roleOwner")
+      : localStatus.user?.teamRole === "admin"
+        ? t("sync.team.roleAdmin")
+        : localStatus.user?.teamRole === "launcher"
+          ? t("sync.team.roleLauncher")
+          : t("sync.team.roleMember");
+
   const cloudBlocked = !isLoggedIn && hasConfig;
   const selfHostedBlocked = isLoggedIn;
   const activeSource = syncSource?.active ?? "cloud";
@@ -402,6 +600,456 @@ export function SyncConfigDialog({
                 {t("sync.cloud.logout")}
               </Button>
             </div>
+          </div>
+        ) : localLoggedIn && localStatus.user ? (
+          <div className="grid gap-4 py-4" data-slot="sync-local-team">
+            <div className="flex items-center gap-2 text-sm">
+              <div className="size-2 rounded-full bg-success" />
+              {t("sync.teamLocal.connected")}
+              <LocalBadge className="ml-auto" />
+            </div>
+
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">
+                  {t("sync.teamLocal.email")}
+                </span>
+                <span className="truncate">{localStatus.user.email}</span>
+              </div>
+              {localStatus.user.name && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">
+                    {t("sync.teamLocal.user")}
+                  </span>
+                  <span className="truncate">{localStatus.user.name}</span>
+                </div>
+              )}
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">
+                  {t("sync.teamLocal.team")}
+                </span>
+                <span className="truncate">{localStatus.user.teamName}</span>
+              </div>
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">
+                  {t("sync.teamLocal.role")}
+                </span>
+                <span>{localRoleLabel}</span>
+              </div>
+              {localStatus.baseUrl && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">
+                    {t("sync.teamLocal.server")}
+                  </span>
+                  <span className="truncate">{localStatus.baseUrl}</span>
+                </div>
+              )}
+              {localStatus.expiresAt && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">
+                    {t("sync.teamLocal.expires")}
+                  </span>
+                  <span>
+                    {new Date(localStatus.expiresAt * 1000).toLocaleString()}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {localStatus.health?.lastError && (
+              <p className="text-xs text-destructive-text">
+                {t("sync.teamLocal.healthError", {
+                  detail: translateBackendError(
+                    t,
+                    localStatus.health.lastError,
+                  ),
+                })}
+              </p>
+            )}
+            {localError && (
+              <p className="text-sm text-destructive-text">{localError}</p>
+            )}
+            {localTest && (
+              <p
+                data-slot="sync-local-test"
+                className={
+                  localTest.reachable && localTest.authorized !== false
+                    ? "text-xs text-muted-foreground"
+                    : "text-xs text-destructive-text"
+                }
+              >
+                {localTest.reachable && localTest.authorized !== false
+                  ? t("sync.teamLocal.testOk", {
+                      status:
+                        localTest.authorized === true
+                          ? "OK"
+                          : t("sync.teamLocal.testStatusUnknown"),
+                      ms: localTest.ms,
+                    })
+                  : t("sync.teamLocal.testFailed", {
+                      detail: localTest.error
+                        ? translateBackendError(t, localTest.error)
+                        : t("sync.teamLocal.testStatusUnknown"),
+                    })}
+              </p>
+            )}
+
+            <div className="flex flex-wrap gap-2 pt-2">
+              <LoadingButton
+                variant="outline"
+                className="flex-1"
+                isLoading={localBusy === "test"}
+                disabled={localBusy !== null}
+                onClick={() => {
+                  void handleLocalTest();
+                }}
+              >
+                {t("sync.teamLocal.test")}
+              </LoadingButton>
+              <LoadingButton
+                variant="outline"
+                className="flex-1"
+                isLoading={localBusy === "refresh"}
+                disabled={localBusy !== null}
+                onClick={() => {
+                  void handleLocalRefresh();
+                }}
+              >
+                {t("sync.teamLocal.refresh")}
+              </LoadingButton>
+              <LoadingButton
+                variant="outline"
+                className="flex-1"
+                isLoading={localBusy === "logout"}
+                disabled={localBusy !== null}
+                onClick={() => {
+                  void handleLocalLogout();
+                }}
+              >
+                {t("sync.teamLocal.logout")}
+              </LoadingButton>
+            </div>
+          </div>
+        ) : localNeedsAuth ? (
+          <div className="grid gap-4 py-4" data-slot="sync-local-needs-auth">
+            <p className="text-sm font-medium">
+              {t("sync.teamLocal.needsAuthTitle")}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {t("sync.teamLocal.needsAuthDescription")}
+            </p>
+            {onOpenSettings && (
+              <Button onClick={onOpenSettings} className="w-full">
+                {t("sync.teamLocal.openCommunitySettings")}
+              </Button>
+            )}
+          </div>
+        ) : localPlaneActive ? (
+          <div className="py-4" data-slot="sync-local-login">
+            <AnimatedTabs
+              value={localMode}
+              onValueChange={(value) => {
+                setLocalMode(value as "login" | "bootstrap" | "invite");
+                setLocalError(null);
+                setLocalNotice(null);
+              }}
+            >
+              <AnimatedTabsList className="flex w-full">
+                <AnimatedTabsTrigger value="login" className="flex-1">
+                  {t("sync.teamLocal.tabLogin")}
+                </AnimatedTabsTrigger>
+                <AnimatedTabsTrigger value="bootstrap" className="flex-1">
+                  {t("sync.teamLocal.tabBootstrap")}
+                </AnimatedTabsTrigger>
+                <AnimatedTabsTrigger value="invite" className="flex-1">
+                  {t("sync.teamLocal.tabInvite")}
+                </AnimatedTabsTrigger>
+              </AnimatedTabsList>
+
+              <AnimatedTabsContent value="login">
+                <div className="grid gap-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="local-email">
+                      {t("sync.teamLocal.email")}
+                    </Label>
+                    <Input
+                      id="local-email"
+                      type="email"
+                      placeholder={t("sync.teamLocal.emailPlaceholder")}
+                      value={localEmail}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalEmail(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-password">
+                      {t("sync.teamLocal.password")}
+                    </Label>
+                    <Input
+                      id="local-password"
+                      type="password"
+                      placeholder={t("sync.teamLocal.passwordPlaceholder")}
+                      value={localPassword}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalPassword(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-device-name">
+                      {t("sync.teamLocal.deviceName")}
+                    </Label>
+                    <Input
+                      id="local-device-name"
+                      placeholder={t("sync.teamLocal.deviceNamePlaceholder")}
+                      value={localDeviceName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalDeviceName(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <LoadingButton
+                    onClick={() => {
+                      void handleLocalLogin();
+                    }}
+                    isLoading={localBusy === "login"}
+                    disabled={
+                      localBusy !== null || !localEmail.trim() || !localPassword
+                    }
+                    className="w-full"
+                  >
+                    {localBusy === "login"
+                      ? t("sync.teamLocal.working")
+                      : t("sync.teamLocal.login")}
+                  </LoadingButton>
+                </div>
+              </AnimatedTabsContent>
+
+              <AnimatedTabsContent value="bootstrap">
+                <div className="grid gap-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="local-bootstrap-email">
+                      {t("sync.teamLocal.email")}
+                    </Label>
+                    <Input
+                      id="local-bootstrap-email"
+                      type="email"
+                      placeholder={t("sync.teamLocal.emailPlaceholder")}
+                      value={localEmail}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalEmail(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-bootstrap-password">
+                      {t("sync.teamLocal.password")}
+                    </Label>
+                    <Input
+                      id="local-bootstrap-password"
+                      type="password"
+                      placeholder={t("sync.teamLocal.passwordPlaceholder")}
+                      value={localPassword}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalPassword(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-bootstrap-name">
+                      {t("sync.teamLocal.name")}
+                    </Label>
+                    <Input
+                      id="local-bootstrap-name"
+                      placeholder={t("sync.teamLocal.namePlaceholder")}
+                      value={localName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalName(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-bootstrap-team-name">
+                      {t("sync.teamLocal.teamName")}
+                    </Label>
+                    <Input
+                      id="local-bootstrap-team-name"
+                      placeholder={t("sync.teamLocal.teamNamePlaceholder")}
+                      value={localTeamName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalTeamName(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-bootstrap-setup-token">
+                      {t("sync.teamLocal.setupToken")}
+                    </Label>
+                    <Input
+                      id="local-bootstrap-setup-token"
+                      placeholder={t("sync.teamLocal.setupTokenPlaceholder")}
+                      value={localSetupToken}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalSetupToken(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-bootstrap-device-name">
+                      {t("sync.teamLocal.deviceName")}
+                    </Label>
+                    <Input
+                      id="local-bootstrap-device-name"
+                      placeholder={t("sync.teamLocal.deviceNamePlaceholder")}
+                      value={localDeviceName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalDeviceName(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <LoadingButton
+                    onClick={() => {
+                      void handleLocalBootstrap();
+                    }}
+                    isLoading={localBusy === "bootstrap"}
+                    disabled={
+                      localBusy !== null || !localEmail.trim() || !localPassword
+                    }
+                    className="w-full"
+                  >
+                    {localBusy === "bootstrap"
+                      ? t("sync.teamLocal.working")
+                      : t("sync.teamLocal.bootstrap")}
+                  </LoadingButton>
+                </div>
+              </AnimatedTabsContent>
+
+              <AnimatedTabsContent value="invite">
+                <div className="grid gap-4 py-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="local-invite-token">
+                      {t("sync.teamLocal.inviteToken")}
+                    </Label>
+                    <Input
+                      id="local-invite-token"
+                      placeholder={t("sync.teamLocal.inviteTokenPlaceholder")}
+                      value={localInviteToken}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalInviteToken(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-invite-email">
+                      {t("sync.teamLocal.email")}
+                    </Label>
+                    <Input
+                      id="local-invite-email"
+                      type="email"
+                      placeholder={t("sync.teamLocal.emailPlaceholder")}
+                      value={localEmail}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalEmail(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-invite-password">
+                      {t("sync.teamLocal.password")}
+                    </Label>
+                    <Input
+                      id="local-invite-password"
+                      type="password"
+                      placeholder={t("sync.teamLocal.passwordPlaceholder")}
+                      value={localPassword}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalPassword(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-invite-name">
+                      {t("sync.teamLocal.name")}
+                    </Label>
+                    <Input
+                      id="local-invite-name"
+                      placeholder={t("sync.teamLocal.namePlaceholder")}
+                      value={localName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalName(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="local-invite-device-name">
+                      {t("sync.teamLocal.deviceName")}
+                    </Label>
+                    <Input
+                      id="local-invite-device-name"
+                      placeholder={t("sync.teamLocal.deviceNamePlaceholder")}
+                      value={localDeviceName}
+                      autoComplete="off"
+                      spellCheck={false}
+                      onChange={(e) => {
+                        setLocalDeviceName(e.target.value);
+                      }}
+                    />
+                  </div>
+                  <LoadingButton
+                    onClick={() => {
+                      void handleLocalAcceptInvite();
+                    }}
+                    isLoading={localBusy === "invite"}
+                    disabled={
+                      localBusy !== null ||
+                      !localInviteToken.trim() ||
+                      !localEmail.trim() ||
+                      !localPassword
+                    }
+                    className="w-full"
+                  >
+                    {localBusy === "invite"
+                      ? t("sync.teamLocal.working")
+                      : t("sync.teamLocal.acceptInvite")}
+                  </LoadingButton>
+                </div>
+              </AnimatedTabsContent>
+            </AnimatedTabs>
+            {localNotice && (
+              <p className="mt-2 text-sm text-muted-foreground">
+                {localNotice}
+              </p>
+            )}
+            {localError && (
+              <p className="mt-2 text-sm text-destructive-text">{localError}</p>
+            )}
           </div>
         ) : (
           <AnimatedTabs value={activeTab} onValueChange={setActiveTab}>

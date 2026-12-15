@@ -1,6 +1,14 @@
 import type { CloudUser, Entitlements } from "@/types";
+import type { LocalTeamIdentity } from "./community-identity";
 
 const DEFAULT_REQUESTS_PER_HOUR = 100;
+
+/** A local team seat the backend has signed this install in to. */
+function hasLocalTeam(
+  team: LocalTeamIdentity | null | undefined,
+): team is LocalTeamIdentity {
+  return Boolean(team?.teamId && team?.teamRole);
+}
 
 interface Capabilities {
   browserAutomation: boolean;
@@ -258,11 +266,15 @@ export function canUseRemoteControl(
  * Only a team owner sees per-member attribution. An admin can change team
  * settings but the pooled spend is the owner's bill.
  */
-export function isTeamOwner(user: CloudUser | null | undefined): boolean {
+export function isTeamOwner(
+  user: CloudUser | null | undefined,
+  localTeam?: LocalTeamIdentity | null,
+): boolean {
   return (
-    getEntitlements(user).teamCollaboration &&
-    user?.teamRole === "owner" &&
-    Boolean(user.teamId)
+    (getEntitlements(user).teamCollaboration &&
+      user?.teamRole === "owner" &&
+      Boolean(user.teamId)) ||
+    (hasLocalTeam(localTeam) && localTeam.teamRole === "owner")
   );
 }
 
@@ -270,17 +282,45 @@ export function isTeamOwner(user: CloudUser | null | undefined): boolean {
  * A team seat that may open the team's profiles and keep what a session
  * changes, but not change the team's profiles, proxies or groups.
  */
-export function isTeamLauncher(user: CloudUser | null | undefined): boolean {
-  return Boolean(user?.teamId) && user?.teamRole === "launcher";
+export function isTeamLauncher(
+  user: CloudUser | null | undefined,
+  localTeam?: LocalTeamIdentity | null,
+): boolean {
+  return (
+    (Boolean(user?.teamId) && user?.teamRole === "launcher") ||
+    (hasLocalTeam(localTeam) && localTeam.teamRole === "launcher")
+  );
 }
 
 /** Owners and admins read the team's activity log. The cloud checks again. */
 export function canViewTeamActivity(
   user: CloudUser | null | undefined,
+  localTeam?: LocalTeamIdentity | null,
 ): boolean {
   return (
-    getEntitlements(user).teamCollaboration &&
-    Boolean(user?.teamId) &&
-    (user?.teamRole === "owner" || user?.teamRole === "admin")
+    (getEntitlements(user).teamCollaboration &&
+      Boolean(user?.teamId) &&
+      (user?.teamRole === "owner" || user?.teamRole === "admin")) ||
+    (hasLocalTeam(localTeam) &&
+      (localTeam.teamRole === "owner" || localTeam.teamRole === "admin"))
   );
+}
+
+/**
+ * Whether this account may turn on end-to-end encryption. The official rule
+ * is unchanged: a team plan's non-owner member cannot. A local team mirrors
+ * the backend's own owner check (`TEAM_OWNER_ONLY`): only its owner can.
+ * Official sign-in takes priority because the local plane is dormant then.
+ */
+export function canUseTeamEncryption(
+  user: CloudUser | null | undefined,
+  localTeam?: LocalTeamIdentity | null,
+): boolean {
+  if (user) {
+    return effectivePlanOf(user) !== "team" || user.teamRole === "owner";
+  }
+  if (hasLocalTeam(localTeam)) {
+    return localTeam.teamRole === "owner";
+  }
+  return true;
 }

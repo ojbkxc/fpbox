@@ -99,12 +99,16 @@ const DEGRADED_ERROR_KEYS: Record<string, string> = {
   LOCAL_RELAY_NO_HOST: "backendErrors.localRelayNoHost",
   LOCAL_RELAY_UNAUTHORIZED: "backendErrors.localRelayUnauthorized",
   LOCAL_RELAY_UNREACHABLE: "backendErrors.localRelayUnreachable",
+  LOCAL_TEAM_NOT_CONFIGURED: "backendErrors.localTeamNotConfigured",
+  LOCAL_TEAM_NOT_LOGGED_IN: "backendErrors.localTeamNotLoggedIn",
+  LOCAL_TEAM_UNREACHABLE: "backendErrors.localTeamUnreachable",
+  LOCAL_TEAM_NOT_READY: "backendErrors.localTeamNotReady",
 };
 
 /**
  * Readable names for the fields a local capability can report missing. Only
- * the relay names are translated; every other wave's tokens stay verbatim, as
- * they always have.
+ * the relay and identity names are translated; every other wave's tokens stay
+ * verbatim, as they always have.
  */
 function missingFieldLabel(t: TFunction, field: string): string {
   switch (field) {
@@ -112,6 +116,10 @@ function missingFieldLabel(t: TFunction, field: string): string {
       return t("community.services.relayUrl");
     case "relayPairing":
       return t("community.services.relayPairingField");
+    case "authUrl":
+      return t("community.services.authUrl");
+    case "localLogin":
+      return t("community.services.localTeamLoginField");
     default:
       return field;
   }
