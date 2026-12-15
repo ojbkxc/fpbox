@@ -112,10 +112,12 @@ fn initial_sync_plan(target_exists: bool, enabled_profiles: usize) -> InitialSyn
   }
 }
 
-/// Whether any sync target exists: a signed-in account or a self-hosted
-/// server. The same two paths `SyncEngine::create_from_settings` takes.
+/// Whether any sync target exists: a signed-in account, a signed-in local
+/// identity session or a self-hosted server. The same paths
+/// `SyncEngine::create_from_settings` takes.
 async fn sync_target_exists() -> bool {
   crate::cloud_auth::CLOUD_AUTH.is_logged_in().await
+    || crate::community_identity::logged_in_now()
     || crate::settings_manager::SettingsManager::instance()
       .load_settings()
       .is_ok_and(|settings| settings.sync_server_url.is_some())

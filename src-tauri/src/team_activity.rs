@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 
 use crate::cloud_auth::CloudUser;
 use crate::cloud_errors::FailureCodes;
-use crate::community_identity::LocalUser;
+use crate::community_identity::{LocalUser, TeamRoute};
 use crate::log_streak::Streak;
 
 /// The cloud's limits: events per report, and the longest id and name.
@@ -113,6 +113,49 @@ pub fn fields(fields: &[&str]) -> Option<Value> {
   (!fields.is_empty()).then(|| json!({ "fields": fields }))
 }
 
+async fn send_batch(batch: &[Value]) -> Result<(), crate::cloud_errors::BackendFailure> {
+  let route = crate::community_identity::current_route()
+    .map_err(|error| crate::community_identity::api::envelope_failure(&error))?;
+  match route {
+    TeamRoute::Official => {
+      let url = format!("{}/api/teams/activity", crate::cloud_auth::CLOUD_API_URL);
+      crate::cloud_api::call::<Option<Value>>(
+        reqwest::Method::POST,
+        url,
+        Some(json!({ "events": batch })),
+        ACTIVITY_CODES,
+      )
+      .await
+      .map(|_| ())
+    }
+    TeamRoute::Local { base } => crate::community_identity::api::local_json::<Value>(
+      &base,
+      reqwest::Method::POST,
+      "/v1/team/activity",
+      Some(json!({ "events": batch })),
+      ACTIVITY_CODES,
+    )
+    .await
+    .map(|_| ()),
+  }
+}
+
+/// Sending this batch again changes nothing: a refusal, or a session that is
+/// no longer signed in to a local identity service.
+fn batch_is_final(err: &crate::cloud_errors::BackendFailure) -> bool {
+  err.status == 400
+    || err.status == 403
+    || matches!(
+      err.code.as_str(),
+      "LOCAL_TEAM_NOT_LOGGED_IN"
+        | "LOCAL_TEAM_NOT_CONFIGURED"
+        | "AUTH_REFRESH_INVALID"
+        | "REFRESH_REPLAYED"
+        | "AUTH_INVALID_TOKEN"
+        | "TEAM_ACCESS_FORBIDDEN"
+    )
+}
+
 async fn flush() {
   tokio::time::sleep(SETTLE).await;
   let mut attempts = 0u8;
@@ -132,21 +175,14 @@ async fn flush() {
       continue;
     }
     let count = batch.len();
-    let url = format!("{}/api/teams/activity", crate::cloud_auth::CLOUD_API_URL);
-    let sent = crate::cloud_api::call::<Option<Value>>(
-      reqwest::Method::POST,
-      url,
-      Some(json!({ "events": batch })),
-      ACTIVITY_CODES,
-    )
-    .await;
+    let sent = send_batch(&batch).await;
     match sent {
-      Ok(_) => {
+      Ok(()) => {
         REPORT.succeeded();
         attempts = 0;
         log::debug!("Team activity reported events={count}");
       }
-      Err(err) if err.status == 400 || err.status == 403 => {
+      Err(err) if batch_is_final(&err) => {
         // Not entitled any more, or events this build cannot shape: sending
         // them again changes nothing.
         log::warn!(
@@ -261,24 +297,35 @@ fn activity_failure(err: crate::cloud_errors::BackendFailure) -> String {
 }
 
 /// A page of the team's log, newest first. Owners and admins only; the cloud
-/// checks the role and the plan.
+/// checks the role and the plan, the local identity service checks the role.
 #[tauri::command]
 pub async fn list_team_activity(
   cursor: Option<String>,
   limit: Option<u32>,
   filter: Option<ActivityFilter>,
 ) -> Result<Value, String> {
-  let team_id = signed_in_team().await?;
-  let url = activity_url(
-    &team_id,
-    "activity",
-    cursor.as_deref(),
-    limit,
-    &filter.unwrap_or_default(),
-  )?;
-  crate::cloud_api::call::<Value>(reqwest::Method::GET, url, None, ACTIVITY_CODES)
-    .await
-    .map_err(activity_failure)
+  let filter = filter.unwrap_or_default();
+  match crate::community_identity::current_route()? {
+    TeamRoute::Official => {
+      let team_id = signed_in_team().await?;
+      let url = activity_url(&team_id, "activity", cursor.as_deref(), limit, &filter)?;
+      crate::cloud_api::call::<Value>(reqwest::Method::GET, url, None, ACTIVITY_CODES)
+        .await
+        .map_err(activity_failure)
+    }
+    TeamRoute::Local { base } => {
+      let path = local_activity_path("activity", cursor.as_deref(), limit, &filter)?;
+      crate::community_identity::api::local_json::<Value>(
+        &base,
+        reqwest::Method::GET,
+        &path,
+        None,
+        ACTIVITY_CODES,
+      )
+      .await
+      .map_err(activity_failure)
+    }
+  }
 }
 
 /// The filtered log as a CSV file at `path`, which the person chose. Returns
@@ -288,17 +335,22 @@ pub async fn export_team_activity_csv(
   path: String,
   filter: Option<ActivityFilter>,
 ) -> Result<u64, String> {
-  let team_id = signed_in_team().await?;
-  let url = activity_url(
-    &team_id,
-    "activity.csv",
-    None,
-    None,
-    &filter.unwrap_or_default(),
-  )?;
-  let csv = crate::cloud_api::call_text(reqwest::Method::GET, url, ACTIVITY_CODES)
-    .await
-    .map_err(activity_failure)?;
+  let filter = filter.unwrap_or_default();
+  let csv = match crate::community_identity::current_route()? {
+    TeamRoute::Official => {
+      let team_id = signed_in_team().await?;
+      let url = activity_url(&team_id, "activity.csv", None, None, &filter)?;
+      crate::cloud_api::call_text(reqwest::Method::GET, url, ACTIVITY_CODES)
+        .await
+        .map_err(activity_failure)?
+    }
+    TeamRoute::Local { base } => {
+      let path = local_activity_path("activity.csv", None, None, &filter)?;
+      crate::community_identity::api::local_text(&base, reqwest::Method::GET, &path, ACTIVITY_CODES)
+        .await
+        .map_err(activity_failure)?
+    }
+  };
   std::fs::write(&path, csv.as_bytes())
     .map_err(|e| crate::backend_error_with_detail("TEAM_ACTIVITY_EXPORT_FAILED", e))?;
   let rows = csv.lines().count().saturating_sub(1) as u64;
@@ -306,9 +358,7 @@ pub async fn export_team_activity_csv(
   Ok(rows)
 }
 
-fn activity_url(
-  team_id: &str,
-  resource: &str,
+fn activity_query(
   cursor: Option<&str>,
   limit: Option<u32>,
   filter: &ActivityFilter,
@@ -324,16 +374,38 @@ fn activity_url(
     query.push(format!("limit={}", limit.clamp(1, 200)));
   }
   query.extend(filter.query()?);
-  let mut url = format!(
-    "{}/api/teams/{}/{resource}",
+  if query.is_empty() {
+    Ok(String::new())
+  } else {
+    Ok(format!("?{}", query.join("&")))
+  }
+}
+
+fn activity_url(
+  team_id: &str,
+  resource: &str,
+  cursor: Option<&str>,
+  limit: Option<u32>,
+  filter: &ActivityFilter,
+) -> Result<String, String> {
+  let query = activity_query(cursor, limit, filter)?;
+  Ok(format!(
+    "{}/api/teams/{}/{resource}{query}",
     crate::cloud_auth::CLOUD_API_URL,
     urlencoding::encode(team_id)
-  );
-  if !query.is_empty() {
-    url.push('?');
-    url.push_str(&query.join("&"));
-  }
-  Ok(url)
+  ))
+}
+
+fn local_activity_path(
+  resource: &str,
+  cursor: Option<&str>,
+  limit: Option<u32>,
+  filter: &ActivityFilter,
+) -> Result<String, String> {
+  Ok(format!(
+    "/v1/team/{resource}{}",
+    activity_query(cursor, limit, filter)?
+  ))
 }
 
 #[cfg(test)]
@@ -400,6 +472,14 @@ mod tests {
       .unwrap()
       .ends_with("/api/teams/t1/activity.csv"));
     assert!(activity_url("t1", "activity", Some("1;drop"), None, &plain).is_err());
+    assert_eq!(
+      local_activity_path("activity", Some("42"), Some(500), &filter).unwrap(),
+      "/v1/team/activity?cursor=42&limit=200&action=profile.%2A&actorUserId=u-1&targetType=proxy&since=2026-10-01T10%3A00%3A00Z"
+    );
+    assert_eq!(
+      local_activity_path("activity.csv", None, None, &plain).unwrap(),
+      "/v1/team/activity.csv"
+    );
   }
 
   #[test]

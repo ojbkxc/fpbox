@@ -83,6 +83,9 @@ pub enum SyncCredential {
   Cloud,
   /// The account's token for its own server at this URL.
   Server(String),
+  /// The bearer of the selected local identity session, kept fresh by
+  /// `community_identity::local`.
+  LocalIdentity,
   /// Tokens a test hands out: the last one is current, and a refused one is
   /// dropped.
   #[cfg(test)]
@@ -91,6 +94,13 @@ pub enum SyncCredential {
 
 impl SyncCredential {
   async fn token(&self) -> SyncResult<String> {
+    if matches!(self, Self::LocalIdentity) {
+      return match crate::community_identity::current_access_token().await {
+        Ok(token) => Ok(token),
+        Err(error) if engine_setup_is_offline(&error) => Err(SyncError::NetworkError(error)),
+        Err(error) => Err(SyncError::AuthError(error)),
+      };
+    }
     let fetched = match self {
       Self::Fixed(token) => return Ok(token.clone()),
       Self::Cloud => crate::cloud_auth::CLOUD_AUTH
@@ -101,6 +111,7 @@ impl SyncCredential {
         .server_sync_token(server)
         .await
         .map(Ok),
+      Self::LocalIdentity => unreachable!("handled above"),
       #[cfg(test)]
       Self::Scripted(tokens) => {
         return Ok(tokens.lock().unwrap().last().cloned().unwrap_or_default())
@@ -117,7 +128,7 @@ impl SyncCredential {
 
   /// Forgets a token the server refused, so the next request gets a new one.
   /// Whether one can come.
-  fn refused(&self, token: &str) -> bool {
+  async fn refused(&self, token: &str) -> bool {
     match self {
       Self::Fixed(_) => false,
       Self::Cloud => {
@@ -128,6 +139,7 @@ impl SyncCredential {
         crate::cloud_auth::CloudAuthManager::discard_server_sync_token(token);
         true
       }
+      Self::LocalIdentity => crate::community_identity::refresh_session().await.is_ok(),
       #[cfg(test)]
       Self::Scripted(tokens) => {
         let mut tokens = tokens.lock().unwrap();
@@ -189,7 +201,9 @@ impl SyncClient {
     };
     let token = self.credential.token().await?;
     let response = send(token.clone()).await?;
-    if response.status() != reqwest::StatusCode::UNAUTHORIZED || !self.credential.refused(&token) {
+    if response.status() != reqwest::StatusCode::UNAUTHORIZED
+      || !self.credential.refused(&token).await
+    {
       return Ok(response);
     }
     let fresh = self.credential.token().await?;

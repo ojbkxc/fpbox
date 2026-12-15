@@ -1394,6 +1394,8 @@ pub async fn get_sync_settings(app_handle: tauri::AppHandle) -> Result<SyncSetti
         .await
         .map_err(|e| format!("Failed to load sync token: {e}"))?,
     ),
+    // The local identity session seals its own bearer; never expose it here.
+    Some(SyncSource::LocalIdentity(server)) => (Some(server.clone()), None),
     None => (None, None),
   };
   Ok(SyncSettings {
@@ -1418,6 +1420,9 @@ pub async fn save_sync_settings(
   let is_setting_self_hosted = sync_server_url.is_some() || sync_token.is_some();
   if is_setting_self_hosted && crate::cloud_auth::CLOUD_AUTH.is_logged_in().await {
     return Err(serde_json::json!({ "code": "SELF_HOSTED_REQUIRES_LOGOUT" }).to_string());
+  }
+  if is_setting_self_hosted && crate::community_identity::logged_in_now() {
+    return Err(crate::backend_error("LOCAL_TEAM_LOGOUT_REQUIRED"));
   }
 
   let manager = SettingsManager::instance();

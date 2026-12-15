@@ -39,6 +39,8 @@ enum TokenSource {
   /// The customer's own server, with a token the Donut API binds to it.
   Account,
   SelfHosted,
+  /// The selected local identity session's identity service.
+  LocalIdentity,
 }
 
 const RECONNECT_BASE_DELAY: Duration = Duration::from_secs(6);
@@ -76,6 +78,8 @@ fn is_refused_fetch(error: &str) -> bool {
     || error.contains("(403")
     || error.contains("No refresh token")
     || error.contains("Not logged in")
+    || error.contains("LOCAL_TEAM_NOT_LOGGED_IN")
+    || error.contains("LOCAL_TEAM_NOT_CONFIGURED")
 }
 
 fn next_token(refused: Option<&str>, fetched: Result<Option<String>, String>) -> TokenStep {
@@ -162,6 +166,20 @@ impl SyncSubscription {
       return Ok(Some(Self::new(url, token, TokenSource::Cloud, work_tx)));
     }
 
+    // Signed out of the official account, a selected local identity session
+    // subscribes to its own identity service's server.
+    if !crate::cloud_auth::CLOUD_AUTH.is_logged_in().await {
+      if let Some(session) = crate::community_identity::selected_local_session() {
+        let token = crate::community_identity::current_access_token().await?;
+        return Ok(Some(Self::new(
+          session.base_url,
+          token,
+          TokenSource::LocalIdentity,
+          work_tx,
+        )));
+      }
+    }
+
     // Fall back to self-hosted settings
     let manager = SettingsManager::instance();
     let settings = manager
@@ -245,6 +263,10 @@ impl SyncSubscription {
                   crate::cloud_auth::CloudAuthManager::discard_server_sync_token(&current)
                 }
                 TokenSource::SelfHosted => {}
+                TokenSource::LocalIdentity => {
+                  // A refused local bearer is rotated once before reconnecting.
+                  let _ = crate::community_identity::refresh_session().await;
+                }
               }
               refused = Some(current);
               token = None;
@@ -322,6 +344,9 @@ impl SyncSubscription {
         .get_sync_token(app_handle)
         .await
         .map_err(|e| e.to_string()),
+      TokenSource::LocalIdentity => crate::community_identity::current_access_token()
+        .await
+        .map(Some),
     }
   }
 

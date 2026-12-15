@@ -539,6 +539,11 @@ pub async fn acquire_team_lock_if_needed(
 }
 
 async fn acquire_cloud_lock(profile: &crate::profile::BrowserProfile) -> Result<bool, String> {
+  // The local identity service has its own sync lease (`sync::lease`); there
+  // is no cloud profile lock to take and the lock manager stays disconnected.
+  if crate::community_identity::logged_in_now() {
+    return Ok(false);
+  }
   // The lock lives in the account: a signed-out device has none to take.
   if !CLOUD_AUTH.is_logged_in().await || !CLOUD_AUTH.has_active_paid_subscription().await {
     return Ok(false);
@@ -619,11 +624,19 @@ pub async fn release_team_lock_if_needed(profile: &crate::profile::BrowserProfil
 
 #[tauri::command]
 pub async fn get_team_locks() -> Result<Vec<ProfileLockInfo>, String> {
+  // The local identity plane uses the sync lease only; the cloud lock list is
+  // not shown for it (local lock listing is deferred).
+  if crate::community_identity::logged_in_now() {
+    return Ok(Vec::new());
+  }
   Ok(PROFILE_LOCK.get_locks().await)
 }
 
 #[tauri::command]
 pub async fn get_team_lock_status(profile_id: String) -> Result<Option<ProfileLockInfo>, String> {
+  if crate::community_identity::logged_in_now() {
+    return Ok(None);
+  }
   Ok(PROFILE_LOCK.get_lock_status(&profile_id).await)
 }
 

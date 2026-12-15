@@ -742,6 +742,9 @@ pub fn is_sync_configured() -> bool {
   if crate::cloud_auth::CLOUD_AUTH.can_use_cloud_backup_sync() {
     return true;
   }
+  if crate::community_identity::logged_in_now() {
+    return true;
+  }
   let manager = SettingsManager::instance();
   if let Ok(settings) = manager.load_settings() {
     return settings.sync_server_url.is_some();
@@ -822,6 +825,19 @@ impl SyncEngine {
       return Ok(engine);
     }
 
+    // Signed out of the official account, a selected local identity session
+    // syncs with its own identity service's server.
+    if !crate::cloud_auth::CLOUD_AUTH.is_logged_in().await {
+      if let Some(session) = crate::community_identity::selected_local_session() {
+        let mut engine = Self {
+          client: SyncClient::with_credential(session.base_url, SyncCredential::LocalIdentity),
+          read_only: false,
+        };
+        engine.read_only = crate::team_roles::is_read_only();
+        return Ok(engine);
+      }
+    }
+
     // Fall back to self-hosted settings
     let manager = SettingsManager::instance();
     let settings = manager
@@ -844,10 +860,8 @@ impl SyncEngine {
   /// Get the key prefix for team profiles. Returns empty string for personal profiles.
   pub(super) async fn get_team_key_prefix(profile: &BrowserProfile) -> String {
     if profile.created_by_id.is_some() {
-      if let Some(auth) = crate::cloud_auth::CLOUD_AUTH.get_user().await {
-        if let Some(team_id) = &auth.user.team_id {
-          return format!("teams/{}/", team_id);
-        }
+      if let Some(team_id) = crate::community_identity::current_team_id().await {
+        return format!("teams/{team_id}/");
       }
     }
     String::new()
@@ -856,10 +870,7 @@ impl SyncEngine {
   /// Whether the signed-in account holds a team seat, where access by group
   /// applies.
   async fn is_team_seat() -> bool {
-    crate::cloud_auth::CLOUD_AUTH
-      .get_user()
-      .await
-      .is_some_and(|auth| auth.user.team_id.is_some())
+    crate::community_identity::current_team_id().await.is_some()
   }
 
   /// The key that seals an end-to-end encrypted profile's files, or `None`.
@@ -881,9 +892,20 @@ impl SyncEngine {
     Ok(Some(key))
   }
 
-  /// Check if this is a self-hosted sync (no cloud login).
+  /// Whether the active sync source is a server opened by a static shared
+  /// `SYNC_TOKEN`. Official accounts and a selected local identity session are
+  /// not self-hosted: their team profiles sync and lease like any team seat.
+  pub(super) fn is_self_hosted_source(source: Option<&super::account_server::SyncSource>) -> bool {
+    matches!(
+      source,
+      Some(super::account_server::SyncSource::SelfHosted(_))
+    )
+  }
+
+  /// Check if this is a self-hosted sync (static shared-token credentials).
   pub(super) async fn is_self_hosted_sync() -> bool {
-    !crate::cloud_auth::CLOUD_AUTH.is_logged_in().await
+    let source = super::account_server::current().await;
+    Self::is_self_hosted_source(source.as_ref())
   }
 
   /// Resolve a remote config object's user-edit timestamp (`updated_at`) for
@@ -2654,20 +2676,18 @@ impl SyncEngine {
     );
 
     // Also delete from team path if user is on a team
-    if let Some(auth) = crate::cloud_auth::CLOUD_AUTH.get_user().await {
-      if let Some(team_id) = &auth.user.team_id {
-        let team_prefix = format!("teams/{}/profiles/{}/", team_id, profile_id);
-        let team_tombstone = format!("teams/{}/tombstones/profiles/{}.json", team_id, profile_id);
-        let team_result = self
-          .client
-          .delete_prefix(&team_prefix, Some(&team_tombstone))
-          .await?;
-        if team_result.deleted_count > 0 {
-          log::info!(
-            "Profile deleted from team cloud profile={profile_id} objects={}",
-            team_result.deleted_count
-          );
-        }
+    if let Some(team_id) = crate::community_identity::current_team_id().await {
+      let team_prefix = format!("teams/{}/profiles/{}/", team_id, profile_id);
+      let team_tombstone = format!("teams/{}/tombstones/profiles/{}.json", team_id, profile_id);
+      let team_result = self
+        .client
+        .delete_prefix(&team_prefix, Some(&team_tombstone))
+        .await?;
+      if team_result.deleted_count > 0 {
+        log::info!(
+          "Profile deleted from team cloud profile={profile_id} objects={}",
+          team_result.deleted_count
+        );
       }
     }
 
@@ -3584,15 +3604,13 @@ impl SyncEngine {
     }
 
     // Also list team profiles if user is on a team
-    if let Some(auth) = crate::cloud_auth::CLOUD_AUTH.get_user().await {
-      if let Some(team_id) = &auth.user.team_id {
-        let team_prefix = format!("teams/{}/", team_id);
-        let team_list_key = format!("{}profiles/", team_prefix);
-        if let Ok(team_objects) = self.client.list_all(&team_list_key).await {
-          for obj in team_objects {
-            if let Some(profile_id) = profile_manifest_id(&obj.key) {
-              profiles_to_check.insert(profile_id.to_string(), team_prefix.clone());
-            }
+    if let Some(team_id) = crate::community_identity::current_team_id().await {
+      let team_prefix = format!("teams/{team_id}/");
+      let team_list_key = format!("{team_prefix}profiles/");
+      if let Ok(team_objects) = self.client.list_all(&team_list_key).await {
+        for obj in team_objects {
+          if let Some(profile_id) = profile_manifest_id(&obj.key) {
+            profiles_to_check.insert(profile_id.to_string(), team_prefix.clone());
           }
         }
       }
@@ -3746,11 +3764,9 @@ impl SyncEngine {
       .collect();
 
     if !cross_os_profiles.is_empty() {
-      let team_prefix = if let Some(auth) = crate::cloud_auth::CLOUD_AUTH.get_user().await {
-        auth.user.team_id.map(|tid| format!("teams/{}/", tid))
-      } else {
-        None
-      };
+      let team_prefix = crate::community_identity::current_team_id()
+        .await
+        .map(|tid| format!("teams/{tid}/"));
 
       for (pid, sync_mode, created_by_id) in &cross_os_profiles {
         let kp = if created_by_id.is_some() {
@@ -4232,7 +4248,7 @@ async fn apply_profile_sync_mode(
   if enabling {
     let cloud_logged_in = crate::cloud_auth::CLOUD_AUTH.is_logged_in().await;
 
-    if !cloud_logged_in {
+    if !cloud_logged_in && !crate::community_identity::logged_in_now() {
       let manager = SettingsManager::instance();
       let settings = manager
         .load_settings()
@@ -4491,7 +4507,7 @@ pub async fn sync_profile(app_handle: tauri::AppHandle, profile_id: String) -> R
 /// Returns a JSON error code string consumable by the frontend translator.
 async fn ensure_sync_configured(app_handle: &tauri::AppHandle) -> Result<(), String> {
   let cloud_logged_in = crate::cloud_auth::CLOUD_AUTH.is_logged_in().await;
-  if cloud_logged_in {
+  if cloud_logged_in || crate::community_identity::logged_in_now() {
     return Ok(());
   }
   let manager = SettingsManager::instance();
@@ -5225,6 +5241,23 @@ fn extension_file_key(ext: &crate::extension_manager::Extension) -> String {
 
 #[cfg(test)]
 mod tests {
+  #[test]
+  fn only_a_shared_token_source_is_self_hosted() {
+    use crate::sync::account_server::SyncSource;
+    let is_self_hosted = super::SyncEngine::is_self_hosted_source;
+    assert!(is_self_hosted(Some(&SyncSource::SelfHosted(
+      "http://shared.lan".into()
+    ))));
+    assert!(!is_self_hosted(Some(&SyncSource::LocalIdentity(
+      "http://sync.lan".into()
+    ))));
+    assert!(!is_self_hosted(Some(&SyncSource::Cloud)));
+    assert!(!is_self_hosted(Some(&SyncSource::Account(
+      "https://own.example".into()
+    ))));
+    assert!(!is_self_hosted(None));
+  }
+
   #[test]
   fn only_a_profile_manifest_names_a_remote_profile() {
     let id = "d2410fc7-18e9-4312-b225-d24bf8bafea6";

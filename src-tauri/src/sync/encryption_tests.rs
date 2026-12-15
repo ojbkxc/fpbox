@@ -1,6 +1,48 @@
 use super::*;
 
 #[test]
+fn only_the_team_owner_may_change_the_encryption_password() {
+  let official = |plan: &str, role: Option<&str>| {
+    let user: crate::cloud_auth::CloudUser = serde_json::from_value(serde_json::json!({
+      "id": "u1",
+      "email": "a@example.com",
+      "plan": plan,
+      "subscriptionStatus": "active",
+      "profileLimit": 0,
+      "cloudProfilesUsed": 0,
+      "proxyBandwidthLimitMb": 0,
+      "proxyBandwidthUsedMb": 0,
+      "teamRole": role,
+    }))
+    .unwrap();
+    crate::community_identity::Identity::Official(user)
+  };
+  let local = |role: &str| {
+    crate::community_identity::Identity::Local(crate::community_identity::LocalUser {
+      user_id: "u1".into(),
+      email: "a@example.com".into(),
+      name: None,
+      team_id: "t1".into(),
+      team_name: "Local Team".into(),
+      team_role: role.into(),
+      group_ids: None,
+      is_owner: role == "owner",
+    })
+  };
+  assert!(!owner_only_refusal(
+    &crate::community_identity::Identity::None
+  ));
+  assert!(!owner_only_refusal(&official("team", Some("owner"))));
+  assert!(owner_only_refusal(&official("team", Some("admin"))));
+  assert!(owner_only_refusal(&official("team", None)));
+  assert!(!owner_only_refusal(&official("pro", Some("admin"))));
+  assert!(!owner_only_refusal(&local("owner")));
+  assert!(owner_only_refusal(&local("admin")));
+  assert!(owner_only_refusal(&local("member")));
+  assert!(owner_only_refusal(&local("launcher")));
+}
+
+#[test]
 fn test_encrypt_decrypt_roundtrip() {
   let key = [42u8; 32];
   let plaintext = b"Hello, World!";

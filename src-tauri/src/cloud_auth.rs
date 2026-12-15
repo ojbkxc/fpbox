@@ -527,9 +527,21 @@ pub struct CloudAuthManager {
 }
 
 /// Tell what depends on the team seat that the signed-in account changed.
+///
+/// Official sign-in wins; when it ends, a selected local identity session
+/// becomes active again and its observers are restored here.
 fn observe_account(user: Option<&CloudUser>) {
-  crate::team_roles::observe(user);
-  crate::team_activity::observe(user);
+  match user {
+    Some(user) => {
+      crate::team_roles::observe(Some(user));
+      crate::team_activity::observe(Some(user));
+    }
+    None => {
+      crate::team_roles::observe(None);
+      crate::team_activity::observe(None);
+      crate::community_identity::observe_local_plane();
+    }
+  }
 }
 
 pub static CLOUD_AUTH: std::sync::LazyLock<CloudAuthManager> =
@@ -812,8 +824,12 @@ impl CloudAuthManager {
     );
 
     // Update in-memory state
-    let mut state = self.state.lock().await;
-    *state = Some(auth_state.clone());
+    {
+      let mut state = self.state.lock().await;
+      *state = Some(auth_state.clone());
+    }
+    // The local plane is now dormant: refresh status and observers.
+    crate::community_identity::notify_changed();
 
     Ok(auth_state)
   }
@@ -1653,11 +1669,15 @@ impl CloudAuthManager {
   }
 
   async fn clear_auth(&self) {
-    let mut state = self.state.lock().await;
-    *state = None;
+    {
+      let mut state = self.state.lock().await;
+      *state = None;
+    }
     observe_account(None);
     Self::delete_all_cloud_files();
     crate::cookie_bot::forget_enrolments();
+    // A dormant local identity session may be active again now.
+    crate::community_identity::notify_changed();
   }
 
   /// API call with 401 retry: if first attempt gets 401, refresh access token and retry once.

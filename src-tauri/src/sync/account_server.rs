@@ -19,6 +19,8 @@ pub enum SyncSourceKind {
   Cloud,
   Account,
   SelfHosted,
+  /// This install's own identity service: a signed-in local team.
+  LocalIdentity,
 }
 
 /// Where this device syncs.
@@ -29,6 +31,8 @@ pub enum SyncSource {
   Account(String),
   /// A server opened by a shared token.
   SelfHosted(String),
+  /// The selected local identity service's server.
+  LocalIdentity(String),
 }
 
 impl SyncSource {
@@ -37,6 +41,7 @@ impl SyncSource {
       Self::Cloud => SyncSourceKind::Cloud,
       Self::Account(_) => SyncSourceKind::Account,
       Self::SelfHosted(_) => SyncSourceKind::SelfHosted,
+      Self::LocalIdentity(_) => SyncSourceKind::LocalIdentity,
     }
   }
 }
@@ -100,9 +105,34 @@ pub(crate) fn resolve(
     Some(SyncSourceKind::Account) => account.clone(),
     Some(SyncSourceKind::SelfHosted) if team_seat => Some(SyncSource::Cloud),
     Some(SyncSourceKind::SelfHosted) => token_server(settings).map(SyncSource::SelfHosted),
+    Some(SyncSourceKind::LocalIdentity) => None,
     None => None,
   };
   Some(picked.or(account).unwrap_or(SyncSource::Cloud))
+}
+
+/// The source rule including a selected local identity session. Official
+/// sign-in wins (and never reaches the local branch); a signed-out install
+/// with a selected local session syncs with that identity service's server.
+pub(crate) fn resolve_with_local(
+  settings: &AppSettings,
+  signed_in: bool,
+  team_seat: bool,
+  local_base: Option<&str>,
+) -> Option<SyncSource> {
+  if !signed_in {
+    if let Some(base) = local_base {
+      return Some(SyncSource::LocalIdentity(base.to_string()));
+    }
+  }
+  resolve(settings, signed_in, team_seat)
+}
+
+/// The local identity base of these settings, when the local plane is
+/// selected and a matching sealed session exists. `None` while official
+/// sign-in is active.
+fn local_identity_base_from(settings: &AppSettings, signed_in: bool) -> Option<String> {
+  crate::community_identity::selected_base_for(settings, signed_in)
 }
 
 /// Whether `url` is Donut cloud's address, in any scheme or spelling.
@@ -181,7 +211,8 @@ async fn snapshot() -> Result<(AppSettings, bool, bool), String> {
 /// Where this device syncs now, or `None` when it has nowhere to sync.
 pub async fn current() -> Option<SyncSource> {
   let (settings, signed_in, team_seat) = snapshot().await.ok()?;
-  resolve(&settings, signed_in, team_seat)
+  let local_base = local_identity_base_from(&settings, signed_in);
+  resolve_with_local(&settings, signed_in, team_seat, local_base.as_deref())
 }
 
 /// Whether this device has anywhere to sync right now. Read-only: it uses the
@@ -194,7 +225,8 @@ pub async fn source_configured() -> bool {
 
 /// The source rule without the process state around it.
 fn source_configured_with(settings: &AppSettings, signed_in: bool) -> bool {
-  resolve(settings, signed_in, false).is_some()
+  let local_base = local_identity_base_from(settings, signed_in);
+  resolve_with_local(settings, signed_in, false, local_base.as_deref()).is_some()
 }
 
 /// The own server this signed-in account syncs with, or `None`.
@@ -264,8 +296,10 @@ async fn state(
     .ok()
     .flatten()
     .is_some();
+  let local_base = local_identity_base_from(settings, signed_in);
   SyncSourceState {
-    active: resolve(settings, signed_in, team_seat).map(|source| source.kind()),
+    active: resolve_with_local(settings, signed_in, team_seat, local_base.as_deref())
+      .map(|source| source.kind()),
     account_server: settings.account_sync_server_url.clone(),
     self_hosted_server: token_server(settings).filter(|_| has_token && !team_seat),
   }
@@ -351,6 +385,10 @@ pub async fn set_sync_source(
       if offered.self_hosted_server.is_none() {
         return Err(crate::backend_error("SYNC_NOT_CONFIGURED"));
       }
+    }
+    // The local identity source follows its own login; it is not a stored pick.
+    SyncSourceKind::LocalIdentity => {
+      return Err(crate::backend_error("LOCAL_TEAM_NOT_CONFIGURED"));
     }
   }
   settings.sync_source = Some(source);
@@ -604,6 +642,49 @@ mod tests {
       long.as_str(),
     ] {
       assert_eq!(normalize_server_url(bad), None, "{bad}");
+    }
+  }
+
+  #[test]
+  fn a_local_identity_session_is_a_source_only_while_official_is_signed_out() {
+    let settings = AppSettings::default();
+    let base = "http://sync.lan:8080";
+    assert_eq!(
+      resolve_with_local(&settings, false, false, Some(base)),
+      Some(SyncSource::LocalIdentity(base.to_string()))
+    );
+    assert_eq!(
+      SyncSource::LocalIdentity(base.to_string()).kind(),
+      SyncSourceKind::LocalIdentity
+    );
+    // Official sign-in always wins over a dormant local session.
+    assert_eq!(
+      resolve_with_local(&settings, true, false, Some(base)),
+      Some(SyncSource::Cloud)
+    );
+    assert_eq!(
+      resolve_with_local(&settings, false, false, None),
+      resolve(&settings, false, false)
+    );
+    // A stored local_identity value never becomes a pick or breaks old ones.
+    let stored = settings_with_pick(Some(SyncSourceKind::LocalIdentity));
+    assert_eq!(resolve(&stored, true, false), Some(SyncSource::Cloud));
+  }
+
+  fn settings_with_pick(picked: Option<SyncSourceKind>) -> AppSettings {
+    settings(None, None, picked)
+  }
+
+  #[test]
+  fn the_local_identity_source_spelling_keeps_old_values() {
+    for (text, kind) in [
+      ("\"cloud\"", SyncSourceKind::Cloud),
+      ("\"account\"", SyncSourceKind::Account),
+      ("\"self_hosted\"", SyncSourceKind::SelfHosted),
+      ("\"local_identity\"", SyncSourceKind::LocalIdentity),
+    ] {
+      assert_eq!(serde_json::from_str::<SyncSourceKind>(text).unwrap(), kind);
+      assert_eq!(serde_json::to_string(&kind).unwrap(), text);
     }
   }
 }

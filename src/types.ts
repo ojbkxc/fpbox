@@ -91,8 +91,12 @@ export interface SyncSettings {
   source?: SyncSourceKind | null;
 }
 
-/** Where a device syncs: Donut cloud, the account's own server, or a server with a shared token. */
-export type SyncSourceKind = "cloud" | "account" | "self_hosted";
+/** Where a device syncs: Donut cloud, the account's own server, a server with a shared token, or this install's own identity service. */
+export type SyncSourceKind =
+  | "cloud"
+  | "account"
+  | "self_hosted"
+  | "local_identity";
 
 /** Result of `get_sync_source`: the stored servers and the source in use. */
 export interface SyncSourceState {

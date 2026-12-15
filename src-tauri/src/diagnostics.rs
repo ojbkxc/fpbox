@@ -67,6 +67,7 @@ pub async fn excerpt(
       crate::sync::account_server::SyncSourceKind::Cloud => "cloud",
       crate::sync::account_server::SyncSourceKind::Account => "account_server",
       crate::sync::account_server::SyncSourceKind::SelfHosted => "self_hosted",
+      crate::sync::account_server::SyncSourceKind::LocalIdentity => "local_identity",
     },
   };
   tokio::task::spawn_blocking(move || build(&log_dir, max_bytes, account.as_ref(), sync))

@@ -295,12 +295,20 @@ fn password_changed() {
 
 /// Only the team owner may flip the E2E password state — otherwise members
 /// could lock each other out by changing the key.
-async fn enforce_team_owner_for_encryption_change() -> Result<(), String> {
-  use crate::cloud_auth::CLOUD_AUTH;
-  if let Some(state) = CLOUD_AUTH.get_user().await {
-    if state.user.effective_plan() == "team" && state.user.team_role.as_deref() != Some("owner") {
-      return Err("TEAM_OWNER_ONLY".to_string());
+fn owner_only_refusal(identity: &crate::community_identity::Identity) -> bool {
+  use crate::community_identity::Identity;
+  match identity {
+    Identity::None => false,
+    Identity::Official(user) => {
+      user.effective_plan() == "team" && user.team_role.as_deref() != Some("owner")
     }
+    Identity::Local(user) => !user.is_owner(),
+  }
+}
+
+async fn enforce_team_owner_for_encryption_change() -> Result<(), String> {
+  if owner_only_refusal(&crate::community_identity::current_identity().await) {
+    return Err("TEAM_OWNER_ONLY".to_string());
   }
   Ok(())
 }

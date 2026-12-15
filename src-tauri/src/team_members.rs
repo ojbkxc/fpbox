@@ -5,6 +5,7 @@
 use serde_json::{json, Value};
 
 use crate::cloud_errors::FailureCodes;
+use crate::community_identity::TeamRoute;
 
 /// The `group-id` the sync server uses for profiles in no group.
 pub const UNGROUPED: &str = "__ungrouped__";
@@ -68,15 +69,28 @@ fn members_url(team_id: &str, tail: &str) -> String {
 
 #[tauri::command]
 pub async fn list_team_members() -> Result<Value, String> {
-  let team = team_id().await?;
-  crate::cloud_api::call::<Value>(
-    reqwest::Method::GET,
-    members_url(&team, ""),
-    None,
-    MEMBER_CODES,
-  )
-  .await
-  .map_err(|e| failure("list", e))
+  match crate::community_identity::current_route()? {
+    TeamRoute::Official => {
+      let team = team_id().await?;
+      crate::cloud_api::call::<Value>(
+        reqwest::Method::GET,
+        members_url(&team, ""),
+        None,
+        MEMBER_CODES,
+      )
+      .await
+      .map_err(|e| failure("list", e))
+    }
+    TeamRoute::Local { base } => crate::community_identity::api::local_json::<Value>(
+      &base,
+      reqwest::Method::GET,
+      "/v1/team/members",
+      None,
+      MEMBER_CODES,
+    )
+    .await
+    .map_err(|e| failure("list", e)),
+  }
 }
 
 /// Limit `user_id` to `groups`, or give back every group with `None`.
@@ -85,24 +99,38 @@ pub async fn set_team_member_access(
   user_id: String,
   groups: Option<Vec<String>>,
 ) -> Result<Value, String> {
-  let team = team_id().await?;
-  if !is_group_id(user_id.trim()) {
+  let user_id = user_id.trim().to_string();
+  if !is_group_id(&user_id) {
     return Err(crate::backend_error("TEAM_MEMBER_NOT_FOUND"));
   }
   let groups = checked_groups(groups)?;
   let count = groups.as_ref().map(Vec::len);
-  let url = members_url(
-    &team,
-    &format!("/{}/access", urlencoding::encode(user_id.trim())),
-  );
-  let member = crate::cloud_api::call::<Value>(
-    reqwest::Method::PUT,
-    url,
-    Some(json!({ "groups": groups })),
-    MEMBER_CODES,
-  )
-  .await
-  .map_err(|e| failure("set_access", e))?;
+  let member = match crate::community_identity::current_route()? {
+    TeamRoute::Official => {
+      let team = team_id().await?;
+      let url = members_url(&team, &format!("/{}/access", urlencoding::encode(&user_id)));
+      crate::cloud_api::call::<Value>(
+        reqwest::Method::PUT,
+        url,
+        Some(json!({ "groups": groups })),
+        MEMBER_CODES,
+      )
+      .await
+      .map_err(|e| failure("set_access", e))?
+    }
+    TeamRoute::Local { base } => {
+      let path = format!("/v1/team/members/{}/access", urlencoding::encode(&user_id));
+      crate::community_identity::api::local_json::<Value>(
+        &base,
+        reqwest::Method::PUT,
+        &path,
+        Some(json!({ "groups": groups })),
+        MEMBER_CODES,
+      )
+      .await
+      .map_err(|e| failure("set_access", e))?
+    }
+  };
   match count {
     Some(count) => log::info!("Team member access set groups={count}"),
     None => log::info!("Team member access set groups=all"),
