@@ -201,7 +201,7 @@ pub async fn probe_once(base_url: &str, token: Option<&str>) -> LocalIdentityHea
           authorized: authorized.then_some(true),
           last_error: None,
         }
-      } else if (401 | 403) == status && authorized {
+      } else if refused_status(status) && authorized {
         LocalIdentityHealth {
           checked_at,
           reachable: true,
@@ -214,6 +214,13 @@ pub async fn probe_once(base_url: &str, token: Option<&str>) -> LocalIdentityHea
     }
     Err(_) => unreachable(checked_at),
   }
+}
+
+/// The statuses a reachable identity service uses to refuse a bearer. A 401
+/// is the usual answer; a proxy or front door in front of the service may turn
+/// it into a 403.
+fn refused_status(status: u16) -> bool {
+  matches!(status, 401 | 403)
 }
 
 #[cfg(test)]
@@ -258,5 +265,15 @@ mod tests {
       map_probe(Some(&health)),
       Probe::NeedsSetup { missing } if missing == vec!["localLogin".to_string()]
     ));
+  }
+
+  #[test]
+  fn both_refusal_statuses_count_as_the_service_answering() {
+    // `(401 | 403) == status` is a bitwise or, which equals 403 and silently
+    // maps every 401 to unreachable.
+    assert!(refused_status(401));
+    assert!(refused_status(403));
+    assert!(!refused_status(400));
+    assert!(!refused_status(500));
   }
 }

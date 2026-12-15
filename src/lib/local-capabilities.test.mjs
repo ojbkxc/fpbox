@@ -63,6 +63,35 @@ test("every other state stays shut", () => {
   }
 });
 
+test("the team capability opens only when the local identity is ready", () => {
+  const ready = capabilities({ team: { state: "ready" } });
+  assert.equal(capabilityReady(ready, "team"), true);
+  // A team switch that is on without a server address, or with no session
+  // yet, is setup work, not a working local team.
+  const needsServer = capabilities({
+    team: { state: "needsSetup", missing: ["authUrl"] },
+  });
+  assert.equal(capabilityReady(needsServer, "team"), false);
+  const needsLogin = capabilities({
+    team: { state: "needsSetup", missing: ["localLogin"] },
+  });
+  assert.equal(capabilityReady(needsLogin, "team"), false);
+  const degraded = capabilities({
+    team: {
+      state: "degraded",
+      code: "LOCAL_TEAM_UNREACHABLE",
+      detail: "connection refused",
+    },
+  });
+  assert.equal(capabilityReady(degraded, "team"), false);
+  const unreachable = capabilities({
+    team: { state: "unreachable", detail: "timeout" },
+  });
+  assert.equal(capabilityReady(unreachable, "team"), false);
+  // Community mode off or an official account signed in turns the layer off.
+  assert.equal(capabilityReady({ ...ready, active: false }, "team"), false);
+});
+
 test("subscribers hear about a new snapshot and can leave", () => {
   let calls = 0;
   const unsubscribe = subscribeLocalCapabilities(() => {

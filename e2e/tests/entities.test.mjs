@@ -2998,6 +2998,17 @@ test("local capabilities follow community mode and the per-capability switches",
     const after = await app.invoke("get_local_capabilities");
     assert.equal(after.cookieBot.state, "needsSetup");
     assert.deepEqual(after.cookieBot.missing, ["cookieBotBrowser"]);
+
+    // The local team cannot judge readiness before it knows which service to
+    // ask, so the switch names the address it is missing.
+    settings.community_services = {
+      ...settings.community_services,
+      team_local: true,
+    };
+    await app.invoke("save_app_settings", { settings });
+    const withTeam = await app.invoke("get_local_capabilities");
+    assert.equal(withTeam.team.state, "needsSetup");
+    assert.deepEqual(withTeam.team.missing, ["authUrl"]);
   });
 });
 
@@ -3341,9 +3352,9 @@ test("local identity signs in, rotates, logs out and redeems invites against the
       });
       assert.equal(bootstrapped.loggedIn, true);
       assert.equal(bootstrapped.user.teamName, "Boot Team");
-      const bootstrapBody = bodies.find(
-        (entry) => entry.path === "/v1/auth/bootstrap",
-      );
+      const bootstrapBody = bodies
+        .filter((entry) => entry.path === "/v1/auth/bootstrap")
+        .at(-1);
       assert.equal(bootstrapBody.body.setupToken, "setup-ok");
       await app.invoke("local_identity_logout");
 
@@ -3365,9 +3376,9 @@ test("local identity signs in, rotates, logs out and redeems invites against the
       assert.equal(accepted.loggedIn, true);
       assert.equal(accepted.user.teamRole, "member");
       assert.equal(accepted.user.userId, "u1");
-      const registerBody = bodies.find(
-        (entry) => entry.path === "/v1/auth/register",
-      );
+      const registerBody = bodies
+        .filter((entry) => entry.path === "/v1/auth/register")
+        .at(-1);
       assert.equal(registerBody.body.inviteToken, "invite-ok");
       await app.invoke("local_identity_logout");
 
@@ -3381,6 +3392,888 @@ test("local identity signs in, rotates, logs out and redeems invites against the
     });
   } finally {
     await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+/**
+ * A stand-in local identity service: local auth, the team API and the sync
+ * endpoints a selected local identity session reaches. Every request is
+ * recorded with the bearer it carried and the parsed body, so a suite can
+ * assert the local JWT reached the local server and the cloud did not.
+ */
+async function startLocalIdentityService() {
+  const state = {
+    requests: [],
+    tokens: new Map(),
+    current: null,
+    counter: 0,
+    meStatus: null,
+    refreshMode: "ok",
+    activityPosts: [],
+    lockConflict: true,
+    csv: "at,actorEmail,actorKind,action,targetType,targetId,targetName,detail\n2026-01-01T00:00:00Z,owner@example.com,user,profile.rename,profile,p1,Team Profile,fields\n2026-01-01T00:01:00Z,owner@example.com,user,profile.sync_on,profile,p1,Team Profile,\n",
+  };
+  const jwt = (payload) => {
+    const encode = (value) =>
+      Buffer.from(JSON.stringify(value)).toString("base64url");
+    return `${encode({ alg: "EdDSA", typ: "JWT" })}.${encode(payload)}.sig`;
+  };
+  const roleOfEmail = (email) => {
+    if (email.startsWith("owner")) return "owner";
+    if (email.startsWith("admin")) return "admin";
+    if (email.startsWith("launcher")) return "launcher";
+    return "member";
+  };
+  const userFor = (email, role) => ({
+    id: role === "owner" ? "u1" : role === "launcher" ? "u3" : "u2",
+    email,
+    name: `${role[0].toUpperCase()}${role.slice(1)}`,
+  });
+  const reply = (email, role) => {
+    state.counter += 1;
+    const access = jwt({
+      exp: Math.floor(Date.now() / 1000) + 3600,
+      tv: 0,
+      sid: `sid-${state.counter}`,
+    });
+    state.tokens.set(access, { email, role });
+    const auth = {
+      accessToken: access,
+      refreshToken: `rt_e2e_${state.counter}`,
+      tokenType: "Bearer",
+      expiresIn: 3600,
+      user: userFor(email, role),
+      team: {
+        id: "t1",
+        name: "Local Team",
+        ownerId: "u1",
+        role,
+        groupIds: null,
+      },
+    };
+    state.current = auth;
+    return auth;
+  };
+  const server = http.createServer(async (request, response) => {
+    const answer = (status, body, contentType = "application/json") => {
+      response.writeHead(status, { "content-type": contentType });
+      if (body === undefined) {
+        response.end();
+      } else {
+        response.end(typeof body === "string" ? body : JSON.stringify(body));
+      }
+    };
+    let raw = "";
+    for await (const chunk of request) raw += chunk;
+    let body = null;
+    if (raw) {
+      try {
+        body = JSON.parse(raw);
+      } catch {
+        body = raw;
+      }
+    }
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    const auth = request.headers.authorization ?? null;
+    const token = auth?.startsWith("Bearer ") ? auth.slice(7) : null;
+    const actor = token ? state.tokens.get(token) : undefined;
+    state.requests.push({
+      method: request.method,
+      path: url.pathname,
+      query: url.search,
+      url: request.url,
+      auth,
+      token,
+      role: actor?.role ?? null,
+      body,
+    });
+    if (url.pathname === "/health") {
+      answer(200, { ok: true });
+      return;
+    }
+    if (url.pathname === "/v1/auth/login" && request.method === "POST") {
+      if (body?.password !== "correct-horse") {
+        answer(401, { code: "AUTH_INVALID_CREDENTIALS", message: "invalid" });
+        return;
+      }
+      answer(200, reply(body.email, roleOfEmail(body.email)));
+      return;
+    }
+    if (url.pathname === "/v1/auth/refresh" && request.method === "POST") {
+      if (state.refreshMode === "invalid") {
+        answer(400, { code: "AUTH_REFRESH_INVALID", message: "invalid" });
+        return;
+      }
+      if (state.refreshMode === "replayed") {
+        answer(400, { code: "REFRESH_REPLAYED", message: "replayed" });
+        return;
+      }
+      if (!state.current || body?.refreshToken !== state.current.refreshToken) {
+        answer(400, { code: "REFRESH_REPLAYED", message: "replayed" });
+        return;
+      }
+      answer(200, reply(state.current.user.email, state.current.team.role));
+      return;
+    }
+    if (url.pathname === "/v1/auth/me" && request.method === "GET") {
+      if (state.meStatus && state.meStatus !== 200) {
+        answer(
+          state.meStatus,
+          state.meStatus === 401
+            ? { code: "AUTH_INVALID_TOKEN", message: "invalid" }
+            : { code: "SERVICE_UNAVAILABLE", message: "down" },
+        );
+        return;
+      }
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN", message: "invalid" });
+        return;
+      }
+      const user = userFor(actor.email, actor.role);
+      answer(200, {
+        user: {
+          id: user.id,
+          email: actor.email,
+          name: user.name,
+          teamId: "t1",
+          role: actor.role,
+          groupIds: null,
+        },
+        team: { id: "t1", name: "Local Team", ownerId: "u1", memberCount: 3 },
+      });
+      return;
+    }
+    if (url.pathname === "/v1/auth/logout" && request.method === "POST") {
+      state.current = null;
+      response.writeHead(204);
+      response.end();
+      return;
+    }
+    if (url.pathname === "/v1/team/members" && request.method === "GET") {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (!["owner", "admin"].includes(actor.role)) {
+        answer(403, { code: "TEAM_ACCESS_FORBIDDEN", message: "forbidden" });
+        return;
+      }
+      answer(200, [
+        {
+          userId: "u1",
+          email: "owner@example.com",
+          role: "owner",
+          groupAccess: null,
+        },
+        {
+          userId: "u2",
+          email: "member@example.com",
+          role: "member",
+          groupAccess: null,
+        },
+        {
+          userId: "u3",
+          email: "launcher@example.com",
+          role: "launcher",
+          groupAccess: null,
+        },
+      ]);
+      return;
+    }
+    if (
+      url.pathname.startsWith("/v1/team/members/") &&
+      url.pathname.endsWith("/access") &&
+      request.method === "PUT"
+    ) {
+      if (!actor || !["owner", "admin"].includes(actor.role)) {
+        answer(403, { code: "TEAM_ACCESS_FORBIDDEN", message: "forbidden" });
+        return;
+      }
+      const id = decodeURIComponent(url.pathname.split("/")[4] ?? "");
+      answer(200, { id, groups: body?.groups ?? null });
+      return;
+    }
+    if (url.pathname === "/v1/team/activity" && request.method === "POST") {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      state.activityPosts.push({ auth, events: body?.events ?? [] });
+      answer(200, { accepted: (body?.events ?? []).length });
+      return;
+    }
+    if (
+      (url.pathname === "/v1/team/activity" && request.method === "GET") ||
+      (url.pathname === "/v1/team/activity.csv" && request.method === "GET")
+    ) {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (!["owner", "admin"].includes(actor.role)) {
+        answer(403, { code: "TEAM_ACTIVITY_FORBIDDEN", message: "forbidden" });
+        return;
+      }
+      if (url.pathname.endsWith(".csv")) {
+        answer(200, state.csv, "text/csv");
+        return;
+      }
+      answer(200, {
+        items: [
+          {
+            id: "e1",
+            at: "2026-01-01T00:00:00Z",
+            actorEmail: "owner@example.com",
+            actorKind: "user",
+            action: "profile.rename",
+            targetType: "profile",
+            targetId: "p1",
+            targetName: "Team Profile",
+            detail: { fields: ["name"] },
+          },
+        ],
+        nextCursor: null,
+      });
+      return;
+    }
+    if (url.pathname.startsWith("/v1/objects/")) {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (url.pathname === "/v1/objects/subscribe") {
+        answer(503, { code: "SERVICE_UNAVAILABLE" });
+        return;
+      }
+      if (url.pathname === "/v1/objects/stat") {
+        answer(200, { exists: false });
+        return;
+      }
+      answer(503, { code: "SERVICE_UNAVAILABLE" });
+      return;
+    }
+    if (url.pathname === "/v1/locks/acquire" && request.method === "POST") {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (state.lockConflict) {
+        answer(409, {
+          code: "PROFILE_LEASE_HELD",
+          holder: { deviceId: "other-device", deviceName: "Other desk" },
+          expiresAt: "2030-01-01T00:00:00Z",
+          sameAccount: true,
+        });
+        return;
+      }
+      answer(200, { token: "lease-1", expiresAt: "2030-01-01T00:00:00Z" });
+      return;
+    }
+    if (url.pathname === "/v1/locks/release" && request.method === "POST") {
+      answer(200, { released: true });
+      return;
+    }
+    answer(404, { code: "NOT_FOUND", message: "not found" });
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  return {
+    state,
+    url: `http://127.0.0.1:${server.address().port}`,
+    async close() {
+      server.closeAllConnections?.();
+      await new Promise((resolve) => server.close(resolve));
+    },
+  };
+}
+
+async function waitUntil(check, timeoutMs, description) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    const value = await check();
+    if (value) return value;
+    if (Date.now() > deadline) {
+      assert.fail(`Timed out waiting for ${description}`);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+}
+
+test("local team health drives the team capability from setup to ready and back", async () => {
+  const identity = await startLocalIdentityService();
+  try {
+    await withApp("entities-local-team-health", async (app) => {
+      const settings = await app.invoke("get_app_settings");
+      settings.community_services = {
+        ...settings.community_services,
+        team_local: true,
+      };
+      await app.invoke("save_app_settings", { settings });
+      const needsAddress = await app.invoke("get_local_capabilities");
+      assert.equal(needsAddress.team.state, "needsSetup");
+      assert.deepEqual(needsAddress.team.missing, ["authUrl"]);
+
+      settings.community_services = {
+        ...settings.community_services,
+        auth_url: identity.url,
+      };
+      await app.invoke("save_app_settings", { settings });
+      const needsSignIn = await app.invoke("get_local_capabilities");
+      assert.equal(needsSignIn.team.state, "needsSetup");
+      assert.deepEqual(needsSignIn.team.missing, ["localLogin"]);
+
+      // Signed out, the explicit check asks /health and says the service is
+      // reachable without claiming a session exists.
+      const openTest = await app.invoke("local_identity_test");
+      assert.equal(openTest.configured, true);
+      assert.equal(openTest.loggedIn, false);
+      assert.equal(openTest.reachable, true);
+      assert.equal(openTest.authorized, null);
+      assert.equal(openTest.error, null);
+      const stillSignedOut = await app.invoke("get_local_capabilities");
+      assert.equal(stillSignedOut.team.state, "needsSetup");
+      assert.deepEqual(stillSignedOut.team.missing, ["localLogin"]);
+
+      const signedIn = await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "correct-horse",
+        deviceName: "E2E desk",
+      });
+      assert.equal(signedIn.loggedIn, true);
+      assert.equal(signedIn.user.teamRole, "owner");
+      const ready = await app.invoke("get_local_capabilities");
+      assert.equal(ready.team.state, "ready");
+
+      // The service refuses the stored bearer: the identity is reachable but
+      // not authorized, so the team capability asks for a sign-in again.
+      identity.state.meStatus = 401;
+      const refused = await app.invoke("local_identity_test");
+      assert.equal(refused.loggedIn, true);
+      assert.equal(refused.reachable, true);
+      assert.equal(refused.authorized, false);
+      assert.match(refused.error, /LOCAL_TEAM_NOT_LOGGED_IN/);
+      const needsLoginAgain = await app.invoke("get_local_capabilities");
+      assert.equal(needsLoginAgain.team.state, "needsSetup");
+      assert.deepEqual(needsLoginAgain.team.missing, ["localLogin"]);
+
+      identity.state.meStatus = null;
+      const recovered = await app.invoke("local_identity_test");
+      assert.equal(recovered.authorized, true);
+      assert.equal(
+        (await app.invoke("get_local_capabilities")).team.state,
+        "ready",
+      );
+
+      // A service that cannot answer degrades the capability with the local
+      // unreachable code rather than reading ready.
+      identity.state.meStatus = 503;
+      const down = await app.invoke("local_identity_test");
+      assert.equal(down.reachable, false);
+      assert.equal(down.authorized, null);
+      assert.match(down.error, /LOCAL_TEAM_UNREACHABLE/);
+      const degraded = await app.invoke("get_local_capabilities");
+      assert.equal(degraded.team.state, "degraded");
+      assert.equal(degraded.team.code, "LOCAL_TEAM_UNREACHABLE");
+
+      identity.state.meStatus = null;
+      assert.equal((await app.invoke("local_identity_test")).authorized, true);
+      assert.equal(
+        (await app.invoke("get_local_capabilities")).team.state,
+        "ready",
+      );
+
+      // A refresh the server rejects clears the sealed session instead of
+      // leaving a dead bearer on disk.
+      const sessionFile = path.join(
+        app.dataRoot,
+        "data",
+        "settings",
+        "local_identity_session.dat",
+      );
+      identity.state.refreshMode = "invalid";
+      assert.match(
+        await app.invokeError("local_identity_refresh"),
+        /"code":"AUTH_REFRESH_INVALID"/,
+      );
+      const afterInvalid = await app.invoke("local_identity_status");
+      assert.equal(afterInvalid.loggedIn, false);
+      assert.equal(afterInvalid.user, null);
+      assert.equal(existsSync(sessionFile), false);
+      const afterClear = await app.invoke("get_local_capabilities");
+      assert.equal(afterClear.team.state, "needsSetup");
+      assert.deepEqual(afterClear.team.missing, ["localLogin"]);
+
+      await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "correct-horse",
+        deviceName: "E2E desk",
+      });
+      assert.equal(
+        (await app.invoke("get_local_capabilities")).team.state,
+        "ready",
+      );
+      identity.state.refreshMode = "replayed";
+      assert.match(
+        await app.invokeError("local_identity_refresh"),
+        /"code":"REFRESH_REPLAYED"/,
+      );
+      assert.equal((await app.invoke("local_identity_status")).loggedIn, false);
+      assert.equal(existsSync(sessionFile), false);
+      assert.equal(
+        (await app.invoke("get_local_capabilities")).team.state,
+        "needsSetup",
+      );
+    });
+  } finally {
+    await identity.close();
+  }
+});
+
+test("local team routes, sync credentials and role gates answer from the local identity service", async () => {
+  const identity = await startLocalIdentityService();
+  const cloudRequests = [];
+  const proxy = http.createServer((request, response) => {
+    cloudRequests.push(`${request.method} ${request.url}`);
+    response.writeHead(502, { "content-type": "text/plain" });
+    response.end("blocked by the e2e proxy");
+  });
+  proxy.on("connect", (request, socket) => {
+    cloudRequests.push(`CONNECT ${request.url}`);
+    socket.write("HTTP/1.1 503 Service Unavailable\r\n\r\n");
+    socket.destroy();
+  });
+  await new Promise((resolve, reject) => {
+    proxy.once("error", reject);
+    proxy.listen(0, "127.0.0.1", resolve);
+  });
+  const proxyUrl = `http://127.0.0.1:${proxy.address().port}`;
+  try {
+    await withApp(
+      "entities-local-team-routes",
+      async (app) => {
+        const settings = await app.invoke("get_app_settings");
+        settings.community_services = {
+          ...settings.community_services,
+          team_local: true,
+          auth_url: identity.url,
+        };
+        await app.invoke("save_app_settings", { settings });
+
+        // Selected but signed out: team calls answer the local code and never
+        // reach any server.
+        assert.match(
+          await app.invokeError("list_team_members"),
+          /"code":"LOCAL_TEAM_NOT_LOGGED_IN"/,
+        );
+        assert.equal(
+          identity.state.requests.filter((entry) =>
+            entry.path.startsWith("/v1/team/"),
+          ).length,
+          0,
+        );
+
+        const ownerStatus = await app.invoke("local_identity_login", {
+          email: "owner@example.com",
+          password: "correct-horse",
+          deviceName: "E2E owner",
+        });
+        assert.equal(ownerStatus.user.teamRole, "owner");
+        const ownerToken = identity.state.current.accessToken;
+        assert.equal(
+          (await app.invoke("get_local_capabilities")).team.state,
+          "ready",
+        );
+
+        const source = await app.invoke("get_sync_source");
+        assert.equal(source.active, "local_identity");
+        const syncSettings = await app.invoke("get_sync_settings");
+        assert.equal(syncSettings.sync_server_url, identity.url);
+        assert.equal(syncSettings.sync_token, null);
+        assert.equal(syncSettings.source, "local_identity");
+        assert.match(
+          await app.invokeError("save_sync_settings", {
+            syncServerUrl: identity.url,
+            syncToken: "shared-token",
+          }),
+          /"code":"LOCAL_TEAM_LOGOUT_REQUIRED"/,
+        );
+
+        const members = await app.invoke("list_team_members");
+        assert.equal(members.length, 3);
+        assert.equal(members[1].email, "member@example.com");
+        const access = await app.invoke("set_team_member_access", {
+          userId: "u2",
+          groups: ["g1", "g1", "__ungrouped__"],
+        });
+        assert.deepEqual(access, { id: "u2", groups: ["g1", "__ungrouped__"] });
+        const accessRequest = identity.state.requests.find(
+          (entry) => entry.path === "/v1/team/members/u2/access",
+        );
+        assert.equal(accessRequest?.method, "PUT");
+        assert.equal(accessRequest?.auth, `Bearer ${ownerToken}`);
+        assert.deepEqual(accessRequest?.body, {
+          groups: ["g1", "__ungrouped__"],
+        });
+        assert.match(
+          await app.invokeError("set_team_member_access", {
+            userId: "bad id!",
+            groups: ["g1"],
+          }),
+          /"code":"TEAM_MEMBER_NOT_FOUND"/,
+        );
+
+        // Reading the log and its CSV carries the local bearer and the query
+        // the filter asked for.
+        const page = await app.invoke("list_team_activity", {
+          cursor: null,
+          limit: 10,
+          filter: {
+            action: "profile.*",
+            targetType: "profile",
+            actorUserId: "u1",
+          },
+        });
+        assert.equal(page.items.length, 1);
+        const activityRequest = identity.state.requests.find(
+          (entry) =>
+            entry.path === "/v1/team/activity" && entry.method === "GET",
+        );
+        assert.equal(activityRequest?.auth, `Bearer ${ownerToken}`);
+        const activityQuery = new URLSearchParams(activityRequest?.query);
+        assert.equal(activityQuery.get("limit"), "10");
+        assert.equal(activityQuery.get("action"), "profile.*");
+        assert.equal(activityQuery.get("targetType"), "profile");
+        assert.equal(activityQuery.get("actorUserId"), "u1");
+
+        const csvPath = path.join(app.root, "team-activity.csv");
+        const rows = await app.invoke("export_team_activity_csv", {
+          path: csvPath,
+          filter: { action: "profile.*" },
+        });
+        assert.equal(rows, 2);
+        assert.equal(await readFile(csvPath, "utf8"), identity.state.csv);
+        const csvRequest = identity.state.requests.find(
+          (entry) => entry.path === "/v1/team/activity.csv",
+        );
+        assert.equal(csvRequest?.auth, `Bearer ${ownerToken}`);
+        assert.equal(
+          new URLSearchParams(csvRequest?.query).get("action"),
+          "profile.*",
+        );
+
+        // A synced profile's edits report to the local team log a few seconds
+        // later, carrying the local bearer and the profile id.
+        const profile = await createProfile(app, "Team Profile");
+        await app.invoke("set_profile_sync_mode", {
+          profileId: profile.id,
+          syncMode: "Regular",
+        });
+        const renamed = await app.invoke("rename_profile", {
+          profileId: profile.id,
+          newName: "Team Profile Renamed",
+        });
+        assert.equal(renamed.name, "Team Profile Renamed");
+        await waitUntil(
+          () => identity.state.activityPosts.length > 0,
+          20_000,
+          "the team activity flush",
+        );
+        const posted = identity.state.activityPosts[0];
+        assert.equal(posted.auth, `Bearer ${ownerToken}`);
+        const actions = posted.events.map((event) => event.action);
+        assert.ok(actions.includes("profile.sync_on"), JSON.stringify(actions));
+        assert.ok(actions.includes("profile.rename"), JSON.stringify(actions));
+        const renameEvent = posted.events.find(
+          (event) => event.action === "profile.rename",
+        );
+        assert.equal(renameEvent.targetType, "profile");
+        assert.equal(renameEvent.targetId, profile.id);
+        assert.equal(renameEvent.targetName, "Team Profile Renamed");
+
+        // The sync service subscribes and syncs with the local JWT, never a
+        // shared token.
+        await app.invoke("restart_sync_service");
+        await waitUntil(
+          () =>
+            identity.state.requests.some(
+              (entry) =>
+                entry.method === "GET" &&
+                entry.path === "/v1/objects/subscribe" &&
+                entry.auth === `Bearer ${ownerToken}`,
+            ),
+          15_000,
+          "the local identity subscription",
+        );
+        const beforeSync = identity.state.requests.length;
+        await waitUntil(
+          async () => {
+            try {
+              await app.invoke("request_profile_sync", {
+                profileId: profile.id,
+              });
+              return true;
+            } catch (error) {
+              if (/SYNC_NOT_CONFIGURED/.test(String(error))) return false;
+              throw error;
+            }
+          },
+          15_000,
+          "the sync scheduler",
+        );
+        const objectRequests = await waitUntil(
+          () => {
+            const found = identity.state.requests
+              .slice(beforeSync)
+              .filter((entry) => entry.path.startsWith("/v1/objects/"));
+            return found.length > 0 ? found : null;
+          },
+          15_000,
+          "a local identity object request",
+        );
+        for (const request of objectRequests) {
+          assert.equal(request.auth, `Bearer ${ownerToken}`, request.url);
+          assert.equal(request.role, "owner", request.url);
+        }
+
+        // The lease check reaches /v1/locks with the local bearer and the
+        // profile root; a held lease answers the refusal the launch shows.
+        assert.match(
+          await app.invokeError("take_over_profile_lease", {
+            profileId: profile.id,
+          }),
+          /"code":"PROFILE_LEASE_HELD"/,
+        );
+        const leaseRequest = identity.state.requests.find(
+          (entry) => entry.path === "/v1/locks/acquire",
+        );
+        assert.equal(leaseRequest?.auth, `Bearer ${ownerToken}`);
+        assert.equal(
+          leaseRequest?.body?.profileRoot,
+          `profiles/${profile.id}/`,
+        );
+        assert.equal(leaseRequest?.body?.force, true);
+        // Local identity lock listing is deferred and stays off the network.
+        assert.deepEqual(await app.invoke("get_team_locks"), []);
+        assert.equal(
+          await app.invoke("get_team_lock_status", { profileId: profile.id }),
+          null,
+        );
+
+        // The owner can set and remove the team's E2E password.
+        await app.invoke("set_e2e_password", { password: "owner-secret-1" });
+        assert.equal(await app.invoke("check_has_e2e_password"), true);
+        await app.invoke("delete_e2e_password");
+        assert.equal(await app.invoke("check_has_e2e_password"), false);
+
+        await app.invoke("local_identity_logout");
+        assert.equal(
+          (await app.invoke("local_identity_status")).loggedIn,
+          false,
+        );
+
+        // A member keeps the team routes but cannot change the E2E password
+        // and cannot read the activity log.
+        const memberStatus = await app.invoke("local_identity_login", {
+          email: "member@example.com",
+          password: "correct-horse",
+          deviceName: "E2E member",
+        });
+        assert.equal(memberStatus.user.teamRole, "member");
+        const memberToken = identity.state.current.accessToken;
+        assert.equal(
+          (await app.invoke("get_local_capabilities")).team.state,
+          "ready",
+        );
+        assert.match(
+          await app.invokeError("set_e2e_password", {
+            password: "member-secret-1",
+          }),
+          /TEAM_OWNER_ONLY/,
+        );
+        assert.match(
+          await app.invokeError("delete_e2e_password"),
+          /TEAM_OWNER_ONLY/,
+        );
+        assert.match(
+          await app.invokeError("list_team_members"),
+          /"code":"TEAM_ACCESS_FORBIDDEN"/,
+        );
+        const beforeMemberActivity = identity.state.requests.length;
+        assert.match(
+          await app.invokeError("list_team_activity", {
+            cursor: null,
+            limit: null,
+            filter: null,
+          }),
+          /"code":"TEAM_ACTIVITY_FORBIDDEN"/,
+        );
+        const memberActivityRequest = identity.state.requests
+          .slice(beforeMemberActivity)
+          .find((entry) => entry.path === "/v1/team/activity");
+        assert.equal(memberActivityRequest?.auth, `Bearer ${memberToken}`);
+        const memberProfile = await createProfile(app, "Member Created");
+        assert.equal(memberProfile.name, "Member Created");
+
+        await app.invoke("local_identity_logout");
+
+        // A launcher reads and runs the team's profiles but every team-data
+        // edit is refused up front.
+        const launcherStatus = await app.invoke("local_identity_login", {
+          email: "launcher@example.com",
+          password: "correct-horse",
+          deviceName: "E2E launcher",
+        });
+        assert.equal(launcherStatus.user.teamRole, "launcher");
+        assert.equal(
+          (await app.invoke("get_local_capabilities")).team.state,
+          "ready",
+        );
+        const profiles = await app.invoke("list_browser_profiles");
+        const existing = profiles.find((entry) => entry.id === profile.id);
+        assert.ok(existing, "a launcher can list the team's profiles");
+        assert.match(
+          await app.invokeError("create_browser_profile_new", {
+            name: "Launcher Refused",
+            browserStr: "wayfern",
+            version: TEST_BROWSER_VERSION,
+            releaseType: "stable",
+            proxyId: null,
+            vpnId: null,
+            wayfernConfig: { identity_id: TEST_IDENTITY_ID },
+            groupId: null,
+            ephemeral: false,
+            dnsBlocklist: null,
+            launchHook: null,
+          }),
+          /"code":"TEAM_ROLE_READ_ONLY"/,
+        );
+        assert.match(
+          await app.invokeError("update_wayfern_config", {
+            profileId: existing.id,
+            config: existing.wayfern_config,
+          }),
+          /"code":"TEAM_ROLE_READ_ONLY"/,
+        );
+        assert.match(
+          await app.invokeError("rename_profile", {
+            profileId: existing.id,
+            newName: "Launcher Rename",
+          }),
+          /"code":"TEAM_ROLE_READ_ONLY"/,
+        );
+
+        await app.invoke("local_identity_logout");
+        assert.equal(
+          (await app.invoke("local_identity_status")).loggedIn,
+          false,
+        );
+        const signedOutCaps = await app.invoke("get_local_capabilities");
+        assert.equal(signedOutCaps.team.state, "needsSetup");
+        assert.deepEqual(signedOutCaps.team.missing, ["localLogin"]);
+
+        assert.deepEqual(
+          cloudRequests.filter((line) => /donutbrowser\.com/i.test(line)),
+          [],
+          "a local team session must never call the Donut cloud",
+        );
+      },
+      {
+        extraEnv: {
+          HTTP_PROXY: proxyUrl,
+          HTTPS_PROXY: proxyUrl,
+          ALL_PROXY: proxyUrl,
+          http_proxy: proxyUrl,
+          https_proxy: proxyUrl,
+          all_proxy: proxyUrl,
+        },
+      },
+    );
+    assert.deepEqual(
+      cloudRequests.filter((line) => /donutbrowser\.com/i.test(line)),
+      [],
+    );
+  } finally {
+    await identity.close();
+    proxy.closeAllConnections?.();
+    await new Promise((resolve) => proxy.close(resolve));
+  }
+});
+
+test("community mode off keeps the official route and leaves the local identity service untouched", async () => {
+  const identity = await startLocalIdentityService();
+  try {
+    await withApp(
+      "entities-community-mode-off-local-identity",
+      async (app) => {
+        assert.equal(await app.invoke("get_community_mode"), false);
+        const caps = await app.invoke("get_local_capabilities");
+        assert.equal(caps.active, false);
+        for (const name of [
+          "cookieBot",
+          "agent",
+          "scheduler",
+          "remoteControl",
+          "remoteSession",
+          "team",
+        ]) {
+          assert.equal(caps[name].state, "off", name);
+        }
+        const status = await app.invoke("local_identity_status");
+        assert.equal(status.configured, true);
+        assert.equal(status.loggedIn, false);
+        assert.equal(status.user, null);
+        assert.match(
+          await app.invokeError("local_identity_login", {
+            email: "owner@example.com",
+            password: "correct-horse",
+            deviceName: "E2E desk",
+          }),
+          /"code":"LOCAL_TEAM_NOT_CONFIGURED"/,
+        );
+        const tested = await app.invoke("local_identity_test");
+        assert.equal(tested.configured, false);
+        assert.match(tested.error, /LOCAL_TEAM_NOT_CONFIGURED/);
+        assert.match(
+          await app.invokeError("list_team_activity", {
+            cursor: null,
+            limit: null,
+            filter: null,
+          }),
+          /"code":"TEAM_ACTIVITY_FORBIDDEN"/,
+        );
+        assert.match(
+          await app.invokeError("list_team_members"),
+          /"code":"TEAM_ACCESS_FORBIDDEN"/,
+        );
+
+        // The shared-token sync server still configures the signed-out
+        // install the way it always did.
+        const saved = await app.invoke("save_sync_settings", {
+          syncServerUrl: identity.url,
+          syncToken: "shared-token",
+        });
+        assert.equal(saved.sync_server_url, identity.url);
+        assert.equal(saved.sync_token, "shared-token");
+        assert.equal(saved.source, "self_hosted");
+        const source = await app.invoke("get_sync_source");
+        assert.equal(source.active, "self_hosted");
+        assert.equal(
+          identity.state.requests.length,
+          0,
+          "community mode off must not touch the local identity service",
+        );
+      },
+      {
+        settings: {
+          community_mode: false,
+          community_services: { team_local: true, auth_url: identity.url },
+        },
+      },
+    );
+  } finally {
+    await identity.close();
   }
 });
 

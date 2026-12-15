@@ -3,11 +3,16 @@ import test from "node:test";
 import {
   activeLocalTeam,
   localIdentityLoggedIn,
+  localIdentitySelected,
   localRoleCanManage,
   localRoleIsLauncher,
   localRoleIsOwner,
   NONE_LOCAL_IDENTITY_STATUS,
 } from "./community-identity.ts";
+import {
+  capabilityReady,
+  NONE_LOCAL_CAPABILITIES,
+} from "./local-capabilities.ts";
 
 const user = (role = "member") => ({
   userId: "u1",
@@ -35,6 +40,31 @@ test("only a signed-in local session exposes a local team", () => {
     user: user("owner"),
   };
   assert.equal(activeLocalTeam(status)?.teamRole, "owner");
+});
+
+test("localIdentitySelected mirrors capabilityReady for the team gate", () => {
+  const teamStates = [
+    { state: "off" },
+    { state: "ready" },
+    { state: "needsSetup", missing: ["authUrl"] },
+    { state: "needsSetup", missing: ["localLogin"] },
+    { state: "degraded", code: "LOCAL_TEAM_UNREACHABLE", detail: "x" },
+    { state: "unreachable", detail: "timeout" },
+  ];
+  for (const active of [true, false]) {
+    for (const team of teamStates) {
+      const caps = { ...NONE_LOCAL_CAPABILITIES, active, team };
+      assert.equal(
+        localIdentitySelected(caps),
+        capabilityReady(caps, "team"),
+        `active=${active} team=${JSON.stringify(team)}`,
+      );
+      assert.equal(
+        localIdentitySelected(caps),
+        active && team.state === "ready",
+      );
+    }
+  }
 });
 
 test("local roles read owner, manager and launcher", () => {
