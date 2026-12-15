@@ -97,6 +97,9 @@ export function serveS3Args({ dataDir, address, accessKey, secretKey }) {
     `${accessKey},${secretKey}`,
     "--force-path-style",
     "--vfs-cache-mode",
-    "writes",
+    // rclone 1.76.1 on Windows serves a conditional overwrite PUT (If-Match)
+    // from the "writes" cache as a 0-byte object; off is correct there. Linux
+    // (the docker-compose service and CI) keeps the cache on.
+    os.platform() === "win32" ? "off" : "writes",
   ];
 }

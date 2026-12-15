@@ -880,6 +880,16 @@ impl LocalAuth {
       return Err(error);
     }
     let (session_id, refresh_token) = self.start_session(&user, device_name).await?;
+    self
+      .record_event(
+        &team.id,
+        Some(&user.id),
+        Some(&user.email),
+        "member.join",
+        crate::activity::Target::new("member", &user.id, Some(&user.email)),
+        None,
+      )
+      .await;
     self.login_body(&user, &team, &member, &session_id, &refresh_token)
   }
 
@@ -951,6 +961,16 @@ impl LocalAuth {
     };
     self.clear_failures(&rate_key);
     let (session_id, refresh_token) = self.start_session(&user, device_name).await?;
+    self
+      .record_event(
+        &team.id,
+        Some(&user.id),
+        Some(&user.email),
+        "member.login",
+        crate::activity::Target::new("member", &user.id, Some(&user.email)),
+        None,
+      )
+      .await;
     self.login_body(&user, &team, &member, &session_id, &refresh_token)
   }
 
@@ -1339,6 +1359,16 @@ impl LocalAuth {
     })
     .await?;
     self.invalidate_user(target_id);
+    self
+      .record_event(
+        &caller.team.id,
+        Some(&caller.user_id),
+        Some(&caller.email),
+        "member.access_change",
+        crate::activity::Target::new("member", &updated.user_id, Some(&updated.email)),
+        Some(json!({ "groupIds": updated.group_ids.clone() })),
+      )
+      .await;
     Ok(Self::member_json(&updated))
   }
 
@@ -1375,13 +1405,11 @@ impl LocalAuth {
       ));
     }
     let key = Self::target_key(&caller.team.id, target_id)?;
-    if read_json::<MemberRecord>(self.store.as_ref(), &key)
+    let existing = read_json::<MemberRecord>(self.store.as_ref(), &key)
       .await
       .map_err(storage_error)?
-      .is_none()
-    {
-      return Err(code_error(404, "TEAM_MEMBER_NOT_FOUND", "member not found"));
-    }
+      .ok_or_else(|| code_error(404, "TEAM_MEMBER_NOT_FOUND", "member not found"))?;
+    let previous_role = existing.value.role;
     let now = time::iso_from_ms(time::now_ms());
     let caller_role = caller.role;
     let caller_id = caller.user_id.clone();
@@ -1411,6 +1439,19 @@ impl LocalAuth {
     .await?;
     self.bump_token_version(target_id).await?;
     self.invalidate_user(target_id);
+    self
+      .record_event(
+        &caller.team.id,
+        Some(&caller.user_id),
+        Some(&caller.email),
+        "member.role_change",
+        crate::activity::Target::new("member", &updated.user_id, Some(&updated.email)),
+        Some(json!({
+          "role": role_name(new_role),
+          "previousRole": previous_role,
+        })),
+      )
+      .await;
     Ok(Self::member_json(&updated))
   }
 
@@ -1442,6 +1483,16 @@ impl LocalAuth {
     self.bump_token_version(target_id).await?;
     self.revoke_user_sessions(target_id).await?;
     self.invalidate_user(target_id);
+    self
+      .record_event(
+        &caller.team.id,
+        Some(&caller.user_id),
+        Some(&caller.email),
+        "member.remove",
+        crate::activity::Target::new("member", &target.user_id, Some(&target.email)),
+        None,
+      )
+      .await;
     Ok(())
   }
 
@@ -1516,6 +1567,16 @@ impl LocalAuth {
       let _ = delete_key(self.store.as_ref(), &ikey).await;
       return Err(storage_error(error));
     }
+    self
+      .record_event(
+        &caller.team.id,
+        Some(&caller.user_id),
+        Some(&caller.email),
+        "member.invite",
+        crate::activity::Target::new("invitation", &invite_id, Some(&record.email)),
+        None,
+      )
+      .await;
     Ok(json!({
       "invite": InviteView::from(&record),
       "token": token,
@@ -1568,7 +1629,156 @@ impl LocalAuth {
     delete_key(self.store.as_ref(), &invite_token_key(&invite.token_hash))
       .await
       .map_err(storage_error)?;
+    self
+      .record_event(
+        &caller.team.id,
+        Some(&caller.user_id),
+        Some(&caller.email),
+        "invitation.cancel",
+        crate::activity::Target::new("invitation", &invite.id, Some(&invite.email)),
+        None,
+      )
+      .await;
     Ok(())
+  }
+
+  // --- activity --------------------------------------------------------------
+
+  async fn record_event(
+    &self,
+    team_id: &str,
+    actor_user_id: Option<&str>,
+    actor_email: Option<&str>,
+    action: &str,
+    target: crate::activity::Target,
+    detail: Option<Value>,
+  ) {
+    if let Err(error) = crate::activity::record_server(
+      self.store.as_ref(),
+      team_id,
+      actor_user_id,
+      actor_email,
+      action,
+      target,
+      detail,
+    )
+    .await
+    {
+      log::warn(
+        CONTEXT,
+        &format!(
+          "Activity event not recorded action={action}: {}",
+          error.describe()
+        ),
+      );
+    }
+  }
+
+  fn require_activity_reader(&self, caller: &LocalCaller) -> Result<(), ApiError> {
+    if matches!(caller.role, TeamRole::Owner | TeamRole::Admin) {
+      return Ok(());
+    }
+    Err(code_error(
+      403,
+      "TEAM_ACTIVITY_FORBIDDEN",
+      "only the team owner or an admin can view team activity",
+    ))
+  }
+
+  pub async fn activity_page(&self, caller: &LocalCaller, query: &str) -> Result<Value, ApiError> {
+    self.require_activity_reader(caller)?;
+    let query = crate::activity::parse_query(query)?;
+    crate::activity::list(self.store.as_ref(), &caller.team.id, &query).await
+  }
+
+  pub async fn activity_csv(&self, caller: &LocalCaller, query: &str) -> Result<String, ApiError> {
+    self.require_activity_reader(caller)?;
+    let query = crate::activity::parse_query(query)?;
+    crate::activity::csv(self.store.as_ref(), &caller.team.id, &query).await
+  }
+
+  pub async fn activity_report(
+    &self,
+    caller: &LocalCaller,
+    events: crate::jsval::Field<'_>,
+  ) -> Result<Value, ApiError> {
+    let accepted = crate::activity::record_client(
+      self.store.as_ref(),
+      &caller.team.id,
+      &caller.user_id,
+      &caller.email,
+      events,
+    )
+    .await?;
+    Ok(json!({ "accepted": accepted }))
+  }
+
+  // --- locks -----------------------------------------------------------------
+
+  pub async fn active_locks(&self, caller: &LocalCaller) -> Result<Value, ApiError> {
+    let prefix = format!(
+      "{}users/{}/",
+      crate::sync::locks::LEASE_ROOT,
+      caller.team.owner_id
+    );
+    let keys = list_keys(self.store.as_ref(), &prefix)
+      .await
+      .map_err(storage_error)?;
+    let now = time::now_ms();
+    let mut emails: HashMap<String, String> = HashMap::new();
+    let mut locks = Vec::new();
+    for key in keys {
+      let Some(stored) = read_json::<crate::sync::locks::Lease>(self.store.as_ref(), &key)
+        .await
+        .map_err(storage_error)?
+      else {
+        continue;
+      };
+      let lease = stored.value;
+      if lease.expires_at_ms <= now {
+        continue;
+      }
+      let relative = key.strip_prefix(&prefix).unwrap_or(&key);
+      let profile_id = relative
+        .strip_prefix("profiles/")
+        .and_then(|rest| rest.strip_suffix("/lease.json"))
+        .unwrap_or(relative)
+        .to_string();
+      let user_id = lease.sub.clone().unwrap_or_default();
+      let email = if let Some(email) = emails.get(&user_id) {
+        email.clone()
+      } else {
+        let email = match read_json::<MemberRecord>(
+          self.store.as_ref(),
+          &member_key(&caller.team.id, &user_id),
+        )
+        .await
+        .map_err(storage_error)?
+        {
+          Some(stored) => stored.value.email,
+          None => read_json::<LocalUser>(self.store.as_ref(), &user_key(&user_id))
+            .await
+            .map_err(storage_error)?
+            .map(|stored| stored.value.email)
+            .unwrap_or_default(),
+        };
+        emails.insert(user_id.clone(), email.clone());
+        email
+      };
+      locks.push(json!({
+        "profileId": profile_id,
+        "lockedBy": user_id,
+        "lockedByEmail": email,
+        "lockedAt": time::iso_from_ms(lease.acquired_at_ms),
+        "expiresAt": time::iso_from_ms(lease.expires_at_ms),
+        "userId": lease.sub.clone(),
+        "email": email,
+        "deviceId": lease.device_id,
+        "deviceName": lease.device_name,
+      }));
+    }
+    locks.sort_by(|a, b| a["profileId"].as_str().cmp(&b["profileId"].as_str()));
+    Ok(Value::Array(locks))
   }
 }
 

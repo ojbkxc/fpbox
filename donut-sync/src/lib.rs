@@ -3,6 +3,7 @@
 //! presigned URLs, so profile files go straight between devices and storage.
 
 pub mod accounts;
+pub mod activity;
 pub mod at_rest;
 pub mod auth;
 pub mod backend;
@@ -392,6 +393,7 @@ pub async fn run() -> i32 {
   match args.first().map(String::as_str) {
     Some(migrate::COMMAND) => return migrate::run(&config, &args[1..]).await,
     Some(verify::COMMAND) => return verify::run(&config, &args[1..]).await,
+    Some(activity::PRUNE_COMMAND) => return activity::run_prune(&config, &args[1..]).await,
     Some(local_team::CREATE_OWNER_COMMAND) => {
       return local_team::run_create_owner(&config, &args[1..]).await;
     }

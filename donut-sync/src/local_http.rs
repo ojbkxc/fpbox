@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::auth::AuthError;
 use crate::error::ApiError;
-use crate::http::{AppState, PeerAddr, ResBody, error_response, json_response, no_content};
+use crate::http::{AppState, PeerAddr, ResBody, error_response, full, json_response, no_content};
 use crate::jsval::Body;
 use crate::local_auth::LocalAuth;
 use crate::local_team::code_error;
@@ -53,6 +53,15 @@ pub async fn dispatch(
       let id = decode_segment(id)?;
       empty(cancel_invite(local, parts, &id).await)
     }
+    (&Method::GET, ["v1", "team", "activity"]) => ok(200, activity_page(local, parts).await),
+    (&Method::POST, ["v1", "team", "activity"]) => {
+      ok(200, activity_report(local, parts, body).await)
+    }
+    (&Method::GET, ["v1", "team", "activity.csv"]) => match activity_csv(local, parts).await {
+      Ok(csv) => csv_response(csv),
+      Err(error) => error_response(error),
+    },
+    (&Method::GET, ["v1", "locks"]) => ok(200, active_locks(local, parts).await),
     _ => return None,
   };
   Some(response)
@@ -288,6 +297,40 @@ async fn create_invite(local: &LocalAuth, parts: &Parts, body: &Body) -> Result<
 async fn cancel_invite(local: &LocalAuth, parts: &Parts, invite_id: &str) -> Result<(), ApiError> {
   let caller = caller_of(local, parts).await?;
   local.cancel_invite(&caller, invite_id).await
+}
+
+async fn activity_page(local: &LocalAuth, parts: &Parts) -> Result<Value, ApiError> {
+  let caller = caller_of(local, parts).await?;
+  local
+    .activity_page(&caller, parts.uri.query().unwrap_or(""))
+    .await
+}
+
+async fn activity_report(local: &LocalAuth, parts: &Parts, body: &Body) -> Result<Value, ApiError> {
+  let caller = caller_of(local, parts).await?;
+  let events = body.optional_field("events");
+  local.activity_report(&caller, events).await
+}
+
+async fn activity_csv(local: &LocalAuth, parts: &Parts) -> Result<String, ApiError> {
+  let caller = caller_of(local, parts).await?;
+  local
+    .activity_csv(&caller, parts.uri.query().unwrap_or(""))
+    .await
+}
+
+fn csv_response(text: String) -> Response<ResBody> {
+  Response::builder()
+    .status(200)
+    .header(header::CONTENT_TYPE, "text/csv; charset=utf-8")
+    .header(header::CONTENT_LENGTH, text.len())
+    .body(full(text.into_bytes()))
+    .expect("static response parts are valid")
+}
+
+async fn active_locks(local: &LocalAuth, parts: &Parts) -> Result<Value, ApiError> {
+  let caller = caller_of(local, parts).await?;
+  local.active_locks(&caller).await
 }
 
 /// `groupIds` (invites) or `groups` (member access): null/absent is every

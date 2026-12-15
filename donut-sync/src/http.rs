@@ -303,7 +303,7 @@ async fn route(state: &Arc<AppState>, parts: &Parts, body: Body) -> Response<Res
         Err(error) => error_response(error),
       }
     }
-    _ if path.starts_with("/v1/auth/") || path.starts_with("/v1/team/") => {
+    _ if path.starts_with("/v1/auth/") || path.starts_with("/v1/team/") || path == "/v1/locks" => {
       match crate::local_http::dispatch(state, &method, &path, parts, &body).await {
         Some(response) => response,
         None => not_found(parts),
@@ -476,6 +476,9 @@ async fn readiness(state: &AppState) -> Response<ResBody> {
   }
   if let Some(url) = &state.account_url {
     body.insert("accountUrl".to_string(), Value::String(url.clone()));
+  }
+  if state.local.is_some() {
+    body.insert("mode".to_string(), Value::String("local".to_string()));
   }
   json_response(if ready { 200 } else { 503 }, &Value::Object(body))
 }

@@ -350,7 +350,7 @@ pub async fn delete_key(store: &dyn Store, key: &str) -> Result<(), StoreError> 
   }
 }
 
-async fn list_page(
+pub(crate) async fn list_page(
   store: &dyn Store,
   input: &ListInput,
 ) -> Result<crate::store::ListOutput, StoreError> {

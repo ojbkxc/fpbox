@@ -323,6 +323,18 @@ controller(desktop)                        用户自建控制面 (VPS/局域网)
 - **T3（S–M）**：角色/groups 权限全链路 + 团队命名空间切换 + OIDC。
 - **T4（S）**：管理 UI（成员/邀请/角色/活动），i18n。
 
+### 5.6 实现状态（W6.1/W6.2）
+
+W6.1/W6.2 已在 `donut-sync` 落地，以下为实际口径（与上文早期设计稿有差异处以本节为准）：
+
+- **存储**：不引入 SQLite；单团队记录以 S3 对象存于 `_team/` 下（条件写 `If-Match`/`If-None-Match`，冲突重试后报 `409 TEAM_CONFLICT`）。`SYNC_AT_REST_KEY` 开启时同样密封。团队/角色/groups **不写入 JWT claims**，每次请求按存储中的成员记录解析（token 的 `sid`/`tv` 用于会话与 token 版本失效）。
+- **本地身份**：`SYNC_AUTH_MODE=local`；密码 argon2id；access JWT 为 RS256（`kid` 为 RFC 7638 thumbprint，`GET /v1/auth/jwks` 公布），默认 access 900s / refresh 30 天（`SYNC_ACCESS_TTL_SECS`/`SYNC_REFRESH_TTL_DAYS`/`SYNC_AUTH_CACHE_SECS`），refresh `rt_` 轮换、30s grace、重放吊销；签名密钥 `SYNC_JWT_PRIVATE_KEY(_PATH)`，旧公钥 `SYNC_JWT_PREVIOUS_KEYS`（仅内联 PEM）。首个 owner 由 `POST /v1/auth/bootstrap`（非回环需 `SYNC_BOOTSTRAP_TOKEN`）或宿主机 CLI `donut-sync create-owner` 创建。
+- **端点**：`/v1/auth/{bootstrap,register,login,refresh,logout,password,me,jwks}`；`/v1/team/{info,members,members/{id}/access,members/{id}/role,members/{id},invites}`；`GET/POST /v1/team/activity`、`GET /v1/team/activity.csv`；`GET /v1/locks`（活跃租约列表，含 `profileId/lockedBy/lockedByEmail/lockedAt/expiresAt/userId/email/deviceId/deviceName`）；`/readyz` 增 `"mode":"local"`。既有 `/v1/objects/*`、`/v1/locks/*`、`/v1/objects/subscribe` 接受本地 access token。
+- **活动流**：对象键 `_team/activity/{teamId}/{inv(seq):013}-{uuid8}.json`（升序列举即最新在前；`seq` 为毫秒，单调递增）；查询参数 `cursor/limit/action/actorUserId/targetType/since`，默认 `limit=50`、上限 200；`POST` 任何成员可上报（≤50 条，`actor` 强制为调用者，`source=client`），`GET`/CSV 仅 owner/admin（否则 `403 TEAM_ACTIVITY_FORBIDDEN`），非法查询/上报 `400 TEAM_ACTIVITY_INVALID`；CSV 忽略分页参数。服务端事件：`member.join`、`member.login`、`member.invite`、`invitation.cancel`、`member.role_change`（`detail.role/previousRole`）、`member.access_change`（`detail.groupIds`）、`member.remove`。清理：`donut-sync prune-activity --days N` 按键内序号删除早于 N 天的批次。
+- **兼容与不变量**：local 模式拒绝与 `SYNC_TOKEN`/`SYNC_JWT_PUBLIC_KEY`/`BACKEND_INTERNAL_URL`/`BACKEND_INTERNAL_KEY`/`DONUT_API_URL` 混配，不构造 Backend/DonutAccounts，不调用官方 API。其他错误码：`TEAM_ROLE_READ_ONLY`(403，只读角色写操作)、`TEAM_MEMBER_NOT_FOUND`(404)、`ALREADY_BOOTSTRAPPED`(409)、`INVITE_INVALID`(400)。
+- **已知事项**：Windows 本机 rclone 1.76.1 在 `--vfs-cache-mode writes` 下对既有对象的条件覆盖 PUT（`If-Match`）会确定性留下 0 字节对象；Windows 本地跑测试/验证需 `--vfs-cache-mode off`（`scripts/rclone.mjs` 在 win32 已用 `off`）。`docker-compose.yml`（Linux）保持 `writes`，未复现。
+- **未做/遗留**：OIDC（M3 可选）；`/v1/auth/sessions` 会话列表未实现；活动保留期暂由运维 cron 调 `prune-activity` 控制（未内置定时）。
+
 ---
 
 ## 6. 共享身份、配置与数据层

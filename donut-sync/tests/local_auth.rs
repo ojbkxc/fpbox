@@ -1707,6 +1707,7 @@ async fn local_mode_keeps_official_api_off_and_refuses_mixed_env() {
     .unwrap();
   assert_eq!(ready["status"], "ready");
   assert_eq!(ready["s3"], true);
+  assert_eq!(ready["mode"], "local");
   assert!(ready.get("accountUrl").is_none());
   assert_eq!(
     get(&client, &server, "/v1/auth/me", Some(&token)).await.0,
