@@ -264,6 +264,7 @@ mod cloud_api;
 pub mod cloud_auth;
 mod cloud_errors;
 mod commercial_license;
+pub mod community_identity;
 mod cookie_bot;
 mod cookie_bot_exit;
 mod cookie_health;

@@ -83,6 +83,7 @@ static PROBES: &[(LocalCapability, ProbeFn)] = &[
     LocalCapability::RemoteSession,
     crate::local_relay::probe_session,
   ),
+  (LocalCapability::Team, crate::community_identity::probe_team),
 ];
 
 fn probe(capability: LocalCapability) -> Probe {
@@ -246,7 +247,10 @@ fn compute(
 /// a settings read may cost one probe when the answer has aged out, and never
 /// fails because the relay did not answer. Every other probe is local.
 pub async fn current() -> LocalCapabilities {
-  crate::local_relay::refresh_health_if_stale().await;
+  tokio::join!(
+    crate::local_relay::refresh_health_if_stale(),
+    crate::community_identity::refresh_health_if_stale()
+  );
   compute_current().await
 }
 
@@ -282,7 +286,10 @@ pub async fn get_local_capabilities() -> Result<LocalCapabilities, String> {
 /// rather than reprinting the previous verdict.
 #[tauri::command]
 pub async fn check_local_capabilities() -> Result<LocalCapabilities, String> {
-  crate::local_relay::refresh_health_now().await;
+  tokio::join!(
+    crate::local_relay::refresh_health_now(),
+    crate::community_identity::refresh_health_now()
+  );
   let capabilities = compute_current().await;
   let _ = crate::events::emit(EVENT_LOCAL_CAPABILITIES, &capabilities);
   Ok(capabilities)
@@ -431,6 +438,32 @@ mod tests {
     assert_eq!(
       capabilities.scheduler,
       CapabilityState::Ready { detail: None }
+    );
+  }
+
+  #[test]
+  #[serial_test::serial]
+  fn the_registered_team_probe_names_the_local_login() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let settings = crate::settings_manager::AppSettings {
+      community_mode: true,
+      community_services: crate::settings_manager::CommunityServices {
+        team_local: true,
+        auth_url: Some("http://127.0.0.1:9".to_string()),
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    crate::settings_manager::SettingsManager::instance()
+      .save_settings(&settings)
+      .unwrap();
+    let capabilities = compute(true, false, &settings.community_services, 1);
+    assert_eq!(
+      capabilities.team,
+      CapabilityState::NeedsSetup {
+        missing: vec!["localLogin".to_string()]
+      }
     );
   }
 

@@ -93,6 +93,25 @@ fn emit_row_status(profile_id: &str, status: &str) {
   );
 }
 
+/// Whether the scheduler has anywhere to sync and something to queue. Split
+/// out so the no-target skip is testable without an app handle.
+#[derive(Debug, PartialEq, Eq)]
+enum InitialSyncPlan {
+  Queue,
+  SkipNoTarget,
+  SkipNoProfiles,
+}
+
+fn initial_sync_plan(target_exists: bool, enabled_profiles: usize) -> InitialSyncPlan {
+  if !target_exists {
+    InitialSyncPlan::SkipNoTarget
+  } else if enabled_profiles == 0 {
+    InitialSyncPlan::SkipNoProfiles
+  } else {
+    InitialSyncPlan::Queue
+  }
+}
+
 /// Whether any sync target exists: a signed-in account or a self-hosted
 /// server. The same two paths `SyncEngine::create_from_settings` takes.
 async fn sync_target_exists() -> bool {
@@ -400,6 +419,7 @@ impl SyncScheduler {
   }
 
   pub async fn sync_all_enabled_profiles(&self, _app_handle: &tauri::AppHandle) {
+    let target_exists = sync_target_exists().await;
     let profiles = {
       let profile_manager = ProfileManager::instance();
       match profile_manager.list_profiles() {
@@ -416,9 +436,19 @@ impl SyncScheduler {
       .filter(|p| p.is_sync_enabled())
       .collect();
 
-    if sync_enabled_profiles.is_empty() {
-      log::debug!("Initial sync skipped: no sync-enabled profiles");
-      return;
+    match initial_sync_plan(target_exists, sync_enabled_profiles.len()) {
+      InitialSyncPlan::SkipNoTarget => {
+        // Queuing without a target left profiles pending for ever: the tick
+        // that drains them only runs once a target exists, so every reader
+        // saw them as "sync in progress".
+        log::debug!("Initial sync skipped: no sync target");
+        return;
+      }
+      InitialSyncPlan::SkipNoProfiles => {
+        log::debug!("Initial sync skipped: no sync-enabled profiles");
+        return;
+      }
+      InitialSyncPlan::Queue => {}
     }
 
     log::info!(
@@ -1333,6 +1363,14 @@ mod tests {
     assert_eq!(last_failure("proxy", &id), None);
     log_sync_success("profile", &id);
     assert_eq!(last_failure("profile", &id), None);
+  }
+
+  #[test]
+  fn no_target_queues_nothing_so_profiles_do_not_stay_pending() {
+    assert_eq!(initial_sync_plan(false, 3), InitialSyncPlan::SkipNoTarget);
+    assert_eq!(initial_sync_plan(false, 0), InitialSyncPlan::SkipNoTarget);
+    assert_eq!(initial_sync_plan(true, 0), InitialSyncPlan::SkipNoProfiles);
+    assert_eq!(initial_sync_plan(true, 2), InitialSyncPlan::Queue);
   }
 
   #[tokio::test]
