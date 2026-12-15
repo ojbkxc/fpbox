@@ -23,6 +23,9 @@ const UPDATE_ATTEMPTS: usize = 5;
 /// Reads are safe to repeat: a storage connection that dropped mid-body (the
 /// S3 test server does this now and then) gets another try.
 const READ_ATTEMPTS: usize = 3;
+/// Attempts for a conditional create when the store answers with rclone's
+/// transient rename error.
+const CREATE_ATTEMPTS: usize = 3;
 const CONTENT_TYPE: &str = "application/json";
 
 pub const TEAM_ROOT: &str = "_team/";
@@ -273,6 +276,19 @@ fn body_of<T: Serialize>(value: &T) -> Result<Vec<u8>, StoreError> {
   serde_json::to_vec(value).map_err(|e| StoreError::Transport(format!("record: {e}")))
 }
 
+/// rclone's `serve s3` on Windows can answer a conditional create in a
+/// directory it is creating under concurrent load with 500 `InternalError`
+/// (`Dir.Rename error: file does not exist`) and leave no object behind.
+/// Only that exact answer is retried, and only for an `If-None-Match: *`
+/// create; any other 500, or this one once retries run out, is still a 500.
+fn is_rclone_create_race(error: &StoreError) -> bool {
+  matches!(
+    error,
+    StoreError::Service { status: 500, code, message }
+      if code == "InternalError" && message == "Internal Error"
+  )
+}
+
 async fn put_raw(
   store: &dyn Store,
   key: &str,
@@ -281,19 +297,29 @@ async fn put_raw(
   if_none_match: bool,
 ) -> Result<(), StoreError> {
   let length = body.len() as u64;
-  store
-    .put_object_stream(
-      key,
-      once(body),
-      Upload {
-        length,
-        content_type: Some(CONTENT_TYPE),
-        metadata: &[],
-        if_match,
-        if_none_match,
-      },
-    )
-    .await
+  let mut attempt = 1;
+  loop {
+    let result = store
+      .put_object_stream(
+        key,
+        once(body.clone()),
+        Upload {
+          length,
+          content_type: Some(CONTENT_TYPE),
+          metadata: &[],
+          if_match,
+          if_none_match,
+        },
+      )
+      .await;
+    match result {
+      Err(error) if if_none_match && attempt < CREATE_ATTEMPTS && is_rclone_create_race(&error) => {
+        tokio::time::sleep(std::time::Duration::from_millis(20 * attempt as u64)).await;
+        attempt += 1;
+      }
+      result => return result,
+    }
+  }
 }
 
 /// Create a record only when its key is free; 412 when it exists.
@@ -740,6 +766,42 @@ mod tests {
     );
     assert_eq!(clean_name(Some("   "), 80), None);
     assert_eq!(clean_name(Some("abcdef"), 3), Some("abc".to_string()));
+  }
+
+  #[test]
+  fn only_rclones_transient_create_race_is_recognised() {
+    let rclone = StoreError::Service {
+      status: 500,
+      code: "InternalError".to_string(),
+      message: "Internal Error".to_string(),
+    };
+    assert!(is_rclone_create_race(&rclone));
+    for other in [
+      StoreError::Service {
+        status: 500,
+        code: "InternalError".to_string(),
+        message: "We encountered an internal error. Please try again.".to_string(),
+      },
+      StoreError::Service {
+        status: 500,
+        code: "something_else".to_string(),
+        message: "Internal Error".to_string(),
+      },
+      StoreError::Service {
+        status: 503,
+        code: "InternalError".to_string(),
+        message: "Internal Error".to_string(),
+      },
+      StoreError::Service {
+        status: 412,
+        code: "PreconditionFailed".to_string(),
+        message: "At least one of the pre-conditions you specified did not hold".to_string(),
+      },
+      StoreError::Transport("connection reset".to_string()),
+      StoreError::NotFound,
+    ] {
+      assert!(!is_rclone_create_race(&other), "{other:?}");
+    }
   }
 
   #[test]

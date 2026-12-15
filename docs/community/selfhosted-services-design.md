@@ -334,6 +334,7 @@ W6.1/W6.2 已在 `donut-sync` 落地，以下为实际口径（与上文早期�
 - **兼容与不变量**：local 模式拒绝与 `SYNC_TOKEN`/`SYNC_JWT_PUBLIC_KEY`/`BACKEND_INTERNAL_URL`/`BACKEND_INTERNAL_KEY`/`DONUT_API_URL` 混配，不构造 Backend/DonutAccounts，不调用官方 API。其他错误码：`TEAM_ROLE_READ_ONLY`(403，只读角色写操作)、`TEAM_MEMBER_NOT_FOUND`(404)、`ALREADY_BOOTSTRAPPED`(409)、`INVITE_INVALID`(400)。
 - **已知事项**：Windows 本机 rclone 1.76.1 在 `--vfs-cache-mode writes` 下对既有对象的条件覆盖 PUT（`If-Match`）会确定性留下 0 字节对象；Windows 本地跑测试/验证需 `--vfs-cache-mode off`（`scripts/rclone.mjs` 在 win32 已用 `off`）。`docker-compose.yml`（Linux）保持 `writes`，未复现。
 - **未做/遗留**：OIDC（M3 可选）；`/v1/auth/sessions` 会话列表未实现；活动保留期暂由运维 cron 调 `prune-activity` 控制（未内置定时）。
+- **rclone 条件创建偶发 500 归因（#48）**：Windows 本机 rclone 1.76.1（`--vfs-cache-mode off`）在多桶高并发下对新建目录内的 `If-None-Match: *` 创建偶发返回 `500 InternalError`（rclone 日志 `Dir.Rename error: file does not exist`），实测该次写入未落盘、立即重试可成功；普通 PUT 与 `If-Match` 覆盖压测未复现。归因后在 `local_team::put_raw` 仅对 `If-None-Match: *` 且响应恰为 `status=500, code=InternalError, message="Internal Error"` 做最多 3 次尝试（20/40ms 间隔）；其他 500、其他错误以及重试耗尽后的该错误仍原样返回 500，不改变冲突/协议语义。复测：10 桶 × 6 并发条件创建 × 60 轮（3600 次写）0 失败，`bootstrap_is_one_time_and_exposes_jwks` 复跑通过。
 
 ---
 
