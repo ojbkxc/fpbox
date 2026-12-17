@@ -4,7 +4,7 @@
 
 mod common;
 
-use common::{Server, bucket, http, raw_store, run_command, storage_env};
+use common::{Server, bucket, http, raw_store, run_command, run_to_exit, storage_env};
 use donut_sync::store::Store;
 use serde_json::{Value, json};
 
@@ -17,17 +17,19 @@ const OWNER_EMAIL: &str = "owner@example.test";
 const OWNER_PASSWORD: &str = "owner-password-123";
 const MEMBER_EMAIL: &str = "member@example.test";
 
+async fn local_server_with(bucket_name: &str, extra: &[(&str, Option<&str>)]) -> Server {
+  let mut env = vec![
+    ("SYNC_TOKEN", None),
+    ("SYNC_AUTH_MODE", Some("local")),
+    ("SYNC_JWT_PRIVATE_KEY_PATH", Some(PRIVATE_KEY_PATH)),
+    ("SYNC_PUBLIC_URL", Some(ISSUER)),
+  ];
+  env.extend_from_slice(extra);
+  Server::start(bucket_name, &env).await
+}
+
 async fn local_server(bucket_name: &str) -> Server {
-  Server::start(
-    bucket_name,
-    &[
-      ("SYNC_TOKEN", None),
-      ("SYNC_AUTH_MODE", Some("local")),
-      ("SYNC_JWT_PRIVATE_KEY_PATH", Some(PRIVATE_KEY_PATH)),
-      ("SYNC_PUBLIC_URL", Some(ISSUER)),
-    ],
-  )
-  .await
+  local_server_with(bucket_name, &[]).await
 }
 
 async fn call(
@@ -777,4 +779,87 @@ async fn locks_list_shows_member_email_and_readyz_reports_local_mode() {
   let old = Server::start(&bucket("old-locks"), &[]).await;
   let (status, body) = get(&client, &old, "/v1/locks", Some(common::SYNC_TOKEN)).await;
   assert_eq!(status, 404, "{body}");
+}
+
+fn activity_key(team: &str, seq: i64, suffix: &str) -> String {
+  format!(
+    "_team/activity/{team}/{:013}-{suffix}.json",
+    donut_sync::activity::REVERSE_BASE - seq
+  )
+}
+
+async fn put_batch(raw: &donut_sync::s3::S3Store, key: &str) {
+  raw
+    .put_object(key, b"{\"events\":[]}".to_vec(), "application/json", &[])
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn activity_retention_prunes_on_startup_and_zero_turns_it_off() {
+  let bucket_name = bucket("retention");
+  let raw = raw_store(&bucket_name);
+  raw.create_bucket().await.unwrap();
+  let now = donut_sync::time::now_ms();
+  let old_key = activity_key("team1", now - 40 * 86_400_000, "oldbatch");
+  let fresh_key = activity_key("team1", now, "freshbat");
+  put_batch(&raw, &old_key).await;
+  put_batch(&raw, &fresh_key).await;
+
+  let server = local_server_with(
+    &bucket_name,
+    &[("SYNC_ACTIVITY_RETENTION_DAYS", Some("30"))],
+  )
+  .await;
+  let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
+  loop {
+    let logs = server.logs();
+    if raw.head_object(&old_key).await.is_err()
+      && logs.contains("Pruned 1 activity batches older than 30 days")
+    {
+      assert!(
+        logs.contains("Activity retention scheduled days=30"),
+        "{logs}"
+      );
+      break;
+    }
+    assert!(
+      tokio::time::Instant::now() < deadline,
+      "startup prune did not run: {logs}"
+    );
+    tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+  }
+  assert!(
+    raw.head_object(&fresh_key).await.is_ok(),
+    "a recent batch stays"
+  );
+
+  // Zero (like unset) leaves the log alone and starts no timer.
+  let off_bucket = bucket("retention-off");
+  let off_raw = raw_store(&off_bucket);
+  off_raw.create_bucket().await.unwrap();
+  let kept_key = activity_key("team1", now - 40 * 86_400_000, "keptold");
+  put_batch(&off_raw, &kept_key).await;
+  let off = local_server_with(&off_bucket, &[("SYNC_ACTIVITY_RETENTION_DAYS", Some("0"))]).await;
+  tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+  assert!(
+    off_raw.head_object(&kept_key).await.is_ok(),
+    "off keeps old batches"
+  );
+  assert!(!off.logs().contains("Activity retention scheduled"));
+}
+
+#[test]
+fn invalid_activity_retention_is_refused_at_startup() {
+  let storage = storage_env(&bucket("bad-retention"));
+  let mut env: Vec<(&str, String)> = storage;
+  env.push(("SYNC_TOKEN", "test-sync-token-0123456789abcdef".to_string()));
+  env.push(("SYNC_ACTIVITY_RETENTION_DAYS", "soon".to_string()));
+  let refs: Vec<(&str, &str)> = env
+    .iter()
+    .map(|(key, value)| (*key, value.as_str()))
+    .collect();
+  let (code, out) = run_to_exit(&refs);
+  assert_eq!(code, 1, "{out}");
+  assert!(out.contains("SYNC_ACTIVITY_RETENTION_DAYS"), "{out}");
 }

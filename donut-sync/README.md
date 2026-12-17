@@ -59,7 +59,9 @@ access, invite and login activity; members may report their own events with
 actor). Reading the activity log or CSV is limited to owners and admins;
 other members get `403 TEAM_ACTIVITY_FORBIDDEN`. Malformed queries or reports
 return `400 TEAM_ACTIVITY_INVALID`. Entries live under
-`_team/activity/{teamId}/`, newest first; keep the log bounded with
+`_team/activity/{teamId}/`, newest first. `SYNC_ACTIVITY_RETENTION_DAYS`
+set to a positive number prunes batches older than that many days once at
+startup and every 24 hours; unset or 0 leaves pruning manual with
 `donut-sync prune-activity --days N`. `/readyz` includes `"mode": "local"`.
 
 ## Test

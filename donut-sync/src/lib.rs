@@ -83,6 +83,7 @@ pub fn validate_env(config: &Config) -> Result<(), String> {
       "SYNC_AUTH_MODE must be `local` when set, not `{mode}`"
     ));
   }
+  crate::activity::retention_days_from(config.sync_activity_retention_days.as_deref())?;
   if config.local_identity() {
     for (name, set) in [
       ("SYNC_TOKEN", config.sync_token.is_some()),
@@ -428,6 +429,18 @@ pub async fn run() -> i32 {
     }
   };
   let port = listener.local_addr().map_or(port, |a| a.port());
+  if let Ok(Some(days)) =
+    activity::retention_days_from(config.sync_activity_retention_days.as_deref())
+  {
+    log::log(
+      "Activity",
+      &format!(
+        "Activity retention scheduled days={days} interval={}h",
+        activity::RETENTION_INTERVAL.as_secs() / 3600
+      ),
+    );
+    activity::spawn_retention(state.sync.store().clone(), days);
+  }
   println!("Donut Sync service running on port {port}");
   serve(listener, state.clone(), stop_signal()).await;
   if let Some(direct) = state.sync.direct_uploads()

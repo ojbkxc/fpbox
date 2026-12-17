@@ -31,6 +31,8 @@ pub struct Config {
   pub sync_access_ttl_secs: Option<String>,
   pub sync_refresh_ttl_days: Option<String>,
   pub sync_auth_cache_secs: Option<String>,
+  /// Positive days to keep team activity; unset or 0 leaves pruning manual.
+  pub sync_activity_retention_days: Option<String>,
 }
 
 fn env(name: &str) -> Option<String> {
@@ -64,6 +66,7 @@ impl Config {
       sync_access_ttl_secs: env("SYNC_ACCESS_TTL_SECS"),
       sync_refresh_ttl_days: env("SYNC_REFRESH_TTL_DAYS"),
       sync_auth_cache_secs: env("SYNC_AUTH_CACHE_SECS"),
+      sync_activity_retention_days: env("SYNC_ACTIVITY_RETENTION_DAYS"),
     }
   }
 

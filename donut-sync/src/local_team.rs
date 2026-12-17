@@ -298,6 +298,7 @@ async fn put_raw(
 ) -> Result<(), StoreError> {
   let length = body.len() as u64;
   let mut attempt = 1;
+  let mut after_transient = false;
   loop {
     let result = store
       .put_object_stream(
@@ -314,8 +315,25 @@ async fn put_raw(
       .await;
     match result {
       Err(error) if if_none_match && attempt < CREATE_ATTEMPTS && is_rclone_create_race(&error) => {
+        after_transient = true;
         tokio::time::sleep(std::time::Duration::from_millis(20 * attempt as u64)).await;
         attempt += 1;
+      }
+      // rclone can also answer `If-None-Match: *` with 412 for a key it never
+      // wrote. Check: a missing object is retried; the same bytes after a
+      // transient retry mean the first write landed; different bytes are a
+      // real conflict and stay a 412.
+      Err(error) if if_none_match && attempt < CREATE_ATTEMPTS && is_precondition(&error) => {
+        match store.get_object_text(key).await {
+          Ok(existing) if after_transient && existing.as_bytes() == body.as_slice() => {
+            return Ok(());
+          }
+          Err(StoreError::NotFound) => {
+            tokio::time::sleep(std::time::Duration::from_millis(20 * attempt as u64)).await;
+            attempt += 1;
+          }
+          _ => return Err(error),
+        }
       }
       result => return result,
     }
@@ -710,6 +728,7 @@ pub async fn run_create_owner(config: &crate::config::Config, args: &[String]) -
 #[cfg(test)]
 mod tests {
   use super::*;
+  use std::sync::atomic::{AtomicUsize, Ordering};
 
   #[test]
   fn emails_are_normalized_and_checked() {
@@ -802,6 +821,101 @@ mod tests {
     ] {
       assert!(!is_rclone_create_race(&other), "{other:?}");
     }
+  }
+
+  fn rclone_internal_error() -> StoreError {
+    StoreError::Service {
+      status: 500,
+      code: "InternalError".to_string(),
+      message: "Internal Error".to_string(),
+    }
+  }
+
+  fn precondition() -> StoreError {
+    StoreError::Service {
+      status: 412,
+      code: "PreconditionFailed".to_string(),
+      message: String::new(),
+    }
+  }
+
+  fn fail_first(store: &crate::memory_store::MemoryStore, error: StoreError) -> Arc<AtomicUsize> {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = calls.clone();
+    let error = std::sync::Mutex::new(Some(error));
+    store.put_hook.lock().unwrap().replace(Box::new(move |_| {
+      counted.fetch_add(1, Ordering::SeqCst);
+      error.lock().unwrap().take()
+    }));
+    calls
+  }
+
+  #[tokio::test]
+  async fn a_false_precondition_on_a_missing_create_is_retried() {
+    let store = crate::memory_store::MemoryStore::default();
+    let calls = fail_first(&store, precondition());
+    let body = serde_json::json!({ "user_id": "u1" });
+    let result = create_json(&store, "_team/emails/x.json", &body).await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "one retry");
+    assert_eq!(
+      store.get_object_text("_team/emails/x.json").await.unwrap(),
+      "{\"user_id\":\"u1\"}"
+    );
+  }
+
+  #[tokio::test]
+  async fn a_precondition_for_different_content_stays_a_conflict() {
+    let store = crate::memory_store::MemoryStore::default();
+    store
+      .put_object(
+        "_team/emails/x.json",
+        b"{\"user_id\":\"other\"}".to_vec(),
+        "application/json",
+        &[],
+      )
+      .await
+      .unwrap();
+    let result = create_json(
+      &store,
+      "_team/emails/x.json",
+      &serde_json::json!({"user_id": "me"}),
+    )
+    .await;
+    let error = result.unwrap_err();
+    assert!(is_precondition(&error), "{error:?}");
+    assert_eq!(
+      store.get_object_text("_team/emails/x.json").await.unwrap(),
+      "{\"user_id\":\"other\"}"
+    );
+  }
+
+  #[tokio::test]
+  async fn a_transient_500_that_landed_is_not_a_conflict_after_retry() {
+    let store = crate::memory_store::MemoryStore::default();
+    let body = serde_json::json!({ "user_id": "u1" });
+    create_json(&store, "_team/emails/x.json", &body)
+      .await
+      .unwrap();
+    let calls = fail_first(&store, rclone_internal_error());
+    let result = create_json(&store, "_team/emails/x.json", &body).await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "retry sees its own bytes");
+  }
+
+  #[tokio::test]
+  async fn a_persistent_500_is_still_returned_after_the_bounded_retries() {
+    let store = crate::memory_store::MemoryStore::default();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = calls.clone();
+    store.put_hook.lock().unwrap().replace(Box::new(move |_| {
+      counted.fetch_add(1, Ordering::SeqCst);
+      Some(rclone_internal_error())
+    }));
+    let result = create_json(&store, "_team/emails/x.json", &serde_json::json!({"u": 1})).await;
+    let error = result.unwrap_err();
+    assert!(is_rclone_create_race(&error), "{error:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), CREATE_ATTEMPTS);
   }
 
   #[test]

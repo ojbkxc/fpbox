@@ -20,6 +20,8 @@ pub type HeadHook = Box<dyn Fn(&str) -> Result<HeadOutput, StoreError> + Send + 
 pub type ListHook = Box<dyn Fn(&ListInput) -> ListOutput + Send + Sync>;
 /// Runs before a copy to `to`, as a device writing at that moment would.
 pub type CopyHook = Box<dyn Fn(&MemoryStore, &str) + Send + Sync>;
+/// Can fail a write before it happens, as a store answering a transient error.
+pub type PutHook = Box<dyn Fn(&str) -> Option<StoreError> + Send + Sync>;
 
 /// S3's smallest part, except the last.
 pub const MIN_PART: usize = 5 * 1024 * 1024;
@@ -58,6 +60,7 @@ pub struct MemoryStore {
   pub head_hook: Option<HeadHook>,
   pub list_hook: Option<ListHook>,
   pub copy_hook: Mutex<Option<CopyHook>>,
+  pub put_hook: Mutex<Option<PutHook>>,
   pub versioned: bool,
   /// Like B2: a PUT with If-Match is refused (501), never conditional.
   pub ignores_if_match: bool,
@@ -438,6 +441,15 @@ impl Store for MemoryStore {
         code: "NotImplemented".to_string(),
         message: String::new(),
       });
+    }
+    if let Some(error) = self
+      .put_hook
+      .lock()
+      .unwrap()
+      .as_ref()
+      .and_then(|hook| hook(key))
+    {
+      return Err(error);
     }
     if let Some(expected) = upload.if_match
       && self.raw(key).map(|o| etag(&o.body)).as_deref() != Some(expected)

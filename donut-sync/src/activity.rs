@@ -5,7 +5,9 @@
 //! `seq` is the item's numeric id: milliseconds, raised by one when the clock
 //! does not move. A page reads keys from the cursor on and filters items.
 
+use std::sync::Arc;
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -17,6 +19,9 @@ use crate::store::{ListInput, Store};
 use crate::time;
 
 pub const PRUNE_COMMAND: &str = "prune-activity";
+pub const RETENTION_ENV: &str = "SYNC_ACTIVITY_RETENTION_DAYS";
+/// How often the server prunes the activity log when retention is enabled.
+pub const RETENTION_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 /// 10^13 - 1: every millisecond timestamp has 13 digits.
 pub const REVERSE_BASE: i64 = 9_999_999_999_999;
 const PREFIX: &str = "_team/activity/";
@@ -558,7 +563,21 @@ fn seq_of_key(key: &str) -> Option<i64> {
   Some(REVERSE_BASE - reverse)
 }
 
-async fn prune(store: &dyn Store, days: u64, now_ms: i64) -> Result<usize, String> {
+/// Reads `SYNC_ACTIVITY_RETENTION_DAYS`: unset, empty or 0 turns the scheduled
+/// prune off; a positive whole number is the age in days to keep.
+pub fn retention_days_from(value: Option<&str>) -> Result<Option<u64>, String> {
+  let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+    return Ok(None);
+  };
+  let days: u64 = value.parse().map_err(|_| {
+    format!("{RETENTION_ENV} must be a positive whole number, or 0 to turn pruning off")
+  })?;
+  Ok((days > 0).then_some(days))
+}
+
+/// Removes activity batches whose sequence is older than `days` before
+/// `now_ms`. Shared by the `prune-activity` command and the server's timer.
+pub async fn prune_older_than(store: &dyn Store, days: u64, now_ms: i64) -> Result<usize, String> {
   let cutoff = now_ms.saturating_sub((days as i64).saturating_mul(86_400_000));
   let keys = crate::local_team::list_keys(store, PREFIX)
     .await
@@ -576,6 +595,32 @@ async fn prune(store: &dyn Store, days: u64, now_ms: i64) -> Result<usize, Strin
     removed += chunk.len();
   }
   Ok(removed)
+}
+
+async fn prune_and_log(store: &dyn Store, days: u64) {
+  match prune_older_than(store, days, time::now_ms()).await {
+    Ok(count) => crate::log::log(
+      "Activity",
+      &format!("Pruned {count} activity batches older than {days} days"),
+    ),
+    Err(message) => crate::log::warn("Activity", &format!("Activity prune failed: {message}")),
+  }
+}
+
+async fn retention_loop(store: Arc<dyn Store>, days: u64, interval: Duration) {
+  let mut ticker = tokio::time::interval(interval);
+  ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+  loop {
+    ticker.tick().await;
+    prune_and_log(store.as_ref(), days).await;
+  }
+}
+
+/// Starts the server's activity retention timer: one prune as soon as the
+/// runtime starts it, then one every 24 hours. Errors are logged and the
+/// timer keeps running.
+pub fn spawn_retention(store: Arc<dyn Store>, days: u64) {
+  tokio::spawn(retention_loop(store, days, RETENTION_INTERVAL));
 }
 
 pub async fn run_prune(config: &crate::config::Config, args: &[String]) -> i32 {
@@ -597,7 +642,7 @@ pub async fn run_prune(config: &crate::config::Config, args: &[String]) -> i32 {
       return 1;
     }
   };
-  match prune(&store, days, time::now_ms()).await {
+  match prune_older_than(&store, days, time::now_ms()).await {
     Ok(count) => {
       println!("Pruned {count} activity batches older than {days} days");
       0
@@ -612,6 +657,71 @@ pub async fn run_prune(config: &crate::config::Config, args: &[String]) -> i32 {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::memory_store::MemoryStore;
+
+  fn batch_key_at(team: &str, seq: i64, suffix: &str) -> String {
+    format!(
+      "_team/activity/{team}/{:013}-{suffix}.json",
+      REVERSE_BASE - seq
+    )
+  }
+
+  #[test]
+  fn retention_days_parse_rules() {
+    for off in [None, Some(""), Some("  "), Some("0"), Some(" 0 ")] {
+      assert_eq!(retention_days_from(off), Ok(None), "{off:?}");
+    }
+    assert_eq!(retention_days_from(Some("30")), Ok(Some(30)));
+    assert_eq!(retention_days_from(Some("1")), Ok(Some(1)));
+    for bad in ["-1", "soon", "1.5", "30days"] {
+      let err = retention_days_from(Some(bad)).unwrap_err();
+      assert!(err.contains(RETENTION_ENV), "{err}");
+    }
+  }
+
+  #[tokio::test]
+  async fn prune_older_than_removes_only_batches_past_the_cutoff() {
+    let store = MemoryStore::default();
+    let now = 1_800_000_000_000i64;
+    let old = batch_key_at("t1", now - 40 * 86_400_000, "oldbatch");
+    let fresh = batch_key_at("t1", now - 86_400_000, "freshbat");
+    for key in [&old, &fresh] {
+      store
+        .put_object(key, b"{\"events\":[]}".to_vec(), "application/json", &[])
+        .await
+        .unwrap();
+    }
+    let removed = prune_older_than(&store, 30, now).await.unwrap();
+    assert_eq!(removed, 1);
+    assert!(store.head_object(&old).await.is_err());
+    assert!(store.head_object(&fresh).await.is_ok());
+  }
+
+  #[tokio::test]
+  async fn scheduled_prune_runs_on_the_first_tick_and_repeats() {
+    let store = Arc::new(MemoryStore::default());
+    let now = time::now_ms();
+    let old = batch_key_at("t1", now - 40 * 86_400_000, "oldbatch");
+    let fresh = batch_key_at("t1", now, "freshbat");
+    for key in [&old, &fresh] {
+      store
+        .put_object(key, b"{\"events\":[]}".to_vec(), "application/json", &[])
+        .await
+        .unwrap();
+    }
+    let shared: Arc<dyn Store> = store.clone();
+    let handle = tokio::spawn(retention_loop(shared, 30, Duration::from_millis(10)));
+    let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+    while store.head_object(&old).await.is_ok() {
+      assert!(
+        tokio::time::Instant::now() < deadline,
+        "the first tick did not prune"
+      );
+      tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    handle.abort();
+    assert!(store.head_object(&fresh).await.is_ok());
+  }
 
   #[test]
   fn query_rules_match_the_client_filter() {
