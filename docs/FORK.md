@@ -4,7 +4,7 @@
 
 - 上游基线：`v0.37.3`（commit `d1ec586f`）；其后全部改动在本仓自主演进（社区模式 W0–W6、本地/自托管服务、文档与发布流程）
 - 开发基线分支：**单一 `main`**（原 `community` 分支已删除，历史提交已并入 `main`）
-- 当前版本线与发布：见 `main` 上的版本提交与 [Releases](https://github.com/ojbkxc/fpbox/releases)（当前发布流程见 `package.json` 的 `release-checksums` 与根目录发版记录）
+- 当前版本线与发布：见 `main` 上的版本提交与 [Releases](https://github.com/ojbkxc/fpbox/releases)（校验和由 `.github/scripts/release-checksums.sh` 生成并测试于 `release-checksums.test.mjs`；本地构建与打包步骤见根目录 `BUILD.md`，更新器只查本仓 Releases 的 `SHA256SUMS.txt` 与资产 digest）
 - 许可证：AGPL-3.0（见仓库根目录 `LICENSE`，版权声明 `Copyright (C) 2025 zhom@github` 原样保留）
 
 ## 1. 定位

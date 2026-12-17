@@ -72,12 +72,13 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 
 - **Wayfern 引擎**：版本清单 `https://donutbrowser.com/wayfern.json` 与浏览器下载 `https://download.wayfern.com/` 仍来自上游，是下载/更新 Wayfern 的功能必需依赖（已安装的 Wayfern 可离线启动）；社区模式未镜像该清单。Wayfern 的官方跨 OS 指纹仍受官方 token 限制。
 - **GeoIP 数据库**：通过 GitHub Releases 从 `P3TERX/GeoLite.mmdb` 获取（代理定位与地理检查的功能必需依赖）。
-- **DNS 屏蔽列表**：使用屏蔽列表功能时从 `raw.githubusercontent.com` 的 `hagezi/dns-blocklists-legacy` 获取；缓存 12 小时刷新，未使用时不会在启动时下载。
+- **DNS 屏蔽列表**：来源为 `raw.githubusercontent.com` 的 `hagezi/dns-blocklists-legacy`。应用**启动时不下载**；运行满 12 小时后，后台每 12 小时刷新一次缓存（与是否使用屏蔽列表无关，缓存已过期则会下载）。
 - **扩展安装/更新**：仅在用户操作时访问 Chrome Web Store（`clients2.google.com`）。
 - **社区模式应用更新**：只查 `ojbkxc/fpbox` 的 GitHub Releases；未鉴权 GitHub API 有每 IP 每小时 60 次的限制，且没有 Donut 云副本兜底；Release 缺少 `SHA256SUMS.txt` 时更新会按设计拒绝。
+- **社区模式反馈**：社区模式下应用内反馈不会发送到 Donut 云（返回 `FEEDBACK_COMMUNITY_MODE`，界面提供 "Open fpbox Issues" 按钮），请到 [fpbox GitHub Issues](https://github.com/ojbkxc/fpbox/issues) 提交；MCP 的 `send_feedback` 同样被拒绝并提示该 Issues 地址，`get_diagnostics` 的排障指引（playbook）指向 fpbox 仓库。将 `community_mode` 设为 `false` 才会恢复上游发送行为。
 - **官方云功能**：社区模式不提供官方云主机、官方云代理、官方套餐与官方云备份；跨 OS 官方指纹校验依赖 Wayfern 上游。详见 [`docs/entitlement-gates.md`](docs/entitlement-gates.md)。
 - **远程宿主**：`fpbox-hostd` 不携带 Wayfern 引擎身份文档，远程主机中的指纹保真度受限；relay/hostd 为单进程单实例实现。
-- **donut-sync 本地团队**：每个服务一个团队；未实现 OIDC 与 `/v1/auth/sessions` 列表；本地团队 UI 中个别管理入口按 W7 补齐。
+- **donut-sync 本地团队**：每个服务一个团队；未实现 OIDC 与 `/v1/auth/sessions` 列表；本地锁列表、邀请管理与账号改密 UI 已随团队协作补齐。
 - **安装包**：未代码签名；Windows 上安装前请校验 SHA-256。
 
 ## 文档索引
