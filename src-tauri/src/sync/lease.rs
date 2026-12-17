@@ -249,6 +249,7 @@ async fn take(profile: &BrowserProfile, force: bool) -> Result<bool, String> {
       );
       clear_taken_over(&profile_id);
       start_heartbeat();
+      crate::team_lock::emit_lock_change(Some(&profile_id), "acquired");
       log::info!(
         "Sync lease acquired profile={profile_id} device={} force={force} elapsed_ms={}",
         short(&device),
@@ -352,6 +353,7 @@ async fn release(profile_id: &str, reason: &str) {
     }
     Err(e) => log::warn!("Sync lease release failed, it expires profile={profile_id} err=\"{e}\""),
   }
+  crate::team_lock::emit_lock_change(Some(profile_id), "released");
 }
 
 fn start_heartbeat() {
@@ -430,6 +432,7 @@ fn lost(profile_id: &str, token: &str, reply: &Value) {
 
 fn notify_lost(profile_id: &str, reply: &Value) {
   note_taken_over(profile_id);
+  crate::team_lock::emit_lock_change(Some(profile_id), "lost");
   log::warn!(
     "Sync lease lost profile={profile_id} holder={}",
     short(reply["holder"]["deviceId"].as_str().unwrap_or(""))

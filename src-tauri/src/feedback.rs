@@ -240,10 +240,25 @@ fn allow_send(sends: &mut VecDeque<Instant>, now: Instant, per_hour: usize) -> b
   true
 }
 
+/// Community-mode installs never talk to the Donut cloud: feedback stays on
+/// the machine and the person is pointed at the project's own issue tracker.
+fn community_mode_block() -> Option<String> {
+  crate::settings_manager::get_community_mode()
+    .then(|| crate::backend_error("FEEDBACK_COMMUNITY_MODE"))
+}
+
 /// Send feedback to the cloud. A signed-in person's access token goes with it;
 /// when the session cannot be used, the feedback is sent without one rather
 /// than lost. An agent's feedback never carries the token.
 pub async fn send(feedback: Feedback) -> Result<FeedbackReceipt, String> {
+  if let Some(error) = community_mode_block() {
+    log::info!(
+      "Feedback not sent in community mode source={} kind={}",
+      feedback.source.as_str(),
+      feedback.kind.as_str()
+    );
+    return Err(error);
+  }
   let body = serde_json::to_vec(&Payload::of(&feedback))
     .map_err(|e| crate::backend_error_with_detail("INTERNAL_ERROR", e))?;
   let logs_bytes = feedback.logs.as_ref().map_or(0, String::len);
@@ -568,6 +583,39 @@ mod tests {
     assert!(!retry_without_account(
       &crate::system_proxy::unreachable_error("127.0.0.1:8888")
     ));
+  }
+
+  #[tokio::test]
+  #[serial_test::serial]
+  async fn community_mode_refuses_feedback_without_touching_the_network() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let manager = crate::settings_manager::SettingsManager::instance();
+    let mut settings = crate::settings_manager::AppSettings {
+      community_mode: true,
+      ..Default::default()
+    };
+    manager.save_settings(&settings).unwrap();
+    assert!(community_mode_block().is_some());
+
+    let feedback = Feedback {
+      kind: FeedbackKind::Bug,
+      source: FeedbackSource::Person,
+      message: "Hangs".to_string(),
+      email: None,
+      locale: None,
+      logs: None,
+      agent_client: None,
+      context: None,
+      profile_id: None,
+    };
+    let error = send(feedback).await.unwrap_err();
+    assert_eq!(code_of(&error), "FEEDBACK_COMMUNITY_MODE");
+
+    // The one switch that restores upstream behavior re-enables sending.
+    settings.community_mode = false;
+    manager.save_settings(&settings).unwrap();
+    assert!(community_mode_block().is_none());
   }
 
   #[tokio::test]

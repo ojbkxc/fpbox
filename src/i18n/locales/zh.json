@@ -1000,7 +1000,8 @@
       "openCommunitySettings": "打开社区服务",
       "healthError": "最近错误：{{detail}}",
       "notSignedIn": "未登录",
-      "expires": "会话过期时间"
+      "session": "会话",
+      "sessionRenews": "自动续期"
     }
   },
   "integrations": {
@@ -3098,7 +3099,8 @@
     "localTeamNotLoggedIn": "请先登录本地团队服务。",
     "localTeamUnreachable": "无法连接本地团队服务。",
     "localTeamLogoutRequired": "保存共享同步令牌前，请先退出本地团队账号。",
-    "localTeamNotReady": "本地身份服务尚未就绪。"
+    "localTeamNotReady": "本地身份服务尚未就绪。",
+    "feedbackCommunityMode": "社区模式不会向 Donut 云端发送反馈。请在 fpbox 的 GitHub Issues 页面报告问题和建议。"
   },
   "rail": {
     "profiles": "配置文件",
@@ -3112,7 +3114,7 @@
       "importProfileHint": "从其他工具导入",
       "keyboardShortcuts": "键盘快捷键",
       "keyboardShortcutsHint": "查看所有快捷键",
-      "about": "关于 Donut Browser",
+      "about": "关于 fpbox",
       "aboutHint": "版本和应用信息",
       "trash": "回收站",
       "trashHint": "恢复已删除的配置文件",
@@ -3294,7 +3296,7 @@
       "stopProfile": "停止 {{name}}",
       "profileInfo": "信息：{{name}}",
       "createProfile": "创建配置文件",
-      "about": "关于 Donut Browser",
+      "about": "关于 fpbox",
       "agentChat": "新建智能体对话",
       "showWindow": "显示 {{name}} 的窗口"
     },
@@ -3507,7 +3509,8 @@
       "eaten": "只剩下碎屑了。",
       "bakeAnother": "再烤一个",
       "close": "关闭甜甜圈"
-    }
+    },
+    "attribution": "基于 Donut Browser（donutbrowser/donutbrowser）的二次开发，以 AGPL-3.0 许可发布。"
   },
   "clearOnClose": {
     "label": "关闭时清除数据",
@@ -5276,6 +5279,11 @@
       "bodyWithLogs": "你的反馈和日志已送达 Donut 团队。",
       "reply": "如需更多细节，我们会写信到 {{email}}。",
       "done": "完成"
+    },
+    "community": {
+      "title": "社区模式反馈",
+      "description": "社区模式不会向 Donut 云端发送反馈。请在 fpbox 的 GitHub Issues 页面报告问题和建议。",
+      "openIssues": "打开 fpbox Issues"
     }
   },
   "teamRoles": {

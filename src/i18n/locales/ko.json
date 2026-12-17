@@ -1000,7 +1000,8 @@
       "openCommunitySettings": "커뮤니티 서비스 열기",
       "healthError": "마지막 오류: {{detail}}",
       "notSignedIn": "로그인하지 않음",
-      "expires": "세션 만료"
+      "session": "세션",
+      "sessionRenews": "자동으로 갱신됨"
     }
   },
   "integrations": {
@@ -3098,7 +3099,8 @@
     "localTeamNotLoggedIn": "먼저 로컬 팀 서비스에 로그인하세요.",
     "localTeamUnreachable": "로컬 팀 서비스에 연결할 수 없습니다.",
     "localTeamLogoutRequired": "공유 동기화 토큰을 저장하기 전에 로컬 팀 계정에서 로그아웃하세요.",
-    "localTeamNotReady": "로컬 ID 서비스가 아직 준비되지 않았습니다."
+    "localTeamNotReady": "로컬 ID 서비스가 아직 준비되지 않았습니다.",
+    "feedbackCommunityMode": "커뮤니티 모드에서는 Donut 클라우드로 피드백을 보내지 않습니다. 버그와 아이디어는 fpbox GitHub Issues 페이지에 보고하세요."
   },
   "rail": {
     "profiles": "프로필",
@@ -3112,7 +3114,7 @@
       "importProfileHint": "다른 도구에서 프로필 가져오기",
       "keyboardShortcuts": "키보드 단축키",
       "keyboardShortcutsHint": "모든 단축키 보기",
-      "about": "Donut Browser 정보",
+      "about": "fpbox 정보",
       "aboutHint": "버전 및 앱 정보",
       "trash": "휴지통",
       "trashHint": "삭제한 프로필 복원",
@@ -3294,7 +3296,7 @@
       "stopProfile": "{{name}} 중지",
       "profileInfo": "정보: {{name}}",
       "createProfile": "프로필 생성",
-      "about": "Donut Browser 정보",
+      "about": "fpbox 정보",
       "agentChat": "새 에이전트 채팅",
       "showWindow": "{{name}} 창 표시"
     },
@@ -3507,7 +3509,8 @@
       "eaten": "부스러기만 남았습니다.",
       "bakeAnother": "하나 더 굽기",
       "close": "도넛 닫기"
-    }
+    },
+    "attribution": "Donut Browser(donutbrowser/donutbrowser)의 포크이며 AGPL-3.0 라이선스로 배포됩니다."
   },
   "clearOnClose": {
     "label": "닫을 때 데이터 지우기",
@@ -5276,6 +5279,11 @@
       "bodyWithLogs": "피드백과 로그가 Donut 팀에 전달되었습니다.",
       "reply": "더 자세한 내용이 필요하면 {{email}}(으)로 연락드리겠습니다.",
       "done": "완료"
+    },
+    "community": {
+      "title": "커뮤니티 모드 피드백",
+      "description": "커뮤니티 모드에서는 Donut 클라우드로 피드백을 보내지 않습니다. 버그와 아이디어는 fpbox GitHub Issues 페이지에 보고하세요.",
+      "openIssues": "fpbox Issues 열기"
     }
   },
   "teamRoles": {

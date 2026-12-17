@@ -2086,7 +2086,7 @@ test("About shows diagnostics and hides a donut lab that takes bites inside the 
       },
       { description: "copied details" },
     );
-    assert.ok(details.startsWith(`Donut Browser ${system.app_version}\n`));
+    assert.ok(details.startsWith(`fpbox ${system.app_version}\n`));
     assert.ok(details.includes(`System: ${system.os} ${system.arch}`));
     assert.ok(details.includes("Wayfern: "));
     assert.doesNotMatch(details, /@|\/Users\/|\/home\/|\\Users\\/);

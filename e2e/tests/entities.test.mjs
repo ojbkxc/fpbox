@@ -3409,9 +3409,13 @@ async function startLocalIdentityService() {
     counter: 0,
     meStatus: null,
     refreshMode: "ok",
+    // The next auth reply hands out an already-expired access token (with a
+    // valid refresh token), the way a token does after sitting idle.
+    expireNextReply: false,
     activityPosts: [],
     lockConflict: true,
     locks: [],
+    leases: new Map(),
     locksStatus: null,
     lockAuthExpiredOnce: false,
     invites: [],
@@ -3439,17 +3443,22 @@ async function startLocalIdentityService() {
   });
   const reply = (email, role) => {
     state.counter += 1;
+    const expired = state.expireNextReply === true;
+    state.expireNextReply = false;
+    const exp = expired
+      ? Math.floor(Date.now() / 1000) - 60
+      : Math.floor(Date.now() / 1000) + 3600;
     const access = jwt({
-      exp: Math.floor(Date.now() / 1000) + 3600,
+      exp,
       tv: 0,
       sid: `sid-${state.counter}`,
     });
-    state.tokens.set(access, { email, role });
+    state.tokens.set(access, { email, role, exp });
     const auth = {
       accessToken: access,
       refreshToken: `rt_e2e_${state.counter}`,
       tokenType: "Bearer",
-      expiresIn: 3600,
+      expiresIn: expired ? -60 : 3600,
       user: userFor(email, role),
       team: {
         id: "t1",
@@ -3533,7 +3542,11 @@ async function startLocalIdentityService() {
         );
         return;
       }
-      if (!actor) {
+      if (
+        !actor ||
+        (typeof actor.exp === "number" &&
+          actor.exp <= Math.floor(Date.now() / 1000))
+      ) {
         answer(401, { code: "AUTH_INVALID_TOKEN", message: "invalid" });
         return;
       }
@@ -3662,15 +3675,43 @@ async function startLocalIdentityService() {
       answer(200, {
         items: [
           {
-            id: "e1",
+            id: 3,
+            at: "2026-01-01T00:02:00Z",
+            actor: {
+              userId: "u2",
+              email: "member@example.com",
+              kind: "service",
+            },
+            action: "member.role_change",
+            target: { type: "member", id: "u2", name: "member@example.com" },
+            detail: { from: "member", to: "launcher" },
+            source: "server",
+          },
+          {
+            id: 2,
+            at: "2026-01-01T00:01:00Z",
+            actor: {
+              userId: "u2",
+              email: "member@example.com",
+              kind: "service",
+            },
+            action: "member.access_change",
+            target: { type: "member", id: "u2", name: "member@example.com" },
+            detail: { groups: "all" },
+            source: "server",
+          },
+          {
+            id: 1,
             at: "2026-01-01T00:00:00Z",
-            actorEmail: "owner@example.com",
-            actorKind: "user",
+            actor: {
+              userId: "u1",
+              email: "owner@example.com",
+              kind: "desktop",
+            },
             action: "profile.rename",
-            targetType: "profile",
-            targetId: "p1",
-            targetName: "Team Profile",
+            target: { type: "profile", id: "p1", name: "Team Profile" },
             detail: { fields: ["name"] },
+            source: "client",
           },
         ],
         nextCursor: null,
@@ -3848,10 +3889,42 @@ async function startLocalIdentityService() {
         });
         return;
       }
+      const profileId =
+        /profiles\/([^/]+)\//.exec(String(body?.profileRoot ?? ""))?.[1] ??
+        null;
+      if (profileId) {
+        state.leases.set("lease-1", profileId);
+        state.locks = [
+          ...state.locks.filter((lock) => lock.profileId !== profileId),
+          {
+            profileId,
+            lockedBy:
+              actor.role === "launcher"
+                ? "u3"
+                : actor.role === "owner"
+                  ? "u1"
+                  : "u2",
+            lockedByEmail: actor.email,
+            lockedAt: "2026-01-01T00:00:00Z",
+            expiresAt: "2030-01-01T00:00:00Z",
+            userId: actor.role === "owner" ? "u1" : "u2",
+            email: actor.email,
+            deviceId: body?.deviceId ?? "",
+            deviceName: body?.deviceName ?? "",
+          },
+        ];
+      }
       answer(200, { token: "lease-1", expiresAt: "2030-01-01T00:00:00Z" });
       return;
     }
     if (url.pathname === "/v1/locks/release" && request.method === "POST") {
+      const profileId = state.leases.get(body?.token) ?? null;
+      if (profileId) {
+        state.leases.delete(body?.token);
+        state.locks = state.locks.filter(
+          (lock) => lock.profileId !== profileId,
+        );
+      }
       answer(200, { released: true });
       return;
     }
@@ -4013,6 +4086,187 @@ test("local team health drives the team capability from setup to ready and back"
   }
 });
 
+test("local team checks rotate an expired bearer and accept the sync server as the identity address", async () => {
+  const identity = await startLocalIdentityService();
+  try {
+    await withApp("entities-local-team-expired-bearer", async (app) => {
+      const settings = await app.invoke("get_app_settings");
+      settings.sync_server_url = identity.url;
+      settings.community_services = {
+        ...settings.community_services,
+        team_local: true,
+        auth_url: null,
+      };
+      await app.invoke("save_app_settings", { settings });
+
+      // Only the sync server address is set: it is the identity base too, so
+      // the capability asks for a sign-in instead of reporting a missing
+      // authUrl.
+      const needsSignIn = await app.invoke("get_local_capabilities");
+      assert.equal(needsSignIn.team.state, "needsSetup");
+      assert.deepEqual(needsSignIn.team.missing, ["localLogin"]);
+
+      // An access token that expired on disk (the service refuses it): the
+      // connection test rotates it first and probes with the fresh bearer.
+      identity.state.expireNextReply = true;
+      await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "correct-horse",
+        deviceName: "E2E desk",
+      });
+      const staleToken = identity.state.current.accessToken;
+      const refreshCount = () =>
+        identity.state.requests.filter(
+          (entry) => entry.path === "/v1/auth/refresh",
+        ).length;
+      const refreshesBefore = refreshCount();
+      const tested = await app.invoke("local_identity_test");
+      assert.equal(tested.loggedIn, true);
+      assert.equal(tested.reachable, true);
+      assert.equal(tested.authorized, true);
+      assert.equal(tested.error, null);
+      assert.equal(refreshCount(), refreshesBefore + 1);
+      assert.notEqual(identity.state.current.accessToken, staleToken);
+      const meRequests = identity.state.requests.filter(
+        (entry) => entry.path === "/v1/auth/me" && entry.method === "GET",
+      );
+      assert.equal(
+        meRequests.at(-1)?.auth,
+        `Bearer ${identity.state.current.accessToken}`,
+      );
+
+      // The capability check runs the same rotation before probing.
+      identity.state.expireNextReply = true;
+      await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "correct-horse",
+        deviceName: "E2E desk",
+      });
+      const refreshesBeforeCheck = refreshCount();
+      const ready = await app.invoke("check_local_capabilities");
+      assert.equal(ready.team.state, "ready");
+      assert.equal(refreshCount(), refreshesBeforeCheck + 1);
+
+      // A fresh bearer the service refuses is not rotated: the explicit
+      // refusal is the answer.
+      identity.state.meStatus = 401;
+      const refused = await app.invoke("local_identity_test");
+      assert.equal(refused.authorized, false);
+      assert.equal(refreshCount(), refreshesBeforeCheck + 1);
+      identity.state.meStatus = null;
+    });
+  } finally {
+    await identity.close();
+  }
+});
+
+test("saving settings that shape the local identity plane announces the change", async () => {
+  const identity = await startLocalIdentityService();
+  try {
+    await withApp("entities-identity-settings-events", async (app) => {
+      const settings = await app.invoke("get_app_settings");
+      settings.community_services = {
+        ...settings.community_services,
+        team_local: true,
+        auth_url: identity.url,
+      };
+      await app.invoke("save_app_settings", { settings });
+      await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "correct-horse",
+        deviceName: "E2E desk",
+      });
+      await app.execute(
+        `window.__identityEvents = [];
+         const listen = (name) => {
+           const handler = window.__TAURI_INTERNALS__.transformCallback(() =>
+             window.__identityEvents.push(name),
+           );
+           return window.__TAURI_INTERNALS__.invoke("plugin:event|listen", {
+             event: name,
+             target: { kind: "Any" },
+             handler,
+           });
+         };
+         return Promise.all(
+           ["community-identity-changed", "local-capabilities-changed"].map(listen),
+         );`,
+      );
+
+      // A community-services edit reaches the identity readers too.
+      await app.invoke("save_app_settings", {
+        settings: {
+          ...settings,
+          community_services: {
+            ...settings.community_services,
+            api_url: "http://127.0.0.1:9",
+          },
+        },
+      });
+      await waitUntil(
+        async () =>
+          (await app.execute(`return window.__identityEvents;`)).includes(
+            "community-identity-changed",
+          ),
+        5_000,
+        "the identity change event after a settings save",
+      );
+      const afterServices = await app.execute(
+        `return window.__identityEvents;`,
+      );
+      assert.ok(afterServices.includes("local-capabilities-changed"));
+
+      // A save that leaves the identity settings alone does not claim the
+      // identity changed.
+      await app.execute(`window.__identityEvents = []; return true;`);
+      await app.invoke("save_app_settings", {
+        settings: {
+          ...settings,
+          community_services: {
+            ...settings.community_services,
+            api_url: "http://127.0.0.1:9",
+          },
+          theme: "dark",
+        },
+      });
+      await waitUntil(
+        async () =>
+          (await app.execute(`return window.__identityEvents;`)).includes(
+            "local-capabilities-changed",
+          ),
+        5_000,
+        "the capability change event after a settings save",
+      );
+      assert.equal(
+        (await app.execute(`return window.__identityEvents;`)).includes(
+          "community-identity-changed",
+        ),
+        false,
+      );
+
+      // Saving or clearing the sync server changes the identity base fallback.
+      await app.execute(`window.__identityEvents = []; return true;`);
+      await app.invoke("save_sync_settings", {
+        syncServerUrl: null,
+        syncToken: null,
+      });
+      await waitUntil(
+        async () => {
+          const events = await app.execute(`return window.__identityEvents;`);
+          return (
+            events.includes("community-identity-changed") &&
+            events.includes("local-capabilities-changed")
+          );
+        },
+        5_000,
+        "both events after saving sync settings",
+      );
+    });
+  } finally {
+    await identity.close();
+  }
+});
+
 test("local team routes, sync credentials and role gates answer from the local identity service", async () => {
   const identity = await startLocalIdentityService();
   const cloudRequests = [];
@@ -4117,7 +4371,18 @@ test("local team routes, sync credentials and role gates answer from the local i
             actorUserId: "u1",
           },
         });
-        assert.equal(page.items.length, 1);
+        assert.equal(page.items.length, 3);
+        assert.deepEqual(
+          page.items.map((item) => item.action),
+          ["member.role_change", "member.access_change", "profile.rename"],
+        );
+        assert.deepEqual(page.items[0].detail, {
+          from: "member",
+          to: "launcher",
+        });
+        assert.equal(page.items[0].actor.kind, "service");
+        assert.equal(page.items[0].source, "server");
+        assert.deepEqual(page.items[1].detail, { groups: "all" });
         const activityRequest = identity.state.requests.find(
           (entry) =>
             entry.path === "/v1/team/activity" && entry.method === "GET",
@@ -4271,6 +4536,43 @@ test("local team routes, sync credentials and role gates answer from the local i
           (entry) => entry.path === "/v1/locks" && entry.method === "GET",
         );
         assert.equal(locksRequest?.auth, `Bearer ${ownerToken}`);
+
+        // Taking the sync lease announces the lock change the frontend
+        // listens for, so the list refreshes without waiting for a poll.
+        await app.execute(
+          `window.__lockEvents = [];
+           const handler = window.__TAURI_INTERNALS__.transformCallback((event) =>
+             window.__lockEvents.push(event.payload),
+           );
+           return window.__TAURI_INTERNALS__.invoke("plugin:event|listen", {
+             event: "profile-lock-changed",
+             target: { kind: "Any" },
+             handler,
+           });`,
+        );
+        identity.state.lockConflict = false;
+        await app.invoke("take_over_profile_lease", {
+          profileId: profile.id,
+        });
+        await waitUntil(
+          () =>
+            app.execute(
+              `return (window.__lockEvents ?? []).find((event) =>
+                 event.profileId === arguments[0] && event.action === "acquired") ?? null;`,
+              [profile.id],
+            ),
+          5_000,
+          "the profile-lock-changed event for the acquired lease",
+        );
+        const acquiredLock = await app.invoke("get_team_locks");
+        assert.ok(
+          acquiredLock.some(
+            (lock) =>
+              lock.profileId === profile.id &&
+              lock.lockedByEmail === "owner@example.com",
+          ),
+          JSON.stringify(acquiredLock),
+        );
 
         // The owner can set and remove the team's E2E password.
         await app.invoke("set_e2e_password", { password: "owner-secret-1" });

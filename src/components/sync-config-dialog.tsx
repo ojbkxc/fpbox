@@ -54,6 +54,8 @@ import { cn } from "@/lib/utils";
 import type { SyncServerCheck, SyncSettings, SyncSourceState } from "@/types";
 
 const DEVICE_LINK_URL = "https://donutbrowser.com/auth/link";
+/** The identity service refuses shorter passwords for new accounts. */
+const MIN_PASSWORD_LENGTH = 12;
 
 interface SyncConfigDialogProps {
   isOpen: boolean;
@@ -377,6 +379,10 @@ export function SyncConfigDialog({
   const handleLocalBootstrap = useCallback(async () => {
     const email = localEmail.trim();
     if (!email || !localPassword) return;
+    if (localPassword.length < MIN_PASSWORD_LENGTH) {
+      setLocalError(t("account.localPassword.minLength"));
+      return;
+    }
     setLocalBusy("bootstrap");
     setLocalError(null);
     setLocalNotice(null);
@@ -415,6 +421,10 @@ export function SyncConfigDialog({
     const email = localEmail.trim();
     const inviteToken = localInviteToken.trim();
     if (!inviteToken || !email || !localPassword) return;
+    if (localPassword.length < MIN_PASSWORD_LENGTH) {
+      setLocalError(t("account.localPassword.minLength"));
+      return;
+    }
     setLocalBusy("invite");
     setLocalError(null);
     setLocalNotice(null);
@@ -644,16 +654,12 @@ export function SyncConfigDialog({
                   <span className="truncate">{localStatus.baseUrl}</span>
                 </div>
               )}
-              {localStatus.expiresAt && (
-                <div className="flex justify-between gap-4">
-                  <span className="text-muted-foreground">
-                    {t("sync.teamLocal.expires")}
-                  </span>
-                  <span>
-                    {new Date(localStatus.expiresAt * 1000).toLocaleString()}
-                  </span>
-                </div>
-              )}
+              <div className="flex justify-between gap-4">
+                <span className="text-muted-foreground">
+                  {t("sync.teamLocal.session")}
+                </span>
+                <span>{t("sync.teamLocal.sessionRenews")}</span>
+              </div>
             </div>
 
             {localStatus.health?.lastError && (
@@ -865,6 +871,9 @@ export function SyncConfigDialog({
                         setLocalPassword(e.target.value);
                       }}
                     />
+                    <p className="text-xs text-muted-foreground">
+                      {t("account.localPassword.minLength")}
+                    </p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="local-bootstrap-name">
@@ -991,6 +1000,9 @@ export function SyncConfigDialog({
                         setLocalPassword(e.target.value);
                       }}
                     />
+                    <p className="text-xs text-muted-foreground">
+                      {t("account.localPassword.minLength")}
+                    </p>
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="local-invite-name">

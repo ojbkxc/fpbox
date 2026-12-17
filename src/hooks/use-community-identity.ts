@@ -38,9 +38,10 @@ export function refreshLocalIdentity(force: boolean): Promise<void> {
 /**
  * The local identity status, shared by the account and sync dialogs.
  *
- * Re-read on mount, on every local identity change/expiry, and whenever the
- * official account changes: official sign-in takes priority and turns the
- * local plane dormant.
+ * Re-read on mount, on every local identity change/expiry, on a capability
+ * snapshot change (settings that select the plane or set its address), and
+ * whenever the official account changes: official sign-in takes priority and
+ * turns the local plane dormant.
  */
 export function useCommunityIdentity(): LocalIdentityStatus {
   const status = useSyncExternalStore(
@@ -62,6 +63,12 @@ export function useCommunityIdentity(): LocalIdentityStatus {
       ),
       listen("cloud-auth-changed", () => void refreshLocalIdentity(true)),
       listen("cloud-auth-expired", () => void refreshLocalIdentity(true)),
+      // Settings that select the local identity plane or name its base also
+      // change what the backend's status answers.
+      listen(
+        "local-capabilities-changed",
+        () => void refreshLocalIdentity(true),
+      ),
     ];
     return () => {
       void Promise.all(offs).then((stops) => {

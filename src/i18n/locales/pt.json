@@ -1005,7 +1005,8 @@
       "openCommunitySettings": "Abrir Serviços da comunidade",
       "healthError": "Último erro: {{detail}}",
       "notSignedIn": "Sem sessão",
-      "expires": "A sessão expira"
+      "session": "Sessão",
+      "sessionRenews": "Renovada automaticamente"
     }
   },
   "integrations": {
@@ -3118,7 +3119,8 @@
     "localTeamNotLoggedIn": "Inicie sessão primeiro no serviço de equipa local.",
     "localTeamUnreachable": "Não é possível contactar o serviço de equipa local.",
     "localTeamLogoutRequired": "Termine sessão da conta de equipa local antes de guardar um token de sincronização partilhado.",
-    "localTeamNotReady": "O serviço de identidade local ainda não está pronto."
+    "localTeamNotReady": "O serviço de identidade local ainda não está pronto.",
+    "feedbackCommunityMode": "O modo comunidade não envia feedback para a nuvem Donut. Relate bugs e ideias na página de GitHub Issues do fpbox."
   },
   "rail": {
     "profiles": "Perfis",
@@ -3132,7 +3134,7 @@
       "importProfileHint": "Trazer perfis de outra ferramenta",
       "keyboardShortcuts": "Atalhos de teclado",
       "keyboardShortcutsHint": "Ver todos os atalhos",
-      "about": "Sobre o Donut Browser",
+      "about": "Sobre o fpbox",
       "aboutHint": "Versão e informações do aplicativo",
       "trash": "Lixeira",
       "trashHint": "Restaurar perfis excluídos",
@@ -3314,7 +3316,7 @@
       "stopProfile": "Parar {{name}}",
       "profileInfo": "Informações: {{name}}",
       "createProfile": "Criar perfil",
-      "about": "Sobre o Donut Browser",
+      "about": "Sobre o fpbox",
       "agentChat": "Novo chat com o agente",
       "showWindow": "Mostrar a janela de {{name}}"
     },
@@ -3527,7 +3529,8 @@
       "eaten": "Só sobraram migalhas.",
       "bakeAnother": "Assar outro",
       "close": "Fechar o donut"
-    }
+    },
+    "attribution": "Um fork do Donut Browser (donutbrowser/donutbrowser), licenciado sob AGPL-3.0."
   },
   "clearOnClose": {
     "label": "Limpar dados ao fechar",
@@ -5330,6 +5333,11 @@
       "bodyWithLogs": "Seu feedback e seus logs chegaram à equipe do Donut.",
       "reply": "Se precisarmos de mais detalhes, escreveremos para {{email}}.",
       "done": "Concluir"
+    },
+    "community": {
+      "title": "Feedback no modo comunidade",
+      "description": "O modo comunidade não envia feedback para a nuvem Donut. Relate bugs e ideias na página de GitHub Issues do fpbox.",
+      "openIssues": "Abrir fpbox Issues"
     }
   },
   "teamRoles": {

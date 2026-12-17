@@ -1193,6 +1193,9 @@ test("an agent's feedback goes anonymously and its reply says no answer will com
         const saved = await app.invoke("save_app_settings", {
           settings: {
             ...settings,
+            // The feedback route posts to the capture server only in the
+            // official mode; community mode refuses before any network call.
+            community_mode: false,
             api_enabled: true,
             api_port: 0,
             api_token: null,
@@ -1200,7 +1203,7 @@ test("an agent's feedback goes anonymously and its reply says no answer will com
           },
         });
         const port = await app.invoke("start_api_server", { port: 0 });
-        const { toolJson } = await mcpClient(
+        const { toolJson, toolError } = await mcpClient(
           `http://127.0.0.1:${port}`,
           saved.api_token,
           null,
@@ -1216,6 +1219,19 @@ test("an agent's feedback goes anonymously and its reply says no answer will com
         assert.equal(sent.body.source, "agent");
         assert.equal(sent.headers.authorization, undefined);
         assert.equal(sent.body.email, undefined);
+
+        // Community mode refuses the same call with a code the agent can
+        // explain, and still posts nothing.
+        await app.invoke("save_app_settings", {
+          settings: { ...saved, community_mode: true },
+        });
+        const refused = await toolError("send_feedback", {
+          message: "How do I set launch arguments?",
+        });
+        assert.match(refused.message, /community-mode install \(fpbox\)/);
+        assert.match(refused.message, /github\.com\/ojbkxc\/fpbox\/issues/);
+        assert.equal(refused.data?.code, "FEEDBACK_COMMUNITY_MODE");
+        assert.equal(capture.received.length, 1);
       },
       { extraEnv: { DONUT_E2E_FEEDBACK_URL: capture.url } },
     );

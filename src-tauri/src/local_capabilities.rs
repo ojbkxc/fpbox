@@ -214,11 +214,6 @@ fn compute(
   } else {
     &["relayUrl"]
   };
-  let auth_missing: &[&str] = if configured(&services.auth_url) {
-    &[]
-  } else {
-    &["authUrl"]
-  };
 
   LocalCapabilities {
     active,
@@ -236,7 +231,11 @@ fn compute(
       relay_missing,
       LocalCapability::RemoteSession,
     ),
-    team: state_for(services.team_local, auth_missing, LocalCapability::Team),
+    // `auth_base` also accepts the self-hosted sync server as the identity
+    // base, so the probe decides what an empty `auth_url` means. Checking
+    // `auth_url` here first would hide the sign-in form on an install that
+    // only configured `sync_server_url`.
+    team: state_for(services.team_local, &[], LocalCapability::Team),
     checked_at: now,
   }
 }
@@ -338,7 +337,13 @@ mod tests {
   }
 
   #[test]
+  #[serial_test::serial]
   fn an_enabled_capability_names_what_it_is_missing() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    crate::settings_manager::SettingsManager::instance()
+      .save_settings(&crate::settings_manager::AppSettings::default())
+      .unwrap();
     let mut services = services();
     services.agent_local = true;
     services.remote_control_local = true;
@@ -368,6 +373,35 @@ mod tests {
       capabilities.team,
       CapabilityState::NeedsSetup {
         missing: vec!["authUrl".into()]
+      }
+    );
+  }
+
+  #[test]
+  #[serial_test::serial]
+  fn the_team_capability_falls_back_to_the_sync_server_address() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let saved = crate::settings_manager::AppSettings {
+      community_mode: true,
+      sync_server_url: Some("http://sync.lan:8080".to_string()),
+      community_services: crate::settings_manager::CommunityServices {
+        team_local: true,
+        auth_url: None,
+        ..Default::default()
+      },
+      ..Default::default()
+    };
+    crate::settings_manager::SettingsManager::instance()
+      .save_settings(&saved)
+      .unwrap();
+    // No `auth_url`, but the configured sync server is the identity base:
+    // the probe runs instead of short-circuiting on "authUrl".
+    let capabilities = compute(true, false, &saved.community_services, 1);
+    assert_eq!(
+      capabilities.team,
+      CapabilityState::NeedsSetup {
+        missing: vec!["localLogin".to_string()]
       }
     );
   }

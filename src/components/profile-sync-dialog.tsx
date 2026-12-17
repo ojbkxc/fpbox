@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { useCommunityIdentity } from "@/hooks/use-community-identity";
+import { translateBackendError } from "@/lib/backend-errors";
 import { activeLocalTeam } from "@/lib/community-identity";
 import { canUseTeamEncryption, getEntitlements } from "@/lib/entitlements";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
@@ -125,7 +126,7 @@ export function ProfileSyncDialog({
         );
       } catch (error) {
         console.error("Failed to set sync mode:", error);
-        showErrorToast(String(error));
+        showErrorToast(translateBackendError(t, error));
       } finally {
         setIsSaving(false);
       }
@@ -157,7 +158,7 @@ export function ProfileSyncDialog({
       showSuccessToast(t("sync.mode.syncQueued"));
     } catch (error) {
       console.error("Failed to queue sync:", error);
-      showErrorToast(String(error));
+      showErrorToast(translateBackendError(t, error));
     } finally {
       setIsSyncing(false);
     }

@@ -1000,7 +1000,8 @@
       "openCommunitySettings": "コミュニティサービスを開く",
       "healthError": "最後のエラー: {{detail}}",
       "notSignedIn": "未サインイン",
-      "expires": "セッションの有効期限"
+      "session": "セッション",
+      "sessionRenews": "自動的に更新されます"
     }
   },
   "integrations": {
@@ -3098,7 +3099,8 @@
     "localTeamNotLoggedIn": "先にローカルチームサービスにサインインしてください。",
     "localTeamUnreachable": "ローカルチームサービスに接続できません。",
     "localTeamLogoutRequired": "共有同期トークンを保存する前に、ローカルチームアカウントからサインアウトしてください。",
-    "localTeamNotReady": "ローカル ID サービスはまだ準備できていません。"
+    "localTeamNotReady": "ローカル ID サービスはまだ準備できていません。",
+    "feedbackCommunityMode": "コミュニティモードでは Donut クラウドにフィードバックを送信しません。不具合やアイデアは fpbox の GitHub Issues ページで報告してください。"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -3112,7 +3114,7 @@
       "importProfileHint": "別のツールから取り込む",
       "keyboardShortcuts": "キーボードショートカット",
       "keyboardShortcutsHint": "すべてのショートカットを表示",
-      "about": "Donut Browser について",
+      "about": "fpbox について",
       "aboutHint": "バージョンとアプリ情報",
       "trash": "ゴミ箱",
       "trashHint": "削除したプロファイルを復元",
@@ -3294,7 +3296,7 @@
       "stopProfile": "{{name}} を停止",
       "profileInfo": "情報：{{name}}",
       "createProfile": "プロファイルを作成",
-      "about": "Donut Browser について",
+      "about": "fpbox について",
       "agentChat": "新しいエージェントチャット",
       "showWindow": "{{name}} のウィンドウを表示"
     },
@@ -3507,7 +3509,8 @@
       "eaten": "残ったのはかけらだけ。",
       "bakeAnother": "もう一つ焼く",
       "close": "ドーナツを閉じる"
-    }
+    },
+    "attribution": "Donut Browser（donutbrowser/donutbrowser）のフォークで、AGPL-3.0 ライセンスです。"
   },
   "clearOnClose": {
     "label": "終了時にデータを消去",
@@ -5276,6 +5279,11 @@
       "bodyWithLogs": "フィードバックとログは Donut チームに届きました。",
       "reply": "詳細が必要な場合は {{email}} にご連絡します。",
       "done": "完了"
+    },
+    "community": {
+      "title": "コミュニティモードのフィードバック",
+      "description": "コミュニティモードでは Donut クラウドにフィードバックを送信しません。不具合やアイデアは fpbox の GitHub Issues ページで報告してください。",
+      "openIssues": "fpbox Issues を開く"
     }
   },
   "teamRoles": {

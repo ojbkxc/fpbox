@@ -143,7 +143,7 @@ async fn refresh_health(force: bool) {
     clear_health();
     return;
   }
-  let Some(session) = super::session::load().filter(|session| session.base_url == base) else {
+  let Some(_session) = super::session::load().filter(|session| session.base_url == base) else {
     clear_health();
     return;
   };
@@ -153,12 +153,21 @@ async fn refresh_health(force: bool) {
   if REFRESHING.swap(true, Ordering::SeqCst) {
     return;
   }
-  let answer = match tokio::time::timeout(
-    REFRESH_TIMEOUT,
-    probe_once(&base, Some(&session.access_token)),
-  )
-  .await
-  {
+  // The probe asks `/v1/auth/me`, so a bearer near expiry would read as
+  // "signed out" even though the refresh token can still renew it. Rotate it
+  // first (the same path every other call uses); a refusal has already
+  // cleared the session and the cached answer.
+  let token = match super::current_access_token().await {
+    Ok(token) => token,
+    Err(_) => match super::session::load().filter(|session| session.base_url == base) {
+      Some(current) => current.access_token,
+      None => {
+        REFRESHING.store(false, Ordering::SeqCst);
+        return;
+      }
+    },
+  };
+  let answer = match tokio::time::timeout(REFRESH_TIMEOUT, probe_once(&base, Some(&token))).await {
     Ok(answer) => answer,
     Err(_) => unreachable(now()),
   };
@@ -275,5 +284,125 @@ mod tests {
     assert!(refused_status(403));
     assert!(!refused_status(400));
     assert!(!refused_status(500));
+  }
+
+  fn token(claims: serde_json::Value) -> String {
+    use base64::{engine::general_purpose, Engine as _};
+    let header = general_purpose::URL_SAFE_NO_PAD.encode(r#"{"alg":"EdDSA"}"#);
+    let payload = general_purpose::URL_SAFE_NO_PAD.encode(claims.to_string());
+    format!("{header}.{payload}.sig")
+  }
+
+  fn auth_reply(access: &str, refresh: &str, expires_in: Option<i64>) -> serde_json::Value {
+    let mut reply = serde_json::json!({
+      "accessToken": access,
+      "refreshToken": refresh,
+      "tokenType": "Bearer",
+      "user": { "id": "u1", "email": "owner@example.com", "name": "Owner" },
+      "team": {
+        "id": "t1", "name": "Local Team", "ownerId": "u1", "role": "owner", "groupIds": null
+      }
+    });
+    if let Some(seconds) = expires_in {
+      reply["expiresIn"] = serde_json::json!(seconds);
+    }
+    reply
+  }
+
+  fn session_at(base: &str) -> super::super::LocalIdentitySession {
+    use super::super::types::{LocalTeam, LocalUser};
+    super::super::LocalIdentitySession {
+      base_url: base.to_string(),
+      access_token: "access".to_string(),
+      refresh_token: "refresh".to_string(),
+      token_type: Some("Bearer".to_string()),
+      expires_at: Some(1_800_000_000),
+      session_id: Some("sid".to_string()),
+      token_version: Some(0),
+      logged_in_at: 1,
+      user: LocalUser {
+        user_id: "u1".to_string(),
+        email: "owner@example.com".to_string(),
+        name: Some("Owner".to_string()),
+        team_id: "t1".to_string(),
+        team_name: "Local Team".to_string(),
+        team_role: "owner".to_string(),
+        group_ids: None,
+        is_owner: true,
+      },
+      team: LocalTeam {
+        id: "t1".to_string(),
+        name: "Local Team".to_string(),
+        owner_id: "u1".to_string(),
+        role: Some("owner".to_string()),
+        group_ids: None,
+        member_count: Some(1),
+      },
+    }
+  }
+
+  #[tokio::test]
+  #[serial_test::serial]
+  async fn a_stale_bearer_is_rotated_before_the_health_probe() {
+    use wiremock::matchers::{header, method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    clear_health();
+    let server = MockServer::start().await;
+    let base = server.uri();
+    let fresh = token(serde_json::json!({
+      "exp": 4_000_000_000u64, "tv": 1, "sid": "sid-2"
+    }));
+    let expired = token(serde_json::json!({
+      "exp": 1, "tv": 1, "sid": "sid-1"
+    }));
+    Mock::given(method("POST"))
+      .and(path("/v1/auth/refresh"))
+      .respond_with(
+        ResponseTemplate::new(200)
+          .set_body_string(auth_reply(&fresh, "rt_2", Some(3600)).to_string()),
+      )
+      .expect(1)
+      .mount(&server)
+      .await;
+    Mock::given(method("GET"))
+      .and(path("/v1/auth/me"))
+      .and(header("authorization", format!("Bearer {fresh}").as_str()))
+      .respond_with(ResponseTemplate::new(200).set_body_json(serde_json::json!({
+        "user": {
+          "id": "u1", "email": "owner@example.com", "name": "Owner",
+          "teamId": "t1", "role": "owner", "groupIds": null
+        },
+        "team": { "id": "t1", "name": "Local Team", "ownerId": "u1", "memberCount": 1 }
+      })))
+      // Once for the refresh's profile enrichment and once for the probe.
+      .expect(2)
+      .mount(&server)
+      .await;
+
+    SettingsManager::instance()
+      .save_settings(&crate::settings_manager::AppSettings {
+        community_mode: true,
+        community_services: crate::settings_manager::CommunityServices {
+          team_local: true,
+          auth_url: Some(base.clone()),
+          ..Default::default()
+        },
+        ..Default::default()
+      })
+      .unwrap();
+    let mut session = session_at(&base);
+    session.access_token = expired;
+    session.refresh_token = "rt_1".to_string();
+    session.expires_at = Some(1);
+    super::super::session::save(&session).unwrap();
+
+    refresh_health_now().await;
+    let health = health_for(&base).expect("a probe answer was recorded");
+    assert!(health.reachable);
+    assert_eq!(health.authorized, Some(true));
+    assert_eq!(health.last_error, None);
+    clear_health();
   }
 }

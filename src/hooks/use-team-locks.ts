@@ -3,6 +3,10 @@ import { listen } from "@tauri-apps/api/event";
 import { useCallback, useEffect, useState } from "react";
 import type { ProfileLockInfo } from "@/types";
 
+/** Fallback re-read while the window is visible, for locks taken or freed
+ *  from another device (the local lease does not reach this app). */
+const POLL_MS = 30_000;
+
 export function useTeamLocks(currentUserId?: string) {
   const [locks, setLocks] = useState<ProfileLockInfo[]>([]);
 
@@ -26,7 +30,15 @@ export function useTeamLocks(currentUserId?: string) {
       action: string;
     }>("profile-lock-changed", () => void fetchLocks());
 
+    const pollWhenVisible = () => {
+      if (document.visibilityState === "visible") void fetchLocks();
+    };
+    const timer = window.setInterval(pollWhenVisible, POLL_MS);
+    document.addEventListener("visibilitychange", pollWhenVisible);
+
     return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", pollWhenVisible);
       void unlistenChanged.then((fn) => {
         fn();
       });

@@ -18,11 +18,12 @@ import {
   type ActivityFilter,
   type ActivityPeriod,
   actionKey,
-  actorKind,
+  actorVia,
   exportTeamActivityCsv,
   fieldKeys,
   listTeamActivity,
   listTeamMembers,
+  memberChangeSummary,
   sinceFor,
   type TeamActivityItem,
   type TeamMember,
@@ -79,6 +80,9 @@ export function TeamActivityLog() {
   const [actor, setActor] = React.useState(ANY);
   const [targetType, setTargetType] = React.useState(ANY);
   const [period, setPeriod] = React.useState<ActivityPeriod>("all");
+  // Only the newest read may write state: a slow response for an old filter
+  // must never replace the rows of the filter picked after it.
+  const requestIdRef = React.useRef(0);
 
   const filter = React.useMemo<ActivityFilter>(
     () => ({
@@ -96,6 +100,7 @@ export function TeamActivityLog() {
   }, []);
 
   const load = React.useCallback(async () => {
+    const requestId = ++requestIdRef.current;
     setIsLoading(true);
     setError(null);
     try {
@@ -103,13 +108,15 @@ export function TeamActivityLog() {
         listTeamActivity(null, filter),
         loadLocalNames(),
       ]);
+      if (requestId !== requestIdRef.current) return;
       setItems(page.items);
       setNextCursor(page.nextCursor);
       setLocalNames(names);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(translateBackendError(t, err));
     } finally {
-      setIsLoading(false);
+      if (requestId === requestIdRef.current) setIsLoading(false);
     }
   }, [t, filter]);
 
@@ -136,12 +143,15 @@ export function TeamActivityLog() {
 
   const loadMore = async () => {
     if (!nextCursor) return;
+    const requestId = requestIdRef.current;
     setIsLoadingMore(true);
     try {
       const page = await listTeamActivity(nextCursor, filter);
+      if (requestId !== requestIdRef.current) return;
       setItems((current) => [...current, ...page.items]);
       setNextCursor(page.nextCursor);
     } catch (err) {
+      if (requestId !== requestIdRef.current) return;
       setError(translateBackendError(t, err));
     } finally {
       setIsLoadingMore(false);
@@ -169,19 +179,14 @@ export function TeamActivityLog() {
 
   /** "Member → Launcher" for a role change, or the groups an access change gave. */
   const memberChange = (item: TeamActivityItem) => {
-    const { from, to, groups } = item.detail ?? {};
-    if (
-      item.action === "member.role_change" &&
-      typeof from === "string" &&
-      typeof to === "string"
-    ) {
-      return `${roleLabel(from)} → ${roleLabel(to)}`;
+    const summary = memberChangeSummary(item.action, item.detail);
+    if (!summary) return null;
+    if (summary.kind === "role" && summary.from && summary.to) {
+      return `${roleLabel(summary.from)} → ${roleLabel(summary.to)}`;
     }
-    if (item.action === "member.access_change") {
-      if (groups === "all") return t("teamAccess.allGroups");
-      if (typeof groups === "number") {
-        return t("teamAccess.someGroups", { count: groups });
-      }
+    if (summary.groups === "all") return t("teamAccess.allGroups");
+    if (typeof summary.groups === "number") {
+      return t("teamAccess.someGroups", { count: summary.groups });
     }
     return null;
   };
@@ -305,7 +310,7 @@ export function TeamActivityLog() {
         <ol className="flex flex-col gap-0.5">
           {items.map((item) => {
             const fields = fieldKeys(item.detail);
-            const kind = actorKind(item.actor.kind);
+            const via = actorVia(item);
             const notes = [
               memberChange(item),
               fields.length > 0 &&
@@ -314,7 +319,7 @@ export function TeamActivityLog() {
                     .map((field) => t(`teamActivity.fields.${field}`))
                     .join(", "),
                 }),
-              kind && kind !== "system" && t(`teamActivity.via.${kind}`),
+              via && t(`teamActivity.via.${via}`),
             ].filter(Boolean);
             return (
               <li

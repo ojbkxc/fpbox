@@ -27,7 +27,7 @@ import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 /** Pending invitations for a local team: create one, copy its token, cancel. */
 export function TeamInvites({ actorRole }: { actorRole: string | undefined }) {
   const { t } = useTranslation();
-  const roles = invitableRoles(actorRole);
+  const roles = React.useMemo(() => invitableRoles(actorRole), [actorRole]);
   const canManage = roles.length > 0;
   const [invites, setInvites] = React.useState<TeamInvite[]>([]);
   const [isLoading, setIsLoading] = React.useState(true);
@@ -56,6 +56,14 @@ export function TeamInvites({ actorRole }: { actorRole: string | undefined }) {
     }
     void load();
   }, [canManage, load]);
+
+  // A role the signed-in actor may no longer hand out (a demotion from owner
+  // to admin) falls back to the first one they may.
+  React.useEffect(() => {
+    if (roles.length > 0 && !roles.includes(role)) {
+      setRole(roles[0]);
+    }
+  }, [roles, role]);
 
   const roleLabel = (value: string) =>
     value === "admin"
@@ -94,6 +102,9 @@ export function TeamInvites({ actorRole }: { actorRole: string | undefined }) {
     setCancelling(invite.id);
     try {
       await cancelTeamInvite(invite.id);
+      setCreated((current) =>
+        current?.invite.id === invite.id ? null : current,
+      );
       showSuccessToast(t("teamInvites.cancelled"));
       await load();
     } catch (err) {

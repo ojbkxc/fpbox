@@ -1,5 +1,6 @@
 import * as RadioGroupPrimitive from "@radix-ui/react-radio-group";
 import { invoke } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,6 +10,7 @@ import {
   LuCheck,
   LuChevronRight,
   LuCopy,
+  LuExternalLink,
   LuFileText,
   LuHeart,
   LuLightbulb,
@@ -49,7 +51,9 @@ const MAX_MESSAGE_CHARS = 5000;
 const COUNTER_FROM = MAX_MESSAGE_CHARS - 500;
 /** The playbook a connected agent follows; `get_diagnostics` names it too. */
 const TRIAGE_PLAYBOOK_URL =
-  "https://raw.githubusercontent.com/donutbrowser/donutbrowser/main/docs/TRIAGE.md";
+  "https://raw.githubusercontent.com/ojbkxc/fpbox/main/docs/TRIAGE.md";
+/** Where community-mode installs report bugs and ideas themselves. */
+const ISSUES_URL = "https://github.com/ojbkxc/fpbox/issues";
 
 const KINDS: {
   id: FeedbackKind;
@@ -108,8 +112,25 @@ export function FeedbackDialog({
   const [error, setError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ logs: boolean; replyTo: string | null }>();
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
+  /** Community-mode installs never send feedback to the Donut cloud. */
+  const [communityMode, setCommunityMode] = useState<boolean | null>(null);
+  const isCommunity = communityMode === true;
   const messageRef = useRef<HTMLTextAreaElement>(null);
   const previewRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    invoke<boolean>("get_community_mode")
+      .then((enabled) => {
+        if (!cancelled) setCommunityMode(enabled);
+      })
+      .catch(() => {
+        if (!cancelled) setCommunityMode(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!isOpen || systemInfo) return;
@@ -189,10 +210,10 @@ export function FeedbackDialog({
     }
   }, [profileId, profiles]);
 
-  const canSend = message.trim().length > 0 && !sending;
+  const canSend = message.trim().length > 0 && !sending && !isCommunity;
 
   const send = useCallback(async () => {
-    if (!message.trim() || sending) return;
+    if (!message.trim() || sending || isCommunity) return;
     setSending(true);
     setError(null);
     try {
@@ -219,6 +240,7 @@ export function FeedbackDialog({
     email,
     i18n.language,
     includeLogs,
+    isCommunity,
     kind,
     message,
     profileId,
@@ -295,9 +317,31 @@ export function FeedbackDialog({
               <DialogHeader>
                 <DialogTitle>{t("feedback.title")}</DialogTitle>
                 <DialogDescription>
-                  {t("feedback.description")}
+                  {isCommunity
+                    ? t("feedback.community.description")
+                    : t("feedback.description")}
                 </DialogDescription>
               </DialogHeader>
+
+              {isCommunity && (
+                <div
+                  data-slot="feedback-community"
+                  className="flex flex-col items-start gap-2 rounded-lg bg-foreground/5 p-3"
+                >
+                  <p className="text-sm font-medium">
+                    {t("feedback.community.title")}
+                  </p>
+                  <RippleButton
+                    variant="soft"
+                    size="sm"
+                    data-slot="feedback-open-issues"
+                    onClick={() => void openUrl(ISSUES_URL)}
+                  >
+                    <LuExternalLink className="size-3.5" aria-hidden="true" />
+                    {t("feedback.community.openIssues")}
+                  </RippleButton>
+                </div>
+              )}
 
               <SoftFields>
                 <RadioGroupPrimitive.Root
@@ -421,7 +465,7 @@ export function FeedbackDialog({
                   )}
                 </div>
 
-                {kind === "bug" && (
+                {kind === "bug" && !isCommunity && (
                   <div
                     data-slot="feedback-agent-triage"
                     className="flex items-start gap-3 rounded-lg bg-foreground/5 p-3"

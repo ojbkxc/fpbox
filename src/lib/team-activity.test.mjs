@@ -4,8 +4,10 @@ import {
   ACTIVITY_TARGET_TYPES,
   actionKey,
   actorKind,
+  actorVia,
   canChangeAccess,
   fieldKeys,
+  memberChangeSummary,
   sinceFor,
   targetLabel,
 } from "./team-activity.ts";
@@ -57,6 +59,73 @@ test("a target reads as its local name first, then the log's, then a short id", 
 test("an actor kind this build does not know is not shown", () => {
   assert.equal(actorKind("mcp"), "mcp");
   assert.equal(actorKind("satellite"), null);
+});
+
+test("a server-recorded service actor is not named as an API key", () => {
+  assert.equal(
+    actorVia({ actor: { kind: "service" }, source: "server" }),
+    null,
+    "the team service recording an event is not an API-key caller",
+  );
+  assert.equal(
+    actorVia({ actor: { kind: "service" }, source: "client" }),
+    "service",
+    "a client event from an API key keeps its via note",
+  );
+  assert.equal(
+    actorVia({ actor: { kind: "desktop" }, source: "server" }),
+    "desktop",
+  );
+  assert.equal(actorVia({ actor: { kind: "system" }, source: "server" }), null);
+  assert.equal(
+    actorVia({ actor: { kind: "satellite" }, source: "client" }),
+    null,
+  );
+});
+
+test("member details read the cloud shape and the earlier spellings", () => {
+  assert.deepEqual(
+    memberChangeSummary("member.role_change", {
+      from: "member",
+      to: "launcher",
+    }),
+    { kind: "role", from: "member", to: "launcher" },
+  );
+  assert.deepEqual(
+    memberChangeSummary("member.role_change", {
+      previousRole: "member",
+      role: "admin",
+    }),
+    { kind: "role", from: "member", to: "admin" },
+  );
+  assert.equal(
+    memberChangeSummary("member.role_change", { from: "member" }),
+    null,
+  );
+  assert.deepEqual(
+    memberChangeSummary("member.access_change", { groups: "all" }),
+    {
+      kind: "groups",
+      groups: "all",
+    },
+  );
+  assert.deepEqual(memberChangeSummary("member.access_change", { groups: 2 }), {
+    kind: "groups",
+    groups: 2,
+  });
+  assert.deepEqual(
+    memberChangeSummary("member.access_change", { groupIds: null }),
+    { kind: "groups", groups: "all" },
+  );
+  assert.deepEqual(
+    memberChangeSummary("member.access_change", { groupIds: ["g1", "g2"] }),
+    { kind: "groups", groups: 2 },
+  );
+  assert.equal(
+    memberChangeSummary("profile.update", { from: "a", to: "b" }),
+    null,
+  );
+  assert.equal(memberChangeSummary("member.role_change", null), null);
 });
 
 test("a period reads back that many days, and all reads everything", () => {

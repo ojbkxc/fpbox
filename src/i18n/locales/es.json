@@ -1005,7 +1005,8 @@
       "openCommunitySettings": "Abrir Servicios de comunidad",
       "healthError": "Último error: {{detail}}",
       "notSignedIn": "Sin sesión",
-      "expires": "La sesión caduca"
+      "session": "Sesión",
+      "sessionRenews": "Se renueva automáticamente"
     }
   },
   "integrations": {
@@ -3118,7 +3119,8 @@
     "localTeamNotLoggedIn": "Inicia sesión primero en el servicio de equipo local.",
     "localTeamUnreachable": "No se puede contactar con el servicio de equipo local.",
     "localTeamLogoutRequired": "Cierra la sesión de la cuenta de equipo local antes de guardar un token de sincronización compartido.",
-    "localTeamNotReady": "El servicio de identidad local aún no está listo."
+    "localTeamNotReady": "El servicio de identidad local aún no está listo.",
+    "feedbackCommunityMode": "El modo comunidad no envía comentarios a la nube de Donut. Informa de errores e ideas en la página de GitHub Issues de fpbox."
   },
   "rail": {
     "profiles": "Perfiles",
@@ -3132,7 +3134,7 @@
       "importProfileHint": "Trae perfiles de otra herramienta",
       "keyboardShortcuts": "Atajos de teclado",
       "keyboardShortcutsHint": "Ver todos los atajos",
-      "about": "Acerca de Donut Browser",
+      "about": "Acerca de fpbox",
       "aboutHint": "Versión e información de la aplicación",
       "trash": "Papelera",
       "trashHint": "Restaurar perfiles eliminados",
@@ -3314,7 +3316,7 @@
       "stopProfile": "Detener {{name}}",
       "profileInfo": "Información: {{name}}",
       "createProfile": "Crear perfil",
-      "about": "Acerca de Donut Browser",
+      "about": "Acerca de fpbox",
       "agentChat": "Nuevo chat con el agente",
       "showWindow": "Mostrar la ventana de {{name}}"
     },
@@ -3527,7 +3529,8 @@
       "eaten": "Solo quedan migas.",
       "bakeAnother": "Hornear otro",
       "close": "Cerrar el dónut"
-    }
+    },
+    "attribution": "Un fork de Donut Browser (donutbrowser/donutbrowser), con licencia AGPL-3.0."
   },
   "clearOnClose": {
     "label": "Borrar datos al cerrar",
@@ -5330,6 +5333,11 @@
       "bodyWithLogs": "Tus comentarios y registros ya están con el equipo de Donut.",
       "reply": "Si necesitamos más detalles, te escribiremos a {{email}}.",
       "done": "Listo"
+    },
+    "community": {
+      "title": "Comentarios en modo comunidad",
+      "description": "El modo comunidad no envía comentarios a la nube de Donut. Informa de errores e ideas en la página de GitHub Issues de fpbox.",
+      "openIssues": "Abrir fpbox Issues"
     }
   },
   "teamRoles": {

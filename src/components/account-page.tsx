@@ -801,19 +801,17 @@ export function AccountPage({
                           </dd>
                         </div>
                       )}
-                      {localStatus.expiresAt && (
-                        <div className="min-w-0 rounded-lg bg-foreground/5 px-3 py-2">
-                          <dt className="text-[11px] text-muted-foreground">
-                            {t("sync.teamLocal.expires")}
-                          </dt>
-                          <dd className="mt-0.5 truncate font-medium">
-                            {new Date(
-                              localStatus.expiresAt * 1000,
-                            ).toLocaleString()}
-                          </dd>
-                        </div>
-                      )}
+                      <div className="min-w-0 rounded-lg bg-foreground/5 px-3 py-2">
+                        <dt className="text-[11px] text-muted-foreground">
+                          {t("sync.teamLocal.session")}
+                        </dt>
+                        <dd className="mt-0.5 truncate font-medium">
+                          {t("sync.teamLocal.sessionRenews")}
+                        </dd>
+                      </div>
                     </dl>
+
+                    <AccountSyncServer paid={false} teamSeat />
 
                     {localStatus.health?.lastError && (
                       <p className="text-xs text-destructive-text">

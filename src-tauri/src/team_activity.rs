@@ -38,35 +38,63 @@ const ACTIVITY_CODES: FailureCodes = FailureCodes {
   conflict: "TEAM_ACTIVITY_INVALID",
 };
 
-static ENABLED: AtomicBool = AtomicBool::new(false);
+/// Which seat the queue belongs to. Events recorded under one seat must never
+/// be sent to another seat's service, so a change of source or team drops what
+/// is waiting. Re-observing the same seat (a token refresh, a restart) keeps
+/// it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Observer {
+  Official { team_id: String },
+  Local { team_id: String },
+}
+
+struct QueueState {
+  observer: Option<Observer>,
+  events: VecDeque<Value>,
+}
+
 static FLUSHING: AtomicBool = AtomicBool::new(false);
-static QUEUE: Mutex<VecDeque<Value>> = Mutex::new(VecDeque::new());
+static STATE: Mutex<QueueState> = Mutex::new(QueueState {
+  observer: None,
+  events: VecDeque::new(),
+});
 static REPORT: Streak = Streak::new(module_path!(), "Team activity report");
+
+fn state() -> std::sync::MutexGuard<'static, QueueState> {
+  STATE
+    .lock()
+    .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn set_observer(next: Option<Observer>) {
+  let mut state = state();
+  if state.observer != next {
+    state.events.clear();
+    state.observer = next;
+  }
+}
 
 /// Record the signed-in account, or `None` once signed out.
 pub fn observe(user: Option<&CloudUser>) {
-  let enabled =
-    user.is_some_and(|user| user.team_id.is_some() && user.entitlements().team_collaboration);
-  if !enabled {
-    queue().clear();
-  }
-  ENABLED.store(enabled, Ordering::Relaxed);
+  let next = user.and_then(|user| {
+    let team_id = user.team_id.clone()?;
+    user
+      .entitlements()
+      .team_collaboration
+      .then_some(Observer::Official { team_id })
+  });
+  set_observer(next);
 }
 
 /// Record the signed-in local identity account, or `None` once signed out.
 /// The local identity service has no plan gate: any team seat reports.
 pub fn observe_local(user: Option<&LocalUser>) {
-  let enabled = user.is_some_and(|user| !user.team_id.is_empty());
-  if !enabled {
-    queue().clear();
-  }
-  ENABLED.store(enabled, Ordering::Relaxed);
-}
-
-fn queue() -> std::sync::MutexGuard<'static, VecDeque<Value>> {
-  QUEUE
-    .lock()
-    .unwrap_or_else(|poisoned| poisoned.into_inner())
+  let next = user.and_then(|user| {
+    (!user.team_id.is_empty()).then(|| Observer::Local {
+      team_id: user.team_id.clone(),
+    })
+  });
+  set_observer(next);
 }
 
 fn clip(value: &str, max: usize) -> String {
@@ -92,18 +120,20 @@ fn event(action: &str, id: &str, name: Option<&str>, detail: Option<Value>, name
 
 /// Note that the person changed `id`. Free when this seat does not report.
 pub fn record(action: &str, id: &str, name: Option<&str>, detail: Option<Value>) {
-  if !ENABLED.load(Ordering::Relaxed) {
-    return;
-  }
   let names = !crate::sync::encryption::has_e2e_password();
-  {
-    let mut queue = queue();
-    if queue.len() >= MAX_QUEUED {
-      queue.pop_front();
+  let event = event(action, id, name, detail, names);
+  let start = {
+    let mut state = state();
+    if state.observer.is_none() {
+      return;
     }
-    queue.push_back(event(action, id, name, detail, names));
-  }
-  if !FLUSHING.swap(true, Ordering::AcqRel) {
+    if state.events.len() >= MAX_QUEUED {
+      state.events.pop_front();
+    }
+    state.events.push_back(event);
+    !FLUSHING.swap(true, Ordering::AcqRel)
+  };
+  if start {
     tauri::async_runtime::spawn(flush());
   }
 }
@@ -113,11 +143,31 @@ pub fn fields(fields: &[&str]) -> Option<Value> {
   (!fields.is_empty()).then(|| json!({ "fields": fields }))
 }
 
-async fn send_batch(batch: &[Value]) -> Result<(), crate::cloud_errors::BackendFailure> {
-  let route = crate::community_identity::current_route()
-    .map_err(|error| crate::community_identity::api::envelope_failure(&error))?;
-  match route {
-    TeamRoute::Official => {
+fn refused(code: &str) -> crate::cloud_errors::BackendFailure {
+  crate::cloud_errors::BackendFailure {
+    status: 403,
+    code: code.to_string(),
+    params: std::collections::BTreeMap::new(),
+  }
+}
+
+/// Send one batch to the service of the seat it was recorded under. The
+/// route is not taken from the current login state: if the identity changed
+/// since the batch was queued, sending it under the new route would deliver
+/// one seat's events to another seat's service.
+async fn send_batch(
+  observer: &Observer,
+  batch: &[Value],
+) -> Result<(), crate::cloud_errors::BackendFailure> {
+  match observer {
+    Observer::Official { team_id } => {
+      let signed_in = crate::cloud_auth::CLOUD_AUTH
+        .get_user()
+        .await
+        .and_then(|auth| auth.user.team_id);
+      if signed_in.as_deref() != Some(team_id.as_str()) {
+        return Err(refused("TEAM_ACTIVITY_FORBIDDEN"));
+      }
       let url = format!("{}/api/teams/activity", crate::cloud_auth::CLOUD_API_URL);
       crate::cloud_api::call::<Option<Value>>(
         reqwest::Method::POST,
@@ -128,15 +178,26 @@ async fn send_batch(batch: &[Value]) -> Result<(), crate::cloud_errors::BackendF
       .await
       .map(|_| ())
     }
-    TeamRoute::Local { base } => crate::community_identity::api::local_json::<Value>(
-      &base,
-      reqwest::Method::POST,
-      "/v1/team/activity",
-      Some(json!({ "events": batch })),
-      ACTIVITY_CODES,
-    )
-    .await
-    .map(|_| ()),
+    Observer::Local { team_id } => {
+      let base = match crate::community_identity::current_route() {
+        Ok(TeamRoute::Local { base }) => base,
+        _ => return Err(refused("LOCAL_TEAM_NOT_LOGGED_IN")),
+      };
+      let session_team =
+        crate::community_identity::selected_local_session().map(|session| session.user.team_id);
+      if session_team.as_deref() != Some(team_id.as_str()) {
+        return Err(refused("LOCAL_TEAM_NOT_LOGGED_IN"));
+      }
+      crate::community_identity::api::local_json::<Value>(
+        &base,
+        reqwest::Method::POST,
+        "/v1/team/activity",
+        Some(json!({ "events": batch })),
+        ACTIVITY_CODES,
+      )
+      .await
+      .map(|_| ())
+    }
   }
 }
 
@@ -160,22 +221,31 @@ async fn flush() {
   tokio::time::sleep(SETTLE).await;
   let mut attempts = 0u8;
   loop {
-    let batch: Vec<Value> = {
-      let mut queue = queue();
-      let take = queue.len().min(BATCH);
-      queue.drain(..take).collect()
+    let (observer, batch) = {
+      let mut state = state();
+      let take = state.events.len().min(BATCH);
+      let batch: Vec<Value> = state.events.drain(..take).collect();
+      (state.observer.clone(), batch)
     };
     if batch.is_empty() {
       FLUSHING.store(false, Ordering::Release);
       // An event recorded between the drain and the flag store would wait for
       // the next one; take it now instead.
-      if queue().is_empty() || FLUSHING.swap(true, Ordering::AcqRel) {
+      if state().events.is_empty() || FLUSHING.swap(true, Ordering::AcqRel) {
         return;
       }
       continue;
     }
     let count = batch.len();
-    let sent = send_batch(&batch).await;
+    let still_current = observer
+      .as_ref()
+      .is_some_and(|current| state().observer.as_ref() == Some(current));
+    let sent = match (observer.clone(), still_current) {
+      (Some(current), true) => send_batch(&current, &batch).await,
+      // The identity changed between draining and sending: the batch belongs
+      // to a seat that is no longer current, so it is dropped.
+      _ => Err(refused("TEAM_ACTIVITY_FORBIDDEN")),
+    };
     match sent {
       Ok(()) => {
         REPORT.succeeded();
@@ -198,11 +268,15 @@ async fn flush() {
           log::warn!("Team activity dropped events={count} attempts={attempts}");
           attempts = 0;
         } else {
-          let mut queue = queue();
-          for event in batch.into_iter().rev() {
-            queue.push_front(event);
+          // Only the seat that queued them may still hold them.
+          let mut state = state();
+          if observer.is_some() && state.observer.as_ref() == observer.as_ref() {
+            for event in batch.into_iter().rev() {
+              state.events.push_front(event);
+            }
+            state.events.truncate(MAX_QUEUED);
           }
-          queue.truncate(MAX_QUEUED);
+          drop(state);
         }
         tokio::time::sleep(RETRY_AFTER).await;
       }
@@ -411,6 +485,7 @@ fn local_activity_path(
 #[cfg(test)]
 mod tests {
   use super::*;
+  use crate::settings_manager::SettingsManager;
 
   #[test]
   fn an_event_names_its_target_only_when_allowed() {
@@ -441,14 +516,128 @@ mod tests {
     );
   }
 
+  fn official_user(team_id: Option<&str>, collaboration: bool) -> CloudUser {
+    let mut user: CloudUser = serde_json::from_value(json!({
+      "id": "u1",
+      "email": "owner@example.com",
+      "plan": "team",
+      "subscriptionStatus": "active",
+      "profileLimit": 50,
+      "cloudProfilesUsed": 0,
+      "proxyBandwidthLimitMb": 0,
+      "proxyBandwidthUsedMb": 0,
+      "teamId": team_id,
+    }))
+    .unwrap();
+    let mut entitlements = user.entitlements();
+    entitlements.team_collaboration = collaboration;
+    user.entitlements = Some(entitlements);
+    user
+  }
+
+  fn local_user(team_id: &str) -> LocalUser {
+    LocalUser {
+      user_id: "u1".into(),
+      email: "owner@example.com".into(),
+      name: None,
+      team_id: team_id.into(),
+      team_name: "Local Team".into(),
+      team_role: "owner".into(),
+      group_ids: None,
+      is_owner: true,
+    }
+  }
+
   #[test]
+  #[serial_test::serial]
   fn nothing_queues_for_a_seat_that_does_not_report() {
     observe(None);
     record("profile.delete", "p1", None, None);
-    assert!(queue().is_empty());
+    assert!(state().events.is_empty());
     observe_local(None);
     record("profile.delete", "p1", None, None);
-    assert!(queue().is_empty());
+    assert!(state().events.is_empty());
+    observe(Some(&official_user(Some("t1"), false)));
+    record("profile.delete", "p1", None, None);
+    assert!(state().events.is_empty());
+    observe(None);
+  }
+
+  #[test]
+  #[serial_test::serial]
+  fn a_seat_change_drops_queued_events_but_reobserving_the_same_seat_keeps_them() {
+    let official = official_user(Some("t1"), true);
+    observe(Some(&official));
+    record("profile.delete", "p1", None, None);
+    assert_eq!(state().events.len(), 1);
+    // A token refresh re-observes the same account: nothing queued is lost.
+    observe(Some(&official));
+    assert_eq!(state().events.len(), 1);
+
+    // Official -> local clears what the official seat queued.
+    observe_local(Some(&local_user("t1")));
+    assert_eq!(state().events.len(), 0);
+    record("profile.delete", "p2", None, None);
+    assert_eq!(state().events.len(), 1);
+    // Local -> official clears what the local seat queued: those events must
+    // never be posted to the Donut cloud.
+    observe(Some(&official));
+    assert_eq!(state().events.len(), 0);
+    assert_eq!(
+      state().observer,
+      Some(Observer::Official {
+        team_id: "t1".into()
+      })
+    );
+
+    // A different team on the same source is a different seat too.
+    record("profile.delete", "p3", None, None);
+    assert_eq!(state().events.len(), 1);
+    observe(Some(&official_user(Some("t2"), true)));
+    assert_eq!(state().events.len(), 0);
+
+    observe_local(Some(&local_user("t2")));
+    record("profile.delete", "p4", None, None);
+    observe_local(Some(&local_user("t3")));
+    assert_eq!(state().events.len(), 0);
+
+    observe(None);
+    assert_eq!(state().observer, None);
+  }
+
+  #[tokio::test]
+  #[serial_test::serial]
+  async fn a_local_event_is_never_sent_under_the_official_route() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    SettingsManager::instance()
+      .save_settings(&crate::settings_manager::AppSettings::default())
+      .unwrap();
+    observe_local(Some(&local_user("t1")));
+    record("profile.delete", "p1", None, None);
+    let local_batch: Vec<Value> = state().events.iter().cloned().collect();
+    // The person signs in to the official team account: the seat changes and
+    // the local batch is dropped instead of being handed to the cloud route.
+    observe(Some(&official_user(Some("t1"), true)));
+    assert!(state().events.is_empty());
+    assert!(
+      matches!(
+        crate::community_identity::current_route(),
+        Ok(TeamRoute::Official)
+      ),
+      "the process is on the official route now"
+    );
+    let failure = send_batch(
+      &Observer::Local {
+        team_id: "t1".into(),
+      },
+      &local_batch,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(failure.code, "LOCAL_TEAM_NOT_LOGGED_IN");
+    assert!(batch_is_final(&failure));
+    observe(None);
   }
 
   #[test]

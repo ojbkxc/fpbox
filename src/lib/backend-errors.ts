@@ -422,6 +422,7 @@ export type BackendErrorCode =
   | "FEEDBACK_INVALID"
   | "FEEDBACK_RATE_LIMITED"
   | "FEEDBACK_SEND_FAILED"
+  | "FEEDBACK_COMMUNITY_MODE"
   | "FEEDBACK_LOGS_UNREADABLE"
   | "FINGERPRINT_EXIT_MISMATCH"
   // `detail` carries the browser's error for support.
@@ -1447,6 +1448,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.feedbackRateLimited");
     case "FEEDBACK_SEND_FAILED":
       return t("backendErrors.feedbackSendFailed");
+    case "FEEDBACK_COMMUNITY_MODE":
+      return t("backendErrors.feedbackCommunityMode");
     case "FEEDBACK_LOGS_UNREADABLE":
       return t("backendErrors.feedbackLogsUnreadable");
     // The launch gate's block. The dialog renders the mismatch detail from

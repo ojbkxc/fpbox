@@ -1000,7 +1000,8 @@
       "openCommunitySettings": "Open Community services",
       "healthError": "Last error: {{detail}}",
       "notSignedIn": "Not signed in",
-      "expires": "Session expires"
+      "session": "Session",
+      "sessionRenews": "Renews automatically"
     }
   },
   "integrations": {
@@ -3098,7 +3099,8 @@
     "localTeamNotLoggedIn": "Sign in to the local team service first.",
     "localTeamUnreachable": "The local team service cannot be reached.",
     "localTeamLogoutRequired": "Sign out of the local team account before saving a shared sync token.",
-    "localTeamNotReady": "The local identity service is not ready yet."
+    "localTeamNotReady": "The local identity service is not ready yet.",
+    "feedbackCommunityMode": "Community mode does not send feedback to the Donut cloud. Report bugs and ideas on the fpbox GitHub Issues page."
   },
   "rail": {
     "profiles": "Profiles",
@@ -3112,7 +3114,7 @@
       "importProfileHint": "Bring profiles from another tool",
       "keyboardShortcuts": "Keyboard shortcuts",
       "keyboardShortcutsHint": "View all shortcuts",
-      "about": "About Donut Browser",
+      "about": "About fpbox",
       "aboutHint": "Version and app information",
       "trash": "Trash",
       "trashHint": "Restore deleted profiles",
@@ -3294,7 +3296,7 @@
       "stopProfile": "Stop {{name}}",
       "profileInfo": "Info: {{name}}",
       "createProfile": "Create profile",
-      "about": "About Donut Browser",
+      "about": "About fpbox",
       "agentChat": "New agent chat",
       "showWindow": "Show the window of {{name}}"
     },
@@ -3507,7 +3509,8 @@
       "eaten": "Only crumbs left.",
       "bakeAnother": "Bake another",
       "close": "Close the donut"
-    }
+    },
+    "attribution": "A fork of Donut Browser (donutbrowser/donutbrowser), licensed under AGPL-3.0."
   },
   "clearOnClose": {
     "label": "Clear data on close",
@@ -5276,6 +5279,11 @@
       "bodyWithLogs": "Your feedback and logs are with the Donut team.",
       "reply": "If we need more details, we will write to {{email}}.",
       "done": "Done"
+    },
+    "community": {
+      "title": "Feedback in community mode",
+      "description": "Community mode does not send feedback to the Donut cloud. Report bugs and ideas on the fpbox GitHub Issues page.",
+      "openIssues": "Open fpbox Issues"
     }
   },
   "teamRoles": {

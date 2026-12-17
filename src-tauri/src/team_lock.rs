@@ -90,7 +90,7 @@ fn lock_signature(locks: &HashMap<String, ProfileLockInfo>) -> BTreeSet<(String,
     .collect()
 }
 
-fn emit_lock_change(profile_id: Option<&str>, action: &str) {
+pub(crate) fn emit_lock_change(profile_id: Option<&str>, action: &str) {
   let _ = crate::events::emit(
     LOCK_CHANGED_EVENT,
     serde_json::json!({ "profileId": profile_id, "action": action }),
@@ -850,6 +850,12 @@ mod tests {
     let runtime = &source[..source.find("#[cfg(test)]").unwrap_or(source.len())];
     assert_eq!(runtime.matches("crate::events::emit(").count(), 1);
     assert_eq!(runtime.matches("LOCK_CHANGED_EVENT,").count(), 1);
+    // The sync lease takes and frees the same lock rows, so it announces them
+    // through this one helper rather than inventing a second event.
+    let lease = include_str!("sync/lease.rs");
+    let lease_runtime = &lease[..lease.find("#[cfg(test)]").unwrap_or(lease.len())];
+    assert!(lease_runtime.contains("crate::team_lock::emit_lock_change("));
+    assert!(!lease_runtime.contains("profile-lock-changed"));
   }
 
   #[test]

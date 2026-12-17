@@ -1000,7 +1000,8 @@
       "openCommunitySettings": "Topluluk hizmetlerini aç",
       "healthError": "Son hata: {{detail}}",
       "notSignedIn": "Giriş yapılmadı",
-      "expires": "Oturumun süresi doluyor"
+      "session": "Oturum",
+      "sessionRenews": "Otomatik olarak yenilenir"
     }
   },
   "integrations": {
@@ -3098,7 +3099,8 @@
     "localTeamNotLoggedIn": "Önce yerel ekip hizmetine giriş yapın.",
     "localTeamUnreachable": "Yerel ekip hizmetine ulaşılamıyor.",
     "localTeamLogoutRequired": "Paylaşılan bir eşitleme belirteci kaydetmeden önce yerel ekip hesabından çıkış yapın.",
-    "localTeamNotReady": "Yerel kimlik hizmeti henüz hazır değil."
+    "localTeamNotReady": "Yerel kimlik hizmeti henüz hazır değil.",
+    "feedbackCommunityMode": "Topluluk modu Donut bulutuna geri bildirim göndermez. Hataları ve fikirleri fpbox GitHub Issues sayfasında bildirin."
   },
   "rail": {
     "profiles": "Profiller",
@@ -3112,7 +3114,7 @@
       "importProfileHint": "Başka bir araçtan profil getirin",
       "keyboardShortcuts": "Klavye kısayolları",
       "keyboardShortcutsHint": "Tüm kısayolları görüntüle",
-      "about": "Donut Browser Hakkında",
+      "about": "fpbox Hakkında",
       "aboutHint": "Sürüm ve uygulama bilgileri",
       "trash": "Çöp Kutusu",
       "trashHint": "Silinen profilleri geri yükle",
@@ -3294,7 +3296,7 @@
       "stopProfile": "{{name}} profilini durdur",
       "profileInfo": "Bilgi: {{name}}",
       "createProfile": "Profil oluştur",
-      "about": "Donut Browser Hakkında",
+      "about": "fpbox Hakkında",
       "agentChat": "Yeni ajan sohbeti",
       "showWindow": "{{name}} penceresini göster"
     },
@@ -3507,7 +3509,8 @@
       "eaten": "Geriye yalnızca kırıntılar kaldı.",
       "bakeAnother": "Bir tane daha pişir",
       "close": "Donutu kapat"
-    }
+    },
+    "attribution": "Donut Browser (donutbrowser/donutbrowser) çatalı, AGPL-3.0 lisansı altında."
   },
   "clearOnClose": {
     "label": "Kapatırken verileri temizle",
@@ -5276,6 +5279,11 @@
       "bodyWithLogs": "Geri bildiriminiz ve günlükleriniz Donut ekibine ulaştı.",
       "reply": "Daha fazla ayrıntıya ihtiyacımız olursa {{email}} adresine yazarız.",
       "done": "Tamam"
+    },
+    "community": {
+      "title": "Topluluk modunda geri bildirim",
+      "description": "Topluluk modu Donut bulutuna geri bildirim göndermez. Hataları ve fikirleri fpbox GitHub Issues sayfasında bildirin.",
+      "openIssues": "fpbox Issues'ı aç"
     }
   },
   "teamRoles": {

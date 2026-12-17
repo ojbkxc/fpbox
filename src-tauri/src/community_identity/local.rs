@@ -952,24 +952,29 @@ pub async fn local_identity_test() -> Result<LocalIdentityTest, String> {
       error: Some(crate::backend_error("LOCAL_TEAM_NOT_CONFIGURED")),
     });
   };
+  let initial = matching_session(&base);
+  // An access token near expiry is rotated before the probe: `/v1/auth/me`
+  // would refuse it and the test would report a sign-out that is not real.
+  // A bearer the service still refuses after that (or one that was fresh)
+  // keeps its explicit `authorized: false` answer.
+  let token = if initial.is_some() {
+    match super::current_access_token().await {
+      Ok(token) => Some(token),
+      Err(_) => matching_session(&base).map(|session| session.access_token),
+    }
+  } else {
+    None
+  };
   let session = matching_session(&base);
   let started = std::time::Instant::now();
-  let health = tokio::time::timeout(
-    TEST_TIMEOUT,
-    super::probe_once(
-      &base,
-      session
-        .as_ref()
-        .map(|session| session.access_token.as_str()),
-    ),
-  )
-  .await
-  .unwrap_or_else(|_| LocalIdentityHealth {
-    checked_at,
-    reachable: false,
-    authorized: None,
-    last_error: Some(crate::backend_error("LOCAL_TEAM_UNREACHABLE")),
-  });
+  let health = tokio::time::timeout(TEST_TIMEOUT, super::probe_once(&base, token.as_deref()))
+    .await
+    .unwrap_or_else(|_| LocalIdentityHealth {
+      checked_at,
+      reachable: false,
+      authorized: None,
+      last_error: Some(crate::backend_error("LOCAL_TEAM_UNREACHABLE")),
+    });
   super::record_health(&base, health.clone());
   crate::local_capabilities::notify_changed();
   let error = if health.reachable && health.authorized != Some(false) {
@@ -1305,5 +1310,114 @@ mod tests {
       "LOCAL_TEAM_UNREACHABLE"
     )));
     assert!(!access_refused("plain text"));
+  }
+
+  fn me_answer() -> Value {
+    json!({
+      "user": {
+        "id": "u1",
+        "email": "owner@example.com",
+        "name": "Owner",
+        "teamId": "t1",
+        "role": "owner",
+        "groupIds": null
+      },
+      "team": { "id": "t1", "name": "Local Team", "ownerId": "u1", "memberCount": 1 }
+    })
+  }
+
+  #[tokio::test]
+  #[serial_test::serial]
+  async fn the_connection_test_rotates_an_expiring_bearer_before_probing() {
+    use wiremock::matchers::{header, method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let server = MockServer::start().await;
+    let fresh = token(json!({ "exp": 4_000_000_000u64, "tv": 1, "sid": "sid-2" }));
+    let expired = token(json!({ "exp": 1, "tv": 1, "sid": "sid-1" }));
+    Mock::given(method("POST"))
+      .and(path("/v1/auth/refresh"))
+      .respond_with(
+        ResponseTemplate::new(200)
+          .set_body_string(auth_reply(&fresh, "rt_2", Some(3600)).to_string()),
+      )
+      .expect(1)
+      .mount(&server)
+      .await;
+    Mock::given(method("GET"))
+      .and(path("/v1/auth/me"))
+      .and(header("authorization", format!("Bearer {fresh}").as_str()))
+      .respond_with(ResponseTemplate::new(200).set_body_json(me_answer()))
+      // Once for the refresh's profile enrichment and once for the probe.
+      .expect(2)
+      .mount(&server)
+      .await;
+
+    SettingsManager::instance()
+      .save_settings(&settings(true, true, Some(&server.uri())))
+      .unwrap();
+    let mut stored = session_at(&server.uri());
+    stored.access_token = expired;
+    stored.refresh_token = "rt_1".to_string();
+    stored.expires_at = Some(1);
+    session::save(&stored).unwrap();
+
+    let receipt = local_identity_test().await.unwrap();
+    assert!(receipt.logged_in);
+    assert!(receipt.reachable);
+    assert_eq!(receipt.authorized, Some(true));
+    assert_eq!(receipt.error, None);
+    let refreshed = session::load().unwrap();
+    assert_eq!(refreshed.access_token, fresh);
+    assert_eq!(refreshed.refresh_token, "rt_2");
+  }
+
+  #[tokio::test]
+  #[serial_test::serial]
+  async fn a_refused_fresh_bearer_stays_unauthorized_without_a_refresh() {
+    use wiremock::matchers::{method, path};
+    use wiremock::{Mock, MockServer, ResponseTemplate};
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let server = MockServer::start().await;
+    let fresh = token(json!({ "exp": 4_000_000_000u64, "tv": 1, "sid": "sid-1" }));
+    Mock::given(method("GET"))
+      .and(path("/v1/auth/me"))
+      .respond_with(
+        ResponseTemplate::new(401).set_body_json(json!({ "code": "AUTH_INVALID_TOKEN" })),
+      )
+      .expect(1)
+      .mount(&server)
+      .await;
+
+    SettingsManager::instance()
+      .save_settings(&settings(true, true, Some(&server.uri())))
+      .unwrap();
+    let mut stored = session_at(&server.uri());
+    stored.access_token = fresh;
+    stored.refresh_token = "rt_1".to_string();
+    stored.expires_at = Some(4_000_000_000);
+    session::save(&stored).unwrap();
+
+    let receipt = local_identity_test().await.unwrap();
+    assert!(receipt.logged_in);
+    assert!(receipt.reachable);
+    assert_eq!(receipt.authorized, Some(false));
+    assert!(receipt
+      .error
+      .as_deref()
+      .is_some_and(|error| error.contains("LOCAL_TEAM_NOT_LOGGED_IN")));
+    let calls = server
+      .received_requests()
+      .await
+      .unwrap()
+      .into_iter()
+      .filter(|request| request.url.path() == "/v1/auth/refresh")
+      .count();
+    assert_eq!(
+      calls, 0,
+      "a refused fresh bearer is not retried with a refresh"
+    );
   }
 }

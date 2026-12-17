@@ -3513,7 +3513,7 @@ test("About exposes a searchable, responsive third-party license inventory", asy
         app.execute(`return Boolean(document.querySelector("[role='menu']"));`),
       { description: "More menu" },
     );
-    await app.clickText("About Donut Browser", {
+    await app.clickText(en.rail.more.about, {
       exact: false,
       roles: ["menuitem"],
     });
@@ -3528,7 +3528,9 @@ test("About exposes a searchable, responsive third-party license inventory", asy
     const aboutText = await app.execute(
       `return document.querySelector("[role='dialog']")?.textContent ?? "";`,
     );
-    assert.doesNotMatch(aboutText, /AGPL-3\.0|licensed under/i);
+    // The fork names its upstream and license in the dialog.
+    assert.match(aboutText, /A fork of Donut Browser/);
+    assert.match(aboutText, /AGPL-3\.0/);
 
     await app.clickText("Licenses", { roles: ["button"] });
     await app.waitFor(
@@ -3543,6 +3545,17 @@ test("About exposes a searchable, responsive third-party license inventory", asy
       width: 640,
       height: 400,
     });
+    // The webview applies the new size a frame after the window manager
+    // reports it; measuring before that reads the old layout's box.
+    await app.waitFor(
+      async () => {
+        const size = await app.execute(
+          `return { width: innerWidth, height: innerHeight };`,
+        );
+        return size.width <= 640 && size.height < 400;
+      },
+      { description: "the resized viewport" },
+    );
     const inventory = await app.execute(`
       const dialog = document.querySelector("[role='dialog']");
       const list = dialog?.querySelector(".scroll-fade");
@@ -3569,9 +3582,9 @@ test("About exposes a searchable, responsive third-party license inventory", asy
     `);
     assert.equal(inventory.activeSearch, true);
     assert.equal(inventory.scrollable, true);
-    assert.ok(inventory.bounds);
-    assert.ok(inventory.bounds.left >= 0);
-    assert.ok(inventory.bounds.top >= 0);
+    assert.ok(inventory.bounds, JSON.stringify(inventory.bounds));
+    assert.ok(inventory.bounds.left >= 0, JSON.stringify(inventory.bounds));
+    assert.ok(inventory.bounds.top >= 0, JSON.stringify(inventory.bounds));
     assert.ok(inventory.bounds.right <= inventory.bounds.viewportWidth);
     assert.ok(inventory.bounds.bottom <= inventory.bounds.viewportHeight);
     assert.ok(
@@ -3613,7 +3626,7 @@ test("About exposes a searchable, responsive third-party license inventory", asy
     await app.waitFor(
       () =>
         app.execute(
-          `return document.querySelector("[role='dialog'] [data-slot='dialog-title']")?.textContent === "Donut Browser";`,
+          `return document.querySelector("[role='dialog'] [data-slot='dialog-title']")?.textContent === "fpbox";`,
         ),
       { description: "About view after returning from licenses" },
     );
@@ -4893,7 +4906,7 @@ test("a launcher seat opens the team's profiles but cannot change them, and an o
       await stubCommand(app, "list_team_activity", {
         items: [
           {
-            id: 3,
+            id: 4,
             at: new Date().toISOString(),
             actor: {
               userId: "u-admin",
@@ -4906,21 +4919,42 @@ test("a launcher seat opens the team's profiles but cannot change them, and an o
             source: "client",
           },
           {
-            id: 2,
+            id: 3,
             at: new Date(Date.now() - 60_000).toISOString(),
             actor: {
-              userId: "u-launcher",
-              email: "launcher@example.test",
-              kind: "desktop",
+              userId: "u-admin",
+              email: "admin@example.test",
+              kind: "service",
             },
-            action: "profile.launch",
-            target: { type: "profile", id: profile.id, name: null },
-            detail: null,
+            action: "member.role_change",
+            target: {
+              type: "member",
+              id: "u-launcher",
+              name: "launcher@example.test",
+            },
+            detail: { from: "member", to: "launcher" },
+            source: "server",
+          },
+          {
+            id: 2,
+            at: new Date(Date.now() - 120_000).toISOString(),
+            actor: {
+              userId: "u-admin",
+              email: "admin@example.test",
+              kind: "service",
+            },
+            action: "member.access_change",
+            target: {
+              type: "member",
+              id: "u-launcher",
+              name: "launcher@example.test",
+            },
+            detail: { groups: 2 },
             source: "server",
           },
           {
             id: 1,
-            at: new Date(Date.now() - 120_000).toISOString(),
+            at: new Date(Date.now() - 180_000).toISOString(),
             actor: {
               userId: "u-launcher",
               email: "launcher@example.test",
@@ -4962,7 +4996,7 @@ test("a launcher seat opens the team's profiles but cannot change them, and an o
       await app.waitFor(
         () =>
           app.execute(
-            `return document.querySelectorAll('[data-testid="team-activity"] li').length === 3;`,
+            `return document.querySelectorAll('[data-testid="team-activity"] li').length === 4;`,
           ),
         { description: "the team's log" },
       );
@@ -4981,16 +5015,36 @@ test("a launcher seat opens the team's profiles but cannot change them, and an o
       );
       assert.match(rows[0], new RegExp(en.teamActivity.fields.dnsServer));
       assert.match(rows[0], new RegExp(en.teamActivity.via.desktop));
-      assert.match(
-        rows[1],
-        new RegExp(
-          en.teamActivity.actions.profileLaunch.replace(
+      // A member change reads the cloud detail shape, and a server-recorded
+      // event does not pretend the service was an API-key caller.
+      assert.ok(
+        rows[1].includes(
+          en.teamActivity.actions.memberRoleChange.replace(
             "{{target}}",
-            "Team Profile",
+            "launcher@example.test",
           ),
         ),
+        rows[1],
       );
-      assert.match(rows[2], new RegExp(en.teamActivity.actions.memberJoin));
+      assert.ok(
+        rows[1].includes(
+          `${en.sync.team.roleMember} → ${en.sync.team.roleLauncher}`,
+        ),
+        rows[1],
+      );
+      assert.ok(!rows[1].includes(en.teamActivity.via.service), rows[1]);
+      assert.ok(
+        rows[2].includes(
+          en.teamActivity.actions.memberAccessChange.replace(
+            "{{target}}",
+            "launcher@example.test",
+          ),
+        ),
+        rows[2],
+      );
+      assert.ok(rows[2].includes("2 groups"), rows[2]);
+      assert.ok(!rows[2].includes(en.teamActivity.via.service), rows[2]);
+      assert.match(rows[3], new RegExp(en.teamActivity.actions.memberJoin));
       await app.capture("team-activity-log");
 
       // A filter reads the log again, narrowed in the cloud.
@@ -8510,7 +8564,86 @@ test("feedback goes from the More menu to the team, with the logs the person pre
           { description: "the draft back in the dialog from the tip" },
         );
       },
-      { extraEnv: { DONUT_E2E_FEEDBACK_URL: capture.url } },
+      {
+        extraEnv: { DONUT_E2E_FEEDBACK_URL: capture.url },
+        settings: { community_mode: false },
+      },
+    );
+  } finally {
+    await capture.close();
+  }
+});
+
+test("community-mode feedback stays on the machine and points at fpbox Issues", async () => {
+  const capture = await feedbackCaptureServer();
+  try {
+    await withApp(
+      "ui-feedback-community",
+      async (app) => {
+        // The backend refuses with its own code and nothing leaves the app.
+        assert.match(
+          await app.invokeError("send_feedback", {
+            kind: "bug",
+            message: "Hangs",
+            includeLogs: false,
+            email: null,
+            locale: "en",
+          }),
+          /FEEDBACK_COMMUNITY_MODE/,
+        );
+        assert.equal(capture.received.length, 0);
+
+        await app.clickSelector(`[aria-label="${en.rail.more.label}"]`);
+        await app.clickSelector('[data-slot="rail-open-feedback"]');
+        await app.waitFor(
+          () =>
+            app.execute(
+              `return Boolean(document.querySelector('[data-slot="feedback-community"]'));`,
+            ),
+          { description: "the community-mode notice" },
+        );
+        assert.ok(await app.visibleTextIncludes(en.feedback.community.title));
+        assert.ok(
+          await app.visibleTextIncludes(en.feedback.community.description),
+        );
+        assert.equal(
+          await app.execute(
+            `return Boolean(document.querySelector('[data-slot="feedback-open-issues"]'));`,
+          ),
+          true,
+        );
+        assert.equal(
+          await app.execute(
+            `return Boolean(document.querySelector('[data-slot="feedback-agent-triage"]'));`,
+          ),
+          false,
+          "community mode offers no agent triage that cannot send",
+        );
+        await app.fillSelector(
+          '[data-slot="feedback-message"]',
+          "Logs vanish overnight",
+        );
+        assert.equal(
+          await app.execute(
+            `return document.querySelector('[data-slot="feedback-send"]').disabled;`,
+          ),
+          true,
+          "sending is disabled in community mode",
+        );
+        await app.pressShortcut({ ...MOD, key: "\uE007" });
+        await new Promise((resolve) => setTimeout(resolve, 300));
+        assert.equal(
+          await app.execute(
+            `return Boolean(document.querySelector('[data-slot="feedback-sent"]'));`,
+          ),
+          false,
+        );
+        assert.equal(capture.received.length, 0);
+        await app.capture("feedback-community");
+      },
+      {
+        extraEnv: { DONUT_E2E_FEEDBACK_URL: capture.url },
+      },
     );
   } finally {
     await capture.close();

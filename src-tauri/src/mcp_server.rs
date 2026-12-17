@@ -7435,7 +7435,7 @@ impl McpServer {
       },
       McpTool {
         name: "get_diagnostics".to_string(),
-        description: "Read what a bug report would attach, to find out why Donut Browser misbehaves: facts about this install (version, OS, install kind, sync, installed Wayfern versions, running browsers and proxy workers, one line per profile) and the newest app and proxy worker log lines. Profiles, proxies, VPNs and groups appear as aliases such as profile-3, the same in the facts and the logs; names, emails, account details, IP addresses, web addresses and secrets are removed. Use it when the person reports a problem: follow the triage playbook at https://raw.githubusercontent.com/donutbrowser/donutbrowser/main/docs/TRIAGE.md, then report with send_feedback (include_logs: true). Returns {diagnostics}.".to_string(),
+        description: "Read what a bug report would attach, to find out why Donut Browser misbehaves: facts about this install (version, OS, install kind, sync, installed Wayfern versions, running browsers and proxy workers, one line per profile) and the newest app and proxy worker log lines. Profiles, proxies, VPNs and groups appear as aliases such as profile-3, the same in the facts and the logs; names, emails, account details, IP addresses, web addresses and secrets are removed. Use it when the person reports a problem: follow the triage playbook at https://raw.githubusercontent.com/ojbkxc/fpbox/main/docs/TRIAGE.md, then report with send_feedback (include_logs: true). Returns {diagnostics}.".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -13525,6 +13525,9 @@ impl McpServer {
       let message = match code.as_str() {
         "FEEDBACK_RATE_LIMITED" => {
           "The Donut team's server refused more feedback for now. Try again later."
+        }
+        "FEEDBACK_COMMUNITY_MODE" => {
+          "This is a community-mode install (fpbox), which does not send feedback to the Donut cloud. Ask the person to open an issue at https://github.com/ojbkxc/fpbox/issues instead."
         }
         "CLOUD_UNREACHABLE" | "SYSTEM_PROXY_UNREACHABLE" => {
           "The Donut team's server could not be reached. Try again later."

@@ -1010,7 +1010,8 @@
       "openCommunitySettings": "Открыть службы сообщества",
       "healthError": "Последняя ошибка: {{detail}}",
       "notSignedIn": "Вход не выполнен",
-      "expires": "Сеанс истекает"
+      "session": "Сеанс",
+      "sessionRenews": "Продлевается автоматически"
     }
   },
   "integrations": {
@@ -3138,7 +3139,8 @@
     "localTeamNotLoggedIn": "Сначала войдите в локальную службу команды.",
     "localTeamUnreachable": "Локальная служба команды недоступна.",
     "localTeamLogoutRequired": "Выйдите из локальной учётной записи команды, прежде чем сохранять общий токен синхронизации.",
-    "localTeamNotReady": "Локальная служба идентификации ещё не готова."
+    "localTeamNotReady": "Локальная служба идентификации ещё не готова.",
+    "feedbackCommunityMode": "В режиме сообщества отзывы не отправляются в облако Donut. Сообщайте об ошибках и идеях на странице GitHub Issues проекта fpbox."
   },
   "rail": {
     "profiles": "Профили",
@@ -3152,7 +3154,7 @@
       "importProfileHint": "Перенести профили из другого инструмента",
       "keyboardShortcuts": "Сочетания клавиш",
       "keyboardShortcutsHint": "Показать все сочетания",
-      "about": "О Donut Browser",
+      "about": "О fpbox",
       "aboutHint": "Версия и сведения о приложении",
       "trash": "Корзина",
       "trashHint": "Восстановить удалённые профили",
@@ -3334,7 +3336,7 @@
       "stopProfile": "Остановить {{name}}",
       "profileInfo": "Информация: {{name}}",
       "createProfile": "Создать профиль",
-      "about": "О Donut Browser",
+      "about": "О fpbox",
       "agentChat": "Новый чат с агентом",
       "showWindow": "Показать окно {{name}}"
     },
@@ -3549,7 +3551,8 @@
       "close": "Закрыть пончик",
       "status_few": "{{count}} укуса · осталось {{left}}%",
       "status_many": "{{count}} укусов · осталось {{left}}%"
-    }
+    },
+    "attribution": "Форк Donut Browser (donutbrowser/donutbrowser), лицензирован по AGPL-3.0."
   },
   "clearOnClose": {
     "label": "Очищать данные при закрытии",
@@ -5394,6 +5397,11 @@
       "bodyWithLogs": "Ваш отзыв и логи получены командой Donut.",
       "reply": "Если понадобятся подробности, мы напишем на {{email}}.",
       "done": "Готово"
+    },
+    "community": {
+      "title": "Отзывы в режиме сообщества",
+      "description": "В режиме сообщества отзывы не отправляются в облако Donut. Сообщайте об ошибках и идеях на странице GitHub Issues проекта fpbox.",
+      "openIssues": "Открыть fpbox Issues"
     }
   },
   "teamRoles": {

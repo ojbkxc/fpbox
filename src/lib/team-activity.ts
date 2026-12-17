@@ -110,6 +110,67 @@ export function actorKind(kind: string): string | null {
 }
 
 /**
+ * The `teamActivity.via.*` key for a line, or null when it needs no "via"
+ * note. A server-recorded event names the service as its actor; that is the
+ * team service itself, not an API-key caller, so "with an API key" would be
+ * wrong and the note is left off.
+ */
+export function actorVia(
+  item: Pick<TeamActivityItem, "actor" | "source">,
+): string | null {
+  const kind = actorKind(item.actor.kind);
+  if (!kind || kind === "system") return null;
+  if (kind === "service" && item.source !== "client") return null;
+  return kind;
+}
+
+export interface MemberChangeSummary {
+  kind: "role" | "groups";
+  /** For a role change: the old and new role names. */
+  from?: string;
+  to?: string;
+  /** For an access change: "all" groups or how many. */
+  groups?: "all" | number;
+}
+
+/**
+ * What a member event's detail says, accepting the cloud shape (`from`/`to`
+ * and `groups`) and the earlier role/previousRole and groupIds spellings.
+ */
+export function memberChangeSummary(
+  action: string,
+  detail: TeamActivityItem["detail"],
+): MemberChangeSummary | null {
+  if (!detail) return null;
+  if (action === "member.role_change") {
+    const from =
+      typeof detail.from === "string"
+        ? detail.from
+        : typeof detail.previousRole === "string"
+          ? detail.previousRole
+          : null;
+    const to =
+      typeof detail.to === "string"
+        ? detail.to
+        : typeof detail.role === "string"
+          ? detail.role
+          : null;
+    return from && to ? { kind: "role", from, to } : null;
+  }
+  if (action === "member.access_change") {
+    if (detail.groups === "all") return { kind: "groups", groups: "all" };
+    if (typeof detail.groups === "number") {
+      return { kind: "groups", groups: detail.groups };
+    }
+    if (detail.groupIds === null) return { kind: "groups", groups: "all" };
+    if (Array.isArray(detail.groupIds)) {
+      return { kind: "groups", groups: detail.groupIds.length };
+    }
+  }
+  return null;
+}
+
+/**
  * What to call the target: the name this computer knows it by, else the name
  * in the log, else a short id. Null when the action has no target.
  */

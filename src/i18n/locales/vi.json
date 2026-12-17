@@ -1000,7 +1000,8 @@
       "openCommunitySettings": "Mở Dịch vụ cộng đồng",
       "healthError": "Lỗi gần nhất: {{detail}}",
       "notSignedIn": "Chưa đăng nhập",
-      "expires": "Phiên hết hạn"
+      "session": "Phiên",
+      "sessionRenews": "Tự động gia hạn"
     }
   },
   "integrations": {
@@ -3098,7 +3099,8 @@
     "localTeamNotLoggedIn": "Hãy đăng nhập dịch vụ nhóm cục bộ trước.",
     "localTeamUnreachable": "Không thể kết nối dịch vụ nhóm cục bộ.",
     "localTeamLogoutRequired": "Đăng xuất khỏi tài khoản nhóm cục bộ trước khi lưu mã đồng bộ dùng chung.",
-    "localTeamNotReady": "Dịch vụ định danh cục bộ chưa sẵn sàng."
+    "localTeamNotReady": "Dịch vụ định danh cục bộ chưa sẵn sàng.",
+    "feedbackCommunityMode": "Chế độ cộng đồng không gửi phản hồi đến đám mây Donut. Hãy báo lỗi và ý tưởng trên trang GitHub Issues của fpbox."
   },
   "rail": {
     "profiles": "Profile",
@@ -3112,7 +3114,7 @@
       "importProfileHint": "Đưa profile từ công cụ khác",
       "keyboardShortcuts": "Phím tắt",
       "keyboardShortcutsHint": "Xem tất cả phím tắt",
-      "about": "Giới thiệu về Donut Browser",
+      "about": "Giới thiệu fpbox",
       "aboutHint": "Phiên bản và thông tin ứng dụng",
       "trash": "Thùng rác",
       "trashHint": "Khôi phục hồ sơ đã xóa",
@@ -3294,7 +3296,7 @@
       "stopProfile": "Dừng {{name}}",
       "profileInfo": "Thông tin: {{name}}",
       "createProfile": "Tạo hồ sơ",
-      "about": "Giới thiệu về Donut Browser",
+      "about": "Giới thiệu fpbox",
       "agentChat": "Trò chuyện mới với tác tử",
       "showWindow": "Hiện cửa sổ của {{name}}"
     },
@@ -3507,7 +3509,8 @@
       "eaten": "Chỉ còn lại vụn bánh.",
       "bakeAnother": "Nướng cái khác",
       "close": "Đóng bánh donut"
-    }
+    },
+    "attribution": "Bản fork của Donut Browser (donutbrowser/donutbrowser), phát hành theo giấy phép AGPL-3.0."
   },
   "clearOnClose": {
     "label": "Xóa dữ liệu khi đóng",
@@ -5276,6 +5279,11 @@
       "bodyWithLogs": "Phản hồi và nhật ký của bạn đã đến đội ngũ Donut.",
       "reply": "Nếu cần thêm chi tiết, chúng tôi sẽ viết thư tới {{email}}.",
       "done": "Xong"
+    },
+    "community": {
+      "title": "Phản hồi ở chế độ cộng đồng",
+      "description": "Chế độ cộng đồng không gửi phản hồi đến đám mây Donut. Hãy báo lỗi và ý tưởng trên trang GitHub Issues của fpbox.",
+      "openIssues": "Mở fpbox Issues"
     }
   },
   "teamRoles": {

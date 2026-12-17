@@ -53,8 +53,9 @@ import { playUiSound } from "@/lib/ui-sounds";
 import { cn } from "@/lib/utils";
 import { Logo } from "./icons/logo";
 
-const WEBSITE_URL = "https://donutbrowser.com";
-const REPOSITORY_URL = "https://github.com/donutbrowser/donutbrowser";
+const WEBSITE_URL = "https://github.com/ojbkxc/fpbox";
+const REPOSITORY_URL = "https://github.com/ojbkxc/fpbox";
+const UPSTREAM_URL = "https://github.com/donutbrowser/donutbrowser";
 const RELEASES_URL = `${REPOSITORY_URL}/releases`;
 /** A check older than this runs again when About opens. */
 const CHECK_TTL_MS = 10 * 60 * 1000;
@@ -194,7 +195,7 @@ export function AboutDialog({
   const details = useMemo(() => {
     if (!systemInfo || !build) return "";
     return [
-      `Donut Browser ${systemInfo.app_version}`,
+      `fpbox ${systemInfo.app_version}`,
       `Channel: ${build.channel}`,
       `System: ${systemInfo.os} ${systemInfo.arch}`,
       `Wayfern: ${wayfernVersions?.length ? wayfernVersions.join(", ") : "none"}`,
@@ -369,7 +370,7 @@ export function AboutDialog({
                 </button>
                 <div className="min-w-0 flex-1 pt-0.5">
                   <DialogTitle className="text-lg leading-tight">
-                    Donut Browser
+                    fpbox
                   </DialogTitle>
                   <p
                     data-slot="about-build"
@@ -482,11 +483,19 @@ export function AboutDialog({
                 </nav>
               </div>
 
-              <footer className="flex items-center justify-end border-t border-border pt-3 text-[11px] text-muted-foreground">
-                <LinkButton onClick={() => void openUrl(REPOSITORY_URL)}>
-                  <LuGithub aria-hidden="true" className="size-3.5" />
-                  {t("about.sourceCode")}
-                </LinkButton>
+              <footer className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-[11px] text-muted-foreground">
+                <p data-slot="about-attribution" className="min-w-0 flex-1">
+                  {t("about.attribution")}
+                </p>
+                <div className="flex shrink-0 items-center gap-3">
+                  <LinkButton onClick={() => void openUrl(UPSTREAM_URL)}>
+                    Donut Browser
+                  </LinkButton>
+                  <LinkButton onClick={() => void openUrl(REPOSITORY_URL)}>
+                    <LuGithub aria-hidden="true" className="size-3.5" />
+                    {t("about.sourceCode")}
+                  </LinkButton>
+                </div>
               </footer>
             </div>
           ) : (

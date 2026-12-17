@@ -1000,7 +1000,8 @@
       "openCommunitySettings": "Community-Dienste öffnen",
       "healthError": "Letzter Fehler: {{detail}}",
       "notSignedIn": "Nicht angemeldet",
-      "expires": "Sitzung läuft ab"
+      "session": "Sitzung",
+      "sessionRenews": "Wird automatisch erneuert"
     }
   },
   "integrations": {
@@ -3098,7 +3099,8 @@
     "localTeamNotLoggedIn": "Melde dich zuerst beim lokalen Teamdienst an.",
     "localTeamUnreachable": "Der lokale Teamdienst ist nicht erreichbar.",
     "localTeamLogoutRequired": "Melde dich vom lokalen Teamkonto ab, bevor du ein gemeinsames Sync-Token speicherst.",
-    "localTeamNotReady": "Der lokale Identitätsdienst ist noch nicht bereit."
+    "localTeamNotReady": "Der lokale Identitätsdienst ist noch nicht bereit.",
+    "feedbackCommunityMode": "Der Community-Modus sendet kein Feedback an die Donut-Cloud. Melde Fehler und Ideen auf der GitHub-Issues-Seite von fpbox."
   },
   "rail": {
     "profiles": "Profile",
@@ -3112,7 +3114,7 @@
       "importProfileHint": "Profile aus einem anderen Tool übernehmen",
       "keyboardShortcuts": "Tastenkürzel",
       "keyboardShortcutsHint": "Alle Tastenkürzel anzeigen",
-      "about": "Über Donut Browser",
+      "about": "Über fpbox",
       "aboutHint": "Version und App-Informationen",
       "trash": "Papierkorb",
       "trashHint": "Gelöschte Profile wiederherstellen",
@@ -3294,7 +3296,7 @@
       "stopProfile": "{{name}} stoppen",
       "profileInfo": "Info: {{name}}",
       "createProfile": "Profil erstellen",
-      "about": "Über Donut Browser",
+      "about": "Über fpbox",
       "agentChat": "Neuer Agent-Chat",
       "showWindow": "Fenster von {{name}} anzeigen"
     },
@@ -3507,7 +3509,8 @@
       "eaten": "Nur noch Krümel.",
       "bakeAnother": "Noch einen backen",
       "close": "Donut schließen"
-    }
+    },
+    "attribution": "Ein Fork von Donut Browser (donutbrowser/donutbrowser), lizenziert unter AGPL-3.0."
   },
   "clearOnClose": {
     "label": "Daten beim Schließen löschen",
@@ -5276,6 +5279,11 @@
       "bodyWithLogs": "Ihr Feedback und Ihre Protokolle sind beim Donut-Team angekommen.",
       "reply": "Wenn wir mehr Details brauchen, schreiben wir an {{email}}.",
       "done": "Fertig"
+    },
+    "community": {
+      "title": "Feedback im Community-Modus",
+      "description": "Der Community-Modus sendet kein Feedback an die Donut-Cloud. Melde Fehler und Ideen auf der GitHub-Issues-Seite von fpbox.",
+      "openIssues": "fpbox Issues öffnen"
     }
   },
   "teamRoles": {

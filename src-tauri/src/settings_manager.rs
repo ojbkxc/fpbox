@@ -1163,6 +1163,11 @@ pub async fn save_app_settings(
   // never the frontend's to write.
   settings.trash_retention_days = settings.trash_retention_days.min(MAX_TRASH_RETENTION_DAYS);
   let mut previous_retention = None;
+  let mut previous_identity: Option<(
+    bool,
+    Option<String>,
+    crate::settings_manager::CommunityServices,
+  )> = None;
   // A tips command between this read and the save below would be lost.
   let tips_serial = TIPS_WRITE
     .lock()
@@ -1170,6 +1175,11 @@ pub async fn save_app_settings(
   if let Ok(content) = std::fs::read_to_string(manager.get_settings_file()) {
     if let Ok(current) = serde_json::from_str::<AppSettings>(&content) {
       previous_retention = Some(current.trash_retention_days);
+      previous_identity = Some((
+        current.community_mode,
+        current.sync_server_url.clone(),
+        current.community_services.clone(),
+      ));
       keep_tips_state(&mut settings, &current);
       settings.window_resize_warning_dismissed = current.window_resize_warning_dismissed;
       settings.interface_zoom = current.interface_zoom;
@@ -1207,6 +1217,18 @@ pub async fn save_app_settings(
   // The capability layer is derived from `community_services`; tell any open
   // surface to re-read its state rather than waiting for the next window.
   crate::local_capabilities::notify_changed();
+  // The local identity plane's selection and base also come from these
+  // settings: a change there has to reach the surfaces that show the signed-in
+  // identity (account card, sync dialog, team gates), not just a re-read of
+  // the capability snapshot.
+  let identity_changed = previous_identity.is_none_or(|(mode, sync_server_url, services)| {
+    mode != settings.community_mode
+      || sync_server_url != settings.sync_server_url
+      || services != settings.community_services
+  });
+  if identity_changed {
+    crate::community_identity::notify_changed();
+  }
 
   {
     let handle = app_handle.clone();
@@ -1442,6 +1464,11 @@ pub async fn save_sync_settings(
       .await
       .map_err(|e| format!("Failed to remove sync token: {e}"))?;
   }
+
+  // The identity base falls back to `sync_server_url`, so saving or clearing
+  // the sync server can change the local identity plane's configuration.
+  crate::local_capabilities::notify_changed();
+  crate::community_identity::notify_changed();
 
   Ok(SyncSettings {
     sync_server_url,
