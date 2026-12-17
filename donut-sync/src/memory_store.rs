@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicI64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicUsize, Ordering};
 
 use async_trait::async_trait;
 use md5::{Digest, Md5};
@@ -61,6 +61,9 @@ pub struct MemoryStore {
   pub list_hook: Option<ListHook>,
   pub copy_hook: Mutex<Option<CopyHook>>,
   pub put_hook: Mutex<Option<PutHook>>,
+  /// When true, a put_hook error still stores the object first, as a write
+  /// the server answered with a lost connection would have.
+  pub put_lands_on_error: AtomicBool,
   pub versioned: bool,
   /// Like B2: a PUT with If-Match is refused (501), never conditional.
   pub ignores_if_match: bool,
@@ -449,6 +452,14 @@ impl Store for MemoryStore {
       .as_ref()
       .and_then(|hook| hook(key))
     {
+      if self.put_lands_on_error.load(Ordering::SeqCst) {
+        self.insert(
+          key,
+          body,
+          upload.metadata.to_vec(),
+          upload.content_type.map(str::to_string),
+        );
+      }
       return Err(error);
     }
     if let Some(expected) = upload.if_match

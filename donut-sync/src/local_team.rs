@@ -314,7 +314,11 @@ async fn put_raw(
       )
       .await;
     match result {
-      Err(error) if if_none_match && attempt < CREATE_ATTEMPTS && is_rclone_create_race(&error) => {
+      Err(error)
+        if if_none_match
+          && attempt < CREATE_ATTEMPTS
+          && (is_rclone_create_race(&error) || matches!(error, StoreError::Transport(_))) =>
+      {
         after_transient = true;
         tokio::time::sleep(std::time::Duration::from_millis(20 * attempt as u64)).await;
         attempt += 1;
@@ -322,13 +326,14 @@ async fn put_raw(
       // rclone can also answer `If-None-Match: *` with 412 for a key it never
       // wrote. Check: a missing object is retried; the same bytes after a
       // transient retry mean the first write landed; different bytes are a
-      // real conflict and stay a 412.
-      Err(error) if if_none_match && attempt < CREATE_ATTEMPTS && is_precondition(&error) => {
+      // real conflict and stay a 412. The landed check also runs on the last
+      // attempt, where a retry is no longer possible.
+      Err(error) if if_none_match && is_precondition(&error) => {
         match store.get_object_text(key).await {
           Ok(existing) if after_transient && existing.as_bytes() == body.as_slice() => {
             return Ok(());
           }
-          Err(StoreError::NotFound) => {
+          Err(StoreError::NotFound) if attempt < CREATE_ATTEMPTS => {
             tokio::time::sleep(std::time::Duration::from_millis(20 * attempt as u64)).await;
             attempt += 1;
           }
@@ -915,6 +920,60 @@ mod tests {
     let result = create_json(&store, "_team/emails/x.json", &serde_json::json!({"u": 1})).await;
     let error = result.unwrap_err();
     assert!(is_rclone_create_race(&error), "{error:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), CREATE_ATTEMPTS);
+  }
+
+  #[tokio::test]
+  async fn a_transport_error_on_a_create_is_retried() {
+    let store = crate::memory_store::MemoryStore::default();
+    let calls = fail_first(
+      &store,
+      StoreError::Transport("connection reset by peer".to_string()),
+    );
+    let body = serde_json::json!({ "user_id": "u1" });
+    let result = create_json(&store, "_team/emails/t.json", &body).await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "one retry");
+    assert_eq!(
+      store.get_object_text("_team/emails/t.json").await.unwrap(),
+      "{\"user_id\":\"u1\"}"
+    );
+  }
+
+  #[tokio::test]
+  async fn a_transport_error_after_the_write_landed_is_confirmed_on_retry() {
+    let store = crate::memory_store::MemoryStore::default();
+    store.put_lands_on_error.store(true, Ordering::SeqCst);
+    let calls = fail_first(
+      &store,
+      StoreError::Transport("connection closed before the answer".to_string()),
+    );
+    let body = serde_json::json!({ "user_id": "u1" });
+    let result = create_json(&store, "_team/emails/t.json", &body).await;
+    assert!(result.is_ok(), "{result:?}");
+    assert_eq!(calls.load(Ordering::SeqCst), 2, "retry sees its own bytes");
+    assert_eq!(
+      store.get_object_text("_team/emails/t.json").await.unwrap(),
+      "{\"user_id\":\"u1\"}"
+    );
+  }
+
+  #[tokio::test]
+  async fn a_landed_write_on_the_last_attempt_is_still_confirmed() {
+    let store = crate::memory_store::MemoryStore::default();
+    store.put_lands_on_error.store(true, Ordering::SeqCst);
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = calls.clone();
+    // Two transient errors that both landed, then the third attempt finds the
+    // object already there (412) - the landed check must still accept our
+    // own bytes.
+    store.put_hook.lock().unwrap().replace(Box::new(move |_| {
+      let call = counted.fetch_add(1, Ordering::SeqCst) + 1;
+      (call <= 2).then(|| StoreError::Transport("reset".to_string()))
+    }));
+    let body = serde_json::json!({ "user_id": "u1" });
+    let result = create_json(&store, "_team/emails/t.json", &body).await;
+    assert!(result.is_ok(), "{result:?}");
     assert_eq!(calls.load(Ordering::SeqCst), CREATE_ATTEMPTS);
   }
 

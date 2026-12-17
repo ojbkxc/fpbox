@@ -6,7 +6,6 @@
 //! like every other object when `SYNC_AT_REST_KEY` is set).
 
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -40,7 +39,12 @@ const DEFAULT_CACHE_SECS: u64 = 30;
 const REFRESH_GRACE_MS: i64 = 30_000;
 /// Failed sign-ins allowed per e-mail + IP within the window.
 const LOGIN_FAILURE_LIMIT: usize = 10;
+/// Failed sign-ins allowed for one e-mail across all addresses within the
+/// window, so rotating source addresses does not allow unlimited guessing.
+const EMAIL_FAILURE_LIMIT: usize = 30;
 const LOGIN_FAILURE_WINDOW: Duration = Duration::from_secs(300);
+/// Expired/revoked sessions and older refresh indexes are swept this often.
+pub const SESSION_CLEANUP_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
 const DEFAULT_INVITE_DAYS: u64 = 7;
 const MAX_INVITE_DAYS: u64 = 90;
 const MAX_CACHE_ENTRIES: usize = 4096;
@@ -255,6 +259,52 @@ struct CachedCaller {
   caller: LocalCaller,
 }
 
+/// The refresh token a rotation just answered with, kept for a grace window
+/// so a retry with the token it replaced gets the same answer instead of
+/// rotating again and invalidating the first response.
+struct GraceEntry {
+  refresh_token: String,
+  token_hash: String,
+  expires: Instant,
+}
+
+/// What an update of a session during refresh decided.
+#[derive(Clone, Copy, PartialEq)]
+enum RefreshStep {
+  Rotate,
+  Grace,
+  Replay,
+}
+
+/// The profile id named by a lease key relative to the owner's lock root:
+/// `profiles/{id}/lease.json` or `teams/{team}/profiles/{id}/lease.json`.
+fn lease_profile_id(relative: &str) -> String {
+  relative
+    .strip_suffix("/lease.json")
+    .and_then(|rest| rest.rsplit_once("profiles/").map(|(_, id)| id))
+    .unwrap_or(relative)
+    .to_string()
+}
+
+/// A profile's group from its metadata object, the same rule as the sync
+/// service's group access: `Some(Some(id))` named, `Some(None)` unnamed,
+/// `None` when the metadata object does not exist.
+async fn profile_group_id(
+  store: &dyn Store,
+  metadata_key: &str,
+) -> Result<Option<Option<String>>, ApiError> {
+  match store.head_object(metadata_key).await {
+    Ok(head) => Ok(Some(
+      head
+        .metadata_value("group-id")
+        .filter(|id| crate::auth::group_id_valid(id))
+        .map(str::to_string),
+    )),
+    Err(StoreError::NotFound) => Ok(None),
+    Err(error) => Err(storage_error(error)),
+  }
+}
+
 /// Who a local token belongs to, with everything the routes need.
 #[derive(Clone)]
 pub struct LocalCaller {
@@ -276,6 +326,7 @@ pub struct BootstrapInput<'a> {
   pub team_name: Option<&'a str>,
   pub setup_token: Option<&'a str>,
   pub loopback: bool,
+  pub ip: String,
   pub device_name: Option<&'a str>,
 }
 
@@ -289,6 +340,7 @@ pub struct LocalAuth {
   refresh_ttl_ms: i64,
   cache_secs: u64,
   cache: Mutex<HashMap<String, CachedCaller>>,
+  grace: Mutex<HashMap<String, GraceEntry>>,
   failures: Mutex<HashMap<String, Vec<Instant>>>,
   bootstrap_token: Option<String>,
   dummy_hash: String,
@@ -355,6 +407,7 @@ impl LocalAuth {
       refresh_ttl_ms: (refresh_days as i64).saturating_mul(86_400_000),
       cache_secs,
       cache: Mutex::new(HashMap::new()),
+      grace: Mutex::new(HashMap::new()),
       failures: Mutex::new(HashMap::new()),
       bootstrap_token: config.sync_bootstrap_token.clone(),
       dummy_hash,
@@ -581,6 +634,44 @@ impl LocalAuth {
     self.cache.lock().unwrap().clear();
   }
 
+  fn remember_grace(&self, presented_hash: &str, token_hash: &str, refresh_token: &str) {
+    let now = Instant::now();
+    let mut grace = self.grace.lock().unwrap();
+    if grace.len() >= MAX_CACHE_ENTRIES {
+      grace.retain(|_, entry| entry.expires > now);
+      if grace.len() >= MAX_CACHE_ENTRIES {
+        grace.clear();
+      }
+    }
+    grace.insert(
+      presented_hash.to_string(),
+      GraceEntry {
+        refresh_token: refresh_token.to_string(),
+        token_hash: token_hash.to_string(),
+        expires: now + Duration::from_millis(REFRESH_GRACE_MS as u64),
+      },
+    );
+  }
+
+  fn graced_refresh_token(&self, presented_hash: &str, current_hash: &str) -> Option<String> {
+    let now = Instant::now();
+    let mut grace = self.grace.lock().unwrap();
+    match grace.get(presented_hash) {
+      Some(entry) if entry.expires > now && entry.token_hash == current_hash => {
+        Some(entry.refresh_token.clone())
+      }
+      Some(entry) if entry.expires <= now => {
+        grace.remove(presented_hash);
+        None
+      }
+      _ => None,
+    }
+  }
+
+  fn forget_grace(&self, presented_hash: &str) {
+    self.grace.lock().unwrap().remove(presented_hash);
+  }
+
   // --- rate limiting ---------------------------------------------------------
 
   fn failure_count(&self, key: &str) -> usize {
@@ -684,7 +775,14 @@ impl LocalAuth {
       })
       .await;
       match result {
-        Ok(_) => {}
+        Ok(updated) => {
+          self.forget_grace(&updated.token_hash);
+          let _ = delete_key(self.store.as_ref(), &refresh_key(&updated.token_hash)).await;
+          if let Some(previous) = updated.previous_hash.as_deref() {
+            self.forget_grace(previous);
+            let _ = delete_key(self.store.as_ref(), &refresh_key(previous)).await;
+          }
+        }
         Err(error) if error.code().as_deref() == Some("TEAM_CONFLICT") => {}
         Err(error) => return Err(error),
       }
@@ -702,11 +800,21 @@ impl LocalAuth {
       team_name,
       setup_token,
       loopback,
+      ip,
       device_name,
     } = input;
+    let rate_key = format!("bootstrap:{ip}");
+    if self.failure_count(&rate_key) >= LOGIN_FAILURE_LIMIT {
+      return Err(code_error(
+        429,
+        "RATE_LIMITED",
+        "too many failed setup attempts; try again later",
+      ));
+    }
     match &self.bootstrap_token {
       Some(expected) => {
         if !setup_token.is_some_and(|token| safe_equal(token, expected)) {
+          self.record_failure(&rate_key);
           return Err(code_error(
             403,
             "BOOTSTRAP_FORBIDDEN",
@@ -715,6 +823,7 @@ impl LocalAuth {
         }
       }
       None if !loopback => {
+        self.record_failure(&rate_key);
         return Err(code_error(
           403,
           "BOOTSTRAP_REQUIRES_TOKEN",
@@ -741,6 +850,7 @@ impl LocalAuth {
     let hash = hash_password_blocking(password).await?;
     let (user, team, member) =
       crate::local_team::bootstrap_owner(&self.store, email, &hash, name, team_name).await?;
+    self.clear_failures(&rate_key);
     let (session_id, refresh_token) = self.start_session(&user, device_name).await?;
     self.login_body(&user, &team, &member, &session_id, &refresh_token)
   }
@@ -879,7 +989,24 @@ impl LocalAuth {
       let _ = delete_key(self.store.as_ref(), &ukey).await;
       return Err(error);
     }
-    let (session_id, refresh_token) = self.start_session(&user, device_name).await?;
+    let (session_id, refresh_token) = match self.start_session(&user, device_name).await {
+      Ok(pair) => pair,
+      Err(error) => {
+        // Leave no stale account behind when the session could not start:
+        // the invite becomes usable again and the records are removed.
+        let _ = delete_key(self.store.as_ref(), &mkey).await;
+        let _ = delete_key(self.store.as_ref(), &ekey).await;
+        let _ = delete_key(self.store.as_ref(), &ukey).await;
+        let _ = update_json::<InviteRecord, _>(self.store.as_ref(), &ikey, |current| {
+          let mut next = current.clone();
+          next.accepted_at = None;
+          next.accepted_by = None;
+          Ok(next)
+        })
+        .await;
+        return Err(error);
+      }
+    };
     self
       .record_event(
         &team.id,
@@ -901,8 +1028,11 @@ impl LocalAuth {
     ip: &str,
   ) -> Result<Value, ApiError> {
     let email_lower = email.trim().to_ascii_lowercase();
-    let rate_key = format!("{email_lower}|{ip}");
-    if self.failure_count(&rate_key) >= LOGIN_FAILURE_LIMIT {
+    let ip_key = format!("login-ip:{email_lower}|{ip}");
+    let email_rate_key = format!("login-email:{email_lower}");
+    if self.failure_count(&ip_key) >= LOGIN_FAILURE_LIMIT
+      || self.failure_count(&email_rate_key) >= EMAIL_FAILURE_LIMIT
+    {
       return Err(code_error(
         429,
         "RATE_LIMITED",
@@ -934,7 +1064,8 @@ impl LocalAuth {
       }
     };
     let Some(user) = user.filter(|_| verified) else {
-      self.record_failure(&rate_key);
+      self.record_failure(&ip_key);
+      self.record_failure(&email_rate_key);
       return Err(invalid());
     };
     let team = read_json::<TeamInfo>(self.store.as_ref(), crate::local_team::TEAM_KEY)
@@ -959,7 +1090,8 @@ impl LocalAuth {
         "this account is not a member of the team",
       ));
     };
-    self.clear_failures(&rate_key);
+    self.clear_failures(&ip_key);
+    self.clear_failures(&email_rate_key);
     let (session_id, refresh_token) = self.start_session(&user, device_name).await?;
     self
       .record_event(
@@ -1035,40 +1167,58 @@ impl LocalAuth {
     let new_refresh = random_token("rt_", 32);
     let new_hash = token_hash(&new_refresh);
     let now = time::iso_from_ms(now_ms);
-    let replayed = AtomicBool::new(false);
-    update_json::<SessionRecord, _>(self.store.as_ref(), &skey, |current| {
+    let step = Mutex::new(RefreshStep::Rotate);
+    let next = update_json::<SessionRecord, _>(self.store.as_ref(), &skey, |current| {
       if current.revoked_at.is_some() || now_ms > current.expires_at_ms {
         return Err(invalid());
       }
-      let is_current = current.token_hash == presented;
-      if !is_current && current.previous_hash.as_deref() != Some(presented.as_str()) {
-        return Err(invalid());
-      }
-      if !is_current
-        && current
-          .previous_valid_until_ms
-          .is_none_or(|until| now_ms > until)
-      {
-        replayed.store(true, Ordering::Relaxed);
+      if current.token_hash == presented {
+        *step.lock().unwrap() = RefreshStep::Rotate;
         let mut next = current.clone();
-        next.revoked_at = Some(now.clone());
+        next.token_hash = new_hash.clone();
+        next.previous_hash = Some(presented.clone());
+        next.previous_valid_until_ms = Some(now_ms.saturating_add(REFRESH_GRACE_MS));
+        next.last_used_at = now.clone();
         return Ok(next);
       }
-      let mut next = current.clone();
-      next.token_hash = new_hash.clone();
-      next.previous_hash = Some(presented.clone());
-      next.previous_valid_until_ms = Some(now_ms.saturating_add(REFRESH_GRACE_MS));
-      next.last_used_at = now.clone();
-      Ok(next)
+      if current.previous_hash.as_deref() == Some(presented.as_str()) {
+        if current
+          .previous_valid_until_ms
+          .is_none_or(|until| now_ms > until)
+        {
+          *step.lock().unwrap() = RefreshStep::Replay;
+          let mut next = current.clone();
+          next.revoked_at = Some(now.clone());
+          return Ok(next);
+        }
+        *step.lock().unwrap() = RefreshStep::Grace;
+        return Ok(current.clone());
+      }
+      Err(invalid())
     })
     .await?;
-    if replayed.load(Ordering::Relaxed) {
-      self.invalidate_user(&user.id);
-      return Err(code_error(
-        400,
-        "REFRESH_REPLAYED",
-        "refresh token reuse detected; the session was revoked",
-      ));
+    let step_value = *step.lock().unwrap();
+    match step_value {
+      RefreshStep::Replay => {
+        self.invalidate_user(&user.id);
+        self.forget_grace(&presented);
+        let _ = delete_key(self.store.as_ref(), &refresh_key(&presented)).await;
+        return Err(code_error(
+          400,
+          "REFRESH_REPLAYED",
+          "refresh token reuse detected; the session was revoked",
+        ));
+      }
+      RefreshStep::Grace => {
+        // A concurrent request already rotated this token. Answer with the
+        // same new token while we remember it; never rotate again, which
+        // would invalidate the first response's token.
+        return match self.graced_refresh_token(&presented, &next.token_hash) {
+          Some(token) => self.login_body(&user, &team, &member, &index.session_id, &token),
+          None => Err(invalid()),
+        };
+      }
+      RefreshStep::Rotate => {}
     }
     create_json(
       self.store.as_ref(),
@@ -1080,6 +1230,17 @@ impl LocalAuth {
     )
     .await
     .map_err(storage_error)?;
+    self.remember_grace(&presented, &new_hash, &new_refresh);
+    // Drop the refresh index of a grace token whose window has ended.
+    if session.token_hash == presented
+      && let Some(old) = session.previous_hash.as_deref()
+      && old != presented
+      && session
+        .previous_valid_until_ms
+        .is_none_or(|until| now_ms > until)
+    {
+      let _ = delete_key(self.store.as_ref(), &refresh_key(old)).await;
+    }
     self.login_body(&user, &team, &member, &index.session_id, &new_refresh)
   }
 
@@ -1095,7 +1256,14 @@ impl LocalAuth {
     })
     .await;
     match result {
-      Ok(_) => {}
+      Ok(updated) => {
+        self.forget_grace(&updated.token_hash);
+        let _ = delete_key(self.store.as_ref(), &refresh_key(&updated.token_hash)).await;
+        if let Some(previous) = updated.previous_hash.as_deref() {
+          self.forget_grace(previous);
+          let _ = delete_key(self.store.as_ref(), &refresh_key(previous)).await;
+        }
+      }
       Err(error) if error.code().as_deref() == Some("TEAM_CONFLICT") => {}
       Err(error) => return Err(error),
     }
@@ -1359,6 +1527,10 @@ impl LocalAuth {
     })
     .await?;
     self.invalidate_user(target_id);
+    let groups_detail = match &updated.group_ids {
+      None => json!("all"),
+      Some(groups) => json!(groups.len()),
+    };
     self
       .record_event(
         &caller.team.id,
@@ -1366,7 +1538,7 @@ impl LocalAuth {
         Some(&caller.email),
         "member.access_change",
         crate::activity::Target::new("member", &updated.user_id, Some(&updated.email)),
-        Some(json!({ "groupIds": updated.group_ids.clone() })),
+        Some(json!({ "groups": groups_detail })),
       )
       .await;
     Ok(Self::member_json(&updated))
@@ -1447,8 +1619,8 @@ impl LocalAuth {
         "member.role_change",
         crate::activity::Target::new("member", &updated.user_id, Some(&updated.email)),
         Some(json!({
-          "role": role_name(new_role),
-          "previousRole": previous_role,
+          "from": previous_role,
+          "to": role_name(new_role),
         })),
       )
       .await;
@@ -1483,6 +1655,20 @@ impl LocalAuth {
     self.bump_token_version(target_id).await?;
     self.revoke_user_sessions(target_id).await?;
     self.invalidate_user(target_id);
+    // Free the address so the person can be invited again: the account stays
+    // for the audit records, but the uniqueness index no longer points at it.
+    if let Some(email_lower) = normalize_email(&target.email) {
+      let ekey = email_key(&email_lower);
+      let points_to_target = read_json::<EmailIndex>(self.store.as_ref(), &ekey)
+        .await
+        .map_err(storage_error)?
+        .is_some_and(|stored| stored.value.user_id == target.user_id);
+      if points_to_target {
+        delete_key(self.store.as_ref(), &ekey)
+          .await
+          .map_err(storage_error)?;
+      }
+    }
     self
       .record_event(
         &caller.team.id,
@@ -1513,8 +1699,38 @@ impl LocalAuth {
         "an admin can only invite members and launchers",
       ));
     }
-    if normalize_email(email).is_none() {
+    let Some(normalized) = normalize_email(email) else {
       return Err(code_error(400, "VALIDATION_ERROR", "invalid email"));
+    };
+    // An address that already has an account cannot redeem an invite (the
+    // sign-up is refused with EMAIL_TAKEN), and a second pending invite for
+    // the same address would just be a duplicate that can never be used.
+    let index_key = email_key(&normalized);
+    if read_json::<EmailIndex>(self.store.as_ref(), &index_key)
+      .await
+      .map_err(storage_error)?
+      .is_some()
+    {
+      return Err(code_error(
+        409,
+        "EMAIL_TAKEN",
+        "an account with this email already exists",
+      ));
+    }
+    let now_ms = time::now_ms();
+    let pending = list_json::<InviteRecord>(self.store.as_ref(), &invites_prefix(&caller.team.id))
+      .await
+      .map_err(storage_error)?;
+    if pending.iter().any(|invite| {
+      invite.accepted_at.is_none()
+        && invite.expires_at_ms > now_ms
+        && normalize_email(&invite.email).as_deref() == Some(normalized.as_str())
+    }) {
+      return Err(code_error(
+        409,
+        "TEAM_CONFLICT",
+        "an invite for this email is already pending",
+      ));
     }
     let group_ids = clean_groups(group_ids)?;
     let days = match expires_in_days {
@@ -1534,7 +1750,6 @@ impl LocalAuth {
         ));
       }
     };
-    let now_ms = time::now_ms();
     let token = random_token("", 32);
     let hash = token_hash(&token);
     let invite_id = uuid::Uuid::new_v4().simple().to_string();
@@ -1725,6 +1940,8 @@ impl LocalAuth {
       .await
       .map_err(storage_error)?;
     let now = time::now_ms();
+    let limited_groups = caller.group_ids.as_deref();
+    let user_prefix = format!("users/{}/", caller.team.owner_id);
     let mut emails: HashMap<String, String> = HashMap::new();
     let mut locks = Vec::new();
     for key in keys {
@@ -1739,11 +1956,18 @@ impl LocalAuth {
         continue;
       }
       let relative = key.strip_prefix(&prefix).unwrap_or(&key);
-      let profile_id = relative
-        .strip_prefix("profiles/")
-        .and_then(|rest| rest.strip_suffix("/lease.json"))
-        .unwrap_or(relative)
-        .to_string();
+      if let Some(groups) = limited_groups {
+        let metadata_relative = relative.strip_suffix("lease.json").unwrap_or(relative);
+        let metadata_key = format!("{user_prefix}{metadata_relative}metadata.json");
+        let allowed = match profile_group_id(self.store.as_ref(), &metadata_key).await? {
+          Some(Some(group)) => groups.iter().any(|allowed| allowed == &group),
+          _ => false,
+        };
+        if !allowed {
+          continue;
+        }
+      }
+      let profile_id = lease_profile_id(relative);
       let user_id = lease.sub.clone().unwrap_or_default();
       let email = if let Some(email) = emails.get(&user_id) {
         email.clone()
@@ -1780,6 +2004,74 @@ impl LocalAuth {
     locks.sort_by(|a, b| a["profileId"].as_str().cmp(&b["profileId"].as_str()));
     Ok(Value::Array(locks))
   }
+}
+
+/// Deletes revoked or expired sessions, the refresh indexes they still
+/// named, and any refresh index whose session no longer exists. Returns the
+/// number of sessions removed.
+pub async fn prune_expired_sessions(store: &dyn Store, now_ms: i64) -> Result<usize, ApiError> {
+  let session_keys = list_keys(store, "_team/sessions/")
+    .await
+    .map_err(storage_error)?;
+  let mut live: HashSet<String> = HashSet::new();
+  let mut removed = 0;
+  for key in session_keys {
+    let Some(stored) = read_json::<SessionRecord>(store, &key)
+      .await
+      .map_err(storage_error)?
+    else {
+      continue;
+    };
+    let session = stored.value;
+    let dead = session.revoked_at.is_some() || session.expires_at_ms <= now_ms;
+    if !dead {
+      live.insert(session.session_id);
+      continue;
+    }
+    delete_key(store, &key).await.map_err(storage_error)?;
+    let _ = delete_key(store, &refresh_key(&session.token_hash)).await;
+    if let Some(previous) = session.previous_hash.as_deref() {
+      let _ = delete_key(store, &refresh_key(previous)).await;
+    }
+    removed += 1;
+  }
+  let refresh_keys = list_keys(store, "_team/refresh/")
+    .await
+    .map_err(storage_error)?;
+  for key in refresh_keys {
+    let Some(stored) = read_json::<RefreshIndex>(store, &key)
+      .await
+      .map_err(storage_error)?
+    else {
+      continue;
+    };
+    if !live.contains(&stored.value.session_id) {
+      let _ = delete_key(store, &key).await;
+    }
+  }
+  Ok(removed)
+}
+
+/// Starts the daily sweep of expired/revoked sessions (one pass right away).
+pub fn spawn_session_cleanup(local: Arc<LocalAuth>) {
+  tokio::spawn(async move {
+    let mut ticker = tokio::time::interval(SESSION_CLEANUP_INTERVAL);
+    ticker.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+    loop {
+      ticker.tick().await;
+      match prune_expired_sessions(local.store.as_ref(), time::now_ms()).await {
+        Ok(0) => {}
+        Ok(count) => log::log(
+          CONTEXT,
+          &format!("Pruned {count} expired or revoked sessions"),
+        ),
+        Err(error) => log::warn(
+          CONTEXT,
+          &format!("Session cleanup failed: {}", error.describe()),
+        ),
+      }
+    }
+  });
 }
 
 #[cfg(test)]
@@ -1834,5 +2126,186 @@ mod tests {
     assert!(parse_positive("X", Some("abc")).is_err());
     assert_eq!(parse_non_negative("X", Some("0")).unwrap(), Some(0));
     assert!(parse_non_negative("X", Some("-1")).is_err());
+  }
+
+  #[test]
+  fn lease_keys_name_their_profile_with_or_without_the_team_prefix() {
+    assert_eq!(lease_profile_id("profiles/p1/lease.json"), "p1");
+    assert_eq!(lease_profile_id("teams/t1/profiles/p2/lease.json"), "p2");
+    assert_eq!(lease_profile_id("weird.json"), "weird.json");
+  }
+
+  #[tokio::test]
+  async fn active_locks_filters_by_group_and_uses_plain_profile_ids() {
+    use crate::auth::{Mode, TeamRole, UserContext};
+    use crate::config::Config;
+    use crate::store::Store;
+    use crate::sync::locks::{LEASE_ROOT, Lease};
+    let store = std::sync::Arc::new(crate::memory_store::MemoryStore::default());
+    let config = Config {
+      sync_public_url: Some("http://127.0.0.1:3929".to_string()),
+      sync_jwt_private_key: Some(
+        include_str!("../tests/fixtures/test-jwt-private.pem").to_string(),
+      ),
+      ..Config::default()
+    };
+    let local = LocalAuth::from_config(store.clone(), &config).unwrap();
+    let now = time::now_ms();
+    let lease = |device: &str| Lease {
+      token: "t".to_string(),
+      device_id: device.to_string(),
+      device_name: Some(device.to_string()),
+      sub: Some("u1".to_string()),
+      acquired_at_ms: now,
+      expires_at_ms: now + 60_000,
+    };
+    let raw = store.as_ref();
+    for (path, group) in [
+      ("profiles/p1/", "g1"),
+      ("profiles/p2/", "g2"),
+      ("teams/t1/profiles/p3/", "g1"),
+    ] {
+      let root = format!("{LEASE_ROOT}users/owner1/{path}");
+      raw
+        .put_object(
+          &format!("{root}lease.json"),
+          serde_json::to_vec(&lease("dev")).unwrap(),
+          "application/json",
+          &[],
+        )
+        .await
+        .unwrap();
+      raw
+        .put_object(
+          &format!("users/owner1/{path}metadata.json"),
+          b"{}".to_vec(),
+          "application/json",
+          &[("group-id".to_string(), group.to_string())],
+        )
+        .await
+        .unwrap();
+    }
+    let team = crate::local_team::TeamInfo {
+      id: "t1".to_string(),
+      name: "Team".to_string(),
+      owner_id: "owner1".to_string(),
+      created_at: time::iso_from_ms(now),
+    };
+    let caller = |groups: Option<Vec<String>>| LocalCaller {
+      context: UserContext {
+        mode: Mode::Local,
+        prefix: "users/owner1/".to_string(),
+        profile_limit: 0.0,
+        sub: Some("u1".to_string()),
+        team_role: Some(TeamRole::Member),
+        group_ids: groups.clone(),
+      },
+      user_id: "u1".to_string(),
+      email: "u1@example.test".to_string(),
+      name: None,
+      role: TeamRole::Member,
+      group_ids: groups,
+      session_id: "s1".to_string(),
+      team: team.clone(),
+      token_version: 0,
+    };
+    let ids_of = |value: &Value| -> Vec<String> {
+      value
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|lock| lock["profileId"].as_str().unwrap().to_string())
+        .collect()
+    };
+    let limited = local
+      .active_locks(&caller(Some(vec!["g1".to_string()])))
+      .await
+      .unwrap();
+    assert_eq!(ids_of(&limited), ["p1", "p3"]);
+    let all = local.active_locks(&caller(None)).await.unwrap();
+    assert_eq!(ids_of(&all), ["p1", "p2", "p3"]);
+  }
+
+  #[tokio::test]
+  async fn sessions_and_refresh_indexes_of_expired_or_revoked_sessions_are_pruned() {
+    use crate::local_team::{
+      RefreshIndex, SessionRecord, create_json, refresh_key, session_key, token_hash,
+    };
+    let store = crate::memory_store::MemoryStore::default();
+    let now = time::now_ms();
+    let record =
+      |id: &str, expires: i64, revoked: bool, token: &str, previous: Option<&str>| SessionRecord {
+        session_id: id.to_string(),
+        user_id: "u1".to_string(),
+        device_name: None,
+        created_at: time::iso_from_ms(now),
+        expires_at_ms: expires,
+        last_used_at: time::iso_from_ms(now),
+        token_hash: token_hash(token),
+        previous_hash: previous.map(token_hash),
+        previous_valid_until_ms: None,
+        revoked_at: revoked.then(|| time::iso_from_ms(now)),
+      };
+    let live = record("s-live", now + 60_000, false, "live", Some("live-prev"));
+    let expired = record("s-expired", now - 1, false, "expired", Some("expired-prev"));
+    let revoked = record("s-revoked", now + 60_000, true, "revoked", None);
+    for session in [&live, &expired, &revoked] {
+      create_json(&store, &session_key(&session.session_id), session)
+        .await
+        .unwrap();
+    }
+    for (token, session) in [
+      ("live", "s-live"),
+      ("live-prev", "s-live"),
+      ("expired", "s-expired"),
+      ("expired-prev", "s-expired"),
+      ("revoked", "s-revoked"),
+      ("orphan", "s-gone"),
+    ] {
+      create_json(
+        &store,
+        &refresh_key(&token_hash(token)),
+        &RefreshIndex {
+          session_id: session.to_string(),
+          user_id: "u1".to_string(),
+        },
+      )
+      .await
+      .unwrap();
+    }
+    assert_eq!(prune_expired_sessions(&store, now).await.unwrap(), 2);
+    assert!(
+      read_json::<SessionRecord>(&store, &session_key("s-live"))
+        .await
+        .unwrap()
+        .is_some()
+    );
+    for gone in ["s-expired", "s-revoked"] {
+      assert!(
+        read_json::<SessionRecord>(&store, &session_key(gone))
+          .await
+          .unwrap()
+          .is_none(),
+        "{gone}"
+      );
+    }
+    for kept in ["live", "live-prev"] {
+      assert!(
+        read_json::<RefreshIndex>(&store, &refresh_key(&token_hash(kept)))
+          .await
+          .unwrap()
+          .is_some(),
+        "{kept}"
+      );
+    }
+    for gone in ["expired", "expired-prev", "revoked", "orphan"] {
+      assert!(
+        read_json::<RefreshIndex>(&store, &refresh_key(&token_hash(gone)))
+          .await
+          .unwrap()
+          .is_none(),
+        "{gone}"
+      );
+    }
   }
 }

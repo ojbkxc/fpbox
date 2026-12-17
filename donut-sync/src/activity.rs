@@ -33,6 +33,9 @@ const MAX_ACTOR_ID: usize = 128;
 const MAX_CURSOR_LEN: usize = 15;
 const DEFAULT_LIMIT: usize = 50;
 const MAX_LIMIT: usize = 200;
+/// Upper bound for a retention period or `--days` value (100 years). Keeps the
+/// millisecond cutoff far from i64 arithmetic limits.
+pub const MAX_RETENTION_DAYS: u64 = 36_500;
 
 /// The target types activity can name (and filters accept).
 pub const TARGET_TYPES: [&str; 9] = [
@@ -45,6 +48,19 @@ pub const TARGET_TYPES: [&str; 9] = [
   "status",
   "member",
   "invitation",
+];
+
+/// What a member may report from the client. Team membership events
+/// (`member.*`, `invitation.*`) are recorded only by the server, so a member
+/// cannot forge audit entries for them.
+pub const CLIENT_TARGET_TYPES: [&str; 7] = [
+  "profile",
+  "proxy",
+  "group",
+  "vpn",
+  "extension",
+  "template",
+  "status",
 ];
 
 static LAST_SEQ: AtomicI64 = AtomicI64::new(0);
@@ -325,7 +341,7 @@ pub async fn record_client(
     let target_type = object
       .get("targetType")
       .and_then(Value::as_str)
-      .filter(|target| TARGET_TYPES.contains(target))
+      .filter(|target| CLIENT_TARGET_TYPES.contains(target))
       .ok_or_else(|| invalid("invalid event targetType"))?;
     if action.split('.').next() != Some(target_type) {
       return Err(invalid("event action does not match targetType"));
@@ -494,10 +510,19 @@ pub async fn list(store: &dyn Store, team_id: &str, query: &Query) -> Result<Val
 }
 
 fn csv_field(value: &str) -> String {
-  if value.chars().any(|c| matches!(c, ',' | '"' | '\n' | '\r')) {
-    format!("\"{}\"", value.replace('"', "\"\""))
+  // Keep spreadsheet apps from treating a user-controlled field (a profile
+  // name, a target name) as a formula.
+  let guarded = match value.chars().next() {
+    Some('=' | '+' | '-' | '@' | '\t' | '\r') => format!("'{value}"),
+    _ => value.to_string(),
+  };
+  if guarded
+    .chars()
+    .any(|c| matches!(c, ',' | '"' | '\n' | '\r'))
+  {
+    format!("\"{}\"", guarded.replace('"', "\"\""))
   } else {
-    value.to_string()
+    guarded
   }
 }
 
@@ -529,7 +554,7 @@ pub async fn csv(store: &dyn Store, team_id: &str, query: &Query) -> Result<Stri
 // --- prune -----------------------------------------------------------------
 
 fn usage() -> &'static str {
-  "Usage: donut-sync prune-activity --days N\nDeletes activity batches older than N days."
+  "Usage: donut-sync prune-activity --days N\nDeletes activity batches older than N days (1..=36500)."
 }
 
 fn parse_days(args: &[String]) -> Result<u64, String> {
@@ -541,11 +566,15 @@ fn parse_days(args: &[String]) -> Result<u64, String> {
       .ok_or_else(|| format!("Unknown argument {arg}"))?;
     match arg.as_str() {
       "--days" => {
-        days = Some(
-          value
-            .parse::<u64>()
-            .map_err(|_| "--days must be a whole number")?,
-        );
+        let parsed = value
+          .parse::<u64>()
+          .map_err(|_| format!("--days must be a whole number from 1 to {MAX_RETENTION_DAYS}"))?;
+        if !(1..=MAX_RETENTION_DAYS).contains(&parsed) {
+          return Err(format!(
+            "--days must be a whole number from 1 to {MAX_RETENTION_DAYS}"
+          ));
+        }
+        days = Some(parsed);
       }
       _ => return Err(format!("Unknown argument {arg}")),
     }
@@ -564,21 +593,32 @@ fn seq_of_key(key: &str) -> Option<i64> {
 }
 
 /// Reads `SYNC_ACTIVITY_RETENTION_DAYS`: unset, empty or 0 turns the scheduled
-/// prune off; a positive whole number is the age in days to keep.
+/// prune off; a positive whole number up to 36500 is the age in days to keep.
 pub fn retention_days_from(value: Option<&str>) -> Result<Option<u64>, String> {
   let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
     return Ok(None);
   };
   let days: u64 = value.parse().map_err(|_| {
-    format!("{RETENTION_ENV} must be a positive whole number, or 0 to turn pruning off")
+    format!("{RETENTION_ENV} must be a whole number from 1 to {MAX_RETENTION_DAYS}, or 0 to turn pruning off")
   })?;
+  if days > MAX_RETENTION_DAYS {
+    return Err(format!(
+      "{RETENTION_ENV} must be a whole number from 1 to {MAX_RETENTION_DAYS}, or 0 to turn pruning off"
+    ));
+  }
   Ok((days > 0).then_some(days))
 }
 
 /// Removes activity batches whose sequence is older than `days` before
 /// `now_ms`. Shared by the `prune-activity` command and the server's timer.
 pub async fn prune_older_than(store: &dyn Store, days: u64, now_ms: i64) -> Result<usize, String> {
-  let cutoff = now_ms.saturating_sub((days as i64).saturating_mul(86_400_000));
+  // A value too large for i64 milliseconds keeps every batch instead of
+  // wrapping into the past and deleting everything.
+  let span_ms = i64::try_from(days)
+    .ok()
+    .and_then(|days| days.checked_mul(86_400_000))
+    .unwrap_or(i64::MAX);
+  let cutoff = now_ms.saturating_sub(span_ms);
   let keys = crate::local_team::list_keys(store, PREFIX)
     .await
     .map_err(|error| error.to_string())?;
@@ -673,10 +713,33 @@ mod tests {
     }
     assert_eq!(retention_days_from(Some("30")), Ok(Some(30)));
     assert_eq!(retention_days_from(Some("1")), Ok(Some(1)));
-    for bad in ["-1", "soon", "1.5", "30days"] {
+    assert_eq!(
+      retention_days_from(Some(&MAX_RETENTION_DAYS.to_string())),
+      Ok(Some(MAX_RETENTION_DAYS))
+    );
+    for bad in [
+      "-1",
+      "soon",
+      "1.5",
+      "30days",
+      "36501",
+      "18446744073709551615",
+    ] {
       let err = retention_days_from(Some(bad)).unwrap_err();
       assert!(err.contains(RETENTION_ENV), "{err}");
     }
+  }
+
+  #[test]
+  fn prune_command_days_are_bounded() {
+    let args = |value: &str| vec!["--days".to_string(), value.to_string()];
+    assert_eq!(parse_days(&args("1")), Ok(1));
+    assert_eq!(parse_days(&args("30")), Ok(30));
+    assert_eq!(parse_days(&args("36500")), Ok(36500));
+    for bad in ["0", "-1", "36501", "18446744073709551615", "abc"] {
+      assert!(parse_days(&args(bad)).is_err(), "{bad}");
+    }
+    assert!(parse_days(&[]).is_err());
   }
 
   #[tokio::test]
@@ -694,6 +757,19 @@ mod tests {
     let removed = prune_older_than(&store, 30, now).await.unwrap();
     assert_eq!(removed, 1);
     assert!(store.head_object(&old).await.is_err());
+    assert!(store.head_object(&fresh).await.is_ok());
+  }
+
+  #[tokio::test]
+  async fn a_huge_day_count_prunes_nothing_instead_of_everything() {
+    let store = MemoryStore::default();
+    let now = 1_800_000_000_000i64;
+    let fresh = batch_key_at("t1", now - 86_400_000, "freshbat");
+    store
+      .put_object(&fresh, b"{\"events\":[]}".to_vec(), "application/json", &[])
+      .await
+      .unwrap();
+    assert_eq!(prune_older_than(&store, u64::MAX, now).await.unwrap(), 0);
     assert!(store.head_object(&fresh).await.is_ok());
   }
 
@@ -800,5 +876,10 @@ mod tests {
     assert!(!other.matches(&item));
     assert_eq!(csv_field("Shop, \"A\""), "\"Shop, \"\"A\"\"\"");
     assert_eq!(csv_field("plain"), "plain");
+    assert_eq!(csv_field("=SUM(A1:A9)"), "'=SUM(A1:A9)");
+    assert_eq!(csv_field("+1+2"), "'+1+2");
+    assert_eq!(csv_field("-cmd"), "'-cmd");
+    assert_eq!(csv_field("@SUM"), "'@SUM");
+    assert_eq!(csv_field("=1,2"), "\"'=1,2\"");
   }
 }

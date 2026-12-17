@@ -474,7 +474,8 @@ async fn passwords_are_argon2_and_failed_logins_are_rate_limited() {
   assert_eq!(status, 429, "{body}");
   assert_eq!(body["code"], "RATE_LIMITED");
 
-  // A different client address is a different counter.
+  // A forwarding header is client-controlled and does not pick a fresh
+  // counter, so it cannot reset the rate limit.
   let response = client
     .post(format!("{}/v1/auth/login", server.url))
     .header("x-forwarded-for", "198.51.100.7")
@@ -482,11 +483,56 @@ async fn passwords_are_argon2_and_failed_logins_are_rate_limited() {
     .send()
     .await
     .unwrap();
-  assert_eq!(response.status(), 200);
+  assert_eq!(response.status(), 429);
+  let body: Value = response.json().await.unwrap();
+  assert_eq!(body["code"], "RATE_LIMITED");
 
-  // The original address stays blocked.
+  // The address stays blocked.
   let (status, body) = login(&client, &server, OWNER_EMAIL, "wrong-password-123").await;
   assert_eq!(status, 429, "{body}");
+}
+
+#[tokio::test]
+async fn failed_bootstrap_attempts_are_rate_limited() {
+  let server = local_server_with(
+    &bucket("local-boot-rl"),
+    &[(
+      "SYNC_BOOTSTRAP_TOKEN",
+      Some("setup-secret-0123456789abcdef"),
+    )],
+  )
+  .await;
+  let client = http();
+  for _ in 0..10 {
+    let (status, body) = post(
+      &client,
+      &server,
+      "/v1/auth/bootstrap",
+      None,
+      json!({
+        "email": OWNER_EMAIL,
+        "password": OWNER_PASSWORD,
+        "setupToken": "wrong-setup-secret-0123456789",
+      }),
+    )
+    .await;
+    assert_eq!(status, 403, "{body}");
+    assert_eq!(body["code"], "BOOTSTRAP_FORBIDDEN");
+  }
+  let (status, body) = post(
+    &client,
+    &server,
+    "/v1/auth/bootstrap",
+    None,
+    json!({
+      "email": OWNER_EMAIL,
+      "password": OWNER_PASSWORD,
+      "setupToken": "setup-secret-0123456789abcdef",
+    }),
+  )
+  .await;
+  assert_eq!(status, 429, "{body}");
+  assert_eq!(body["code"], "RATE_LIMITED");
 }
 
 #[tokio::test]
@@ -603,7 +649,8 @@ async fn refresh_rotates_has_a_grace_window_and_revokes_on_replay() {
   let (status, _) = get(&client, &server, "/v1/auth/me", Some(&second_access)).await;
   assert_eq!(status, 200);
 
-  // The old token is accepted again within the 30 second grace window.
+  // A background retry with the old token inside the grace window answers
+  // with the same rotated token, so the first response stays valid.
   let (status, graced) = post(
     &client,
     &server,
@@ -614,7 +661,7 @@ async fn refresh_rotates_has_a_grace_window_and_revokes_on_replay() {
   .await;
   assert_eq!(status, 200, "{graced}");
   let third_refresh = graced["refreshToken"].as_str().unwrap().to_string();
-  assert_ne!(second_refresh, third_refresh);
+  assert_eq!(second_refresh, third_refresh);
 
   // Move the grace deadline into the past, as if 30 seconds had passed, then
   // replay the rotated token: the session is revoked.
@@ -654,6 +701,49 @@ async fn refresh_rotates_has_a_grace_window_and_revokes_on_replay() {
     assert_eq!(status, 401, "{refused}");
     assert_eq!(refused["code"], "AUTH_REFRESH_INVALID");
   }
+}
+
+#[tokio::test]
+async fn a_grace_retry_does_not_invalidate_the_rotated_token() {
+  let name = bucket("local-grace-concurrent");
+  let server = local_server(&name).await;
+  let client = http();
+  let owner = bootstrap(&client, &server, OWNER_EMAIL, OWNER_PASSWORD).await;
+  let first_refresh = owner["refreshToken"].as_str().unwrap().to_string();
+  let (status, rotated) = post(
+    &client,
+    &server,
+    "/v1/auth/refresh",
+    None,
+    json!({ "refreshToken": first_refresh }),
+  )
+  .await;
+  assert_eq!(status, 200, "{rotated}");
+  let second_refresh = rotated["refreshToken"].as_str().unwrap().to_string();
+
+  // A concurrent retry with the replaced token gets the same new token and
+  // leaves it valid for the client that received it first.
+  let (status, graced) = post(
+    &client,
+    &server,
+    "/v1/auth/refresh",
+    None,
+    json!({ "refreshToken": first_refresh }),
+  )
+  .await;
+  assert_eq!(status, 200, "{graced}");
+  assert_eq!(graced["refreshToken"], second_refresh);
+
+  let (status, next) = post(
+    &client,
+    &server,
+    "/v1/auth/refresh",
+    None,
+    json!({ "refreshToken": second_refresh }),
+  )
+  .await;
+  assert_eq!(status, 200, "{next}");
+  assert_ne!(next["refreshToken"], second_refresh);
 }
 
 #[tokio::test]
@@ -778,6 +868,8 @@ async fn logout_password_change_and_removal_revoke_access_and_refresh() {
   )
   .await;
   assert_eq!(status, 401);
+  // The removed address was freed for a new invite, so the old account can no
+  // longer sign in: its email no longer resolves to an account.
   let (status, body) = login(
     &client,
     &server,
@@ -785,8 +877,8 @@ async fn logout_password_change_and_removal_revoke_access_and_refresh() {
     "member-password-123",
   )
   .await;
-  assert_eq!(status, 403, "{body}");
-  assert_eq!(body["code"], "TEAM_ACCESS_FORBIDDEN");
+  assert_eq!(status, 401, "{body}");
+  assert_eq!(body["code"], "AUTH_INVALID_CREDENTIALS");
 }
 
 #[tokio::test]
@@ -841,6 +933,18 @@ async fn invites_check_email_expiry_reuse_and_permissions() {
   assert_eq!(status, 200, "{listed}");
   assert_eq!(listed["invites"].as_array().unwrap().len(), 1);
   assert_eq!(listed["invites"][0]["id"], invite_id);
+
+  // A second pending invite for the same address is refused.
+  let (status, duplicate) = post(
+    &client,
+    &server,
+    "/v1/team/invites",
+    Some(&owner_token),
+    json!({ "email": "NEW@example.test", "role": "member" }),
+  )
+  .await;
+  assert_eq!(status, 409, "{duplicate}");
+  assert_eq!(duplicate["code"], "TEAM_CONFLICT");
 
   // Wrong e-mail is refused.
   let (status, body) = post(
@@ -899,7 +1003,8 @@ async fn invites_check_email_expiry_reuse_and_permissions() {
   assert_eq!(status, 400, "{body}");
   assert_eq!(body["code"], "INVITE_INVALID");
 
-  // A second invite for the same address cannot take over the account.
+  // An address that already has an account cannot be invited again: the
+  // invite could never be redeemed, so creating it is refused up front.
   let (status, listed) = get(&client, &server, "/v1/team/invites", Some(&owner_token)).await;
   assert_eq!(status, 200);
   assert!(listed["invites"][0]["acceptedAt"].is_string());
@@ -911,21 +1016,8 @@ async fn invites_check_email_expiry_reuse_and_permissions() {
     json!({ "email": "new@example.test", "role": "member" }),
   )
   .await;
-  assert_eq!(status, 201, "{second}");
-  let (status, body) = post(
-    &client,
-    &server,
-    "/v1/auth/register",
-    None,
-    json!({
-      "inviteToken": second["token"],
-      "email": "new@example.test",
-      "password": "another-password-123",
-    }),
-  )
-  .await;
-  assert_eq!(status, 409, "{body}");
-  assert_eq!(body["code"], "EMAIL_TAKEN");
+  assert_eq!(status, 409, "{second}");
+  assert_eq!(second["code"], "EMAIL_TAKEN");
 
   // Members cannot manage invites.
   let (status, body) = get(&client, &server, "/v1/team/invites", Some(&member_token)).await;
@@ -1457,6 +1549,20 @@ async fn roles_and_groups_guard_the_team_namespace() {
   let (status, members) = get(&client, &server, "/v1/team/members", Some(&owner_token)).await;
   assert_eq!(status, 200);
   assert_eq!(members.as_array().unwrap().len(), 2);
+
+  // The removed address can be invited again and signs up as a fresh account.
+  let rejoined = invite_and_register(
+    &client,
+    &server,
+    &owner_token,
+    "limited@example.test",
+    "member",
+    Value::Null,
+  )
+  .await;
+  assert_eq!(rejoined["team"]["role"], "member");
+  assert_ne!(rejoined["user"]["id"], member_id);
+
   let (status, body) = call(
     &client,
     reqwest::Method::DELETE,

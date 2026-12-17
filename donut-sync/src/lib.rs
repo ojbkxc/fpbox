@@ -105,6 +105,14 @@ pub fn validate_env(config: &Config) -> Result<(), String> {
       }
     }
     crate::local_auth::validate_local_config(config)?;
+    if let Some(token) = &config.sync_bootstrap_token
+      && (INSECURE_DEFAULT_TOKENS.contains(&token.as_str()) || token.encode_utf16().count() < 24)
+    {
+      return Err(
+        "SYNC_BOOTSTRAP_TOKEN is a known default or too short. Set a long, random secret, e.g. `openssl rand -hex 32`."
+          .to_string(),
+      );
+    }
     if let Some(value) = &config.at_rest_key {
       Keyring::parse(value)?;
     }
@@ -440,6 +448,9 @@ pub async fn run() -> i32 {
       ),
     );
     activity::spawn_retention(state.sync.store().clone(), days);
+  }
+  if let Some(local) = state.local.clone() {
+    crate::local_auth::spawn_session_cleanup(local);
   }
   println!("Donut Sync service running on port {port}");
   serve(listener, state.clone(), stop_signal()).await;

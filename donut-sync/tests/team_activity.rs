@@ -379,6 +379,10 @@ async fn activity_reports_pages_filters_and_exports_csv() {
     json!({ "events": [{ "action": "proxy.delete", "targetType": "profile", "targetId": "p1" }] }),
     json!({ "events": [{ "action": "profile.delete", "targetType": "profile", "targetId": "" }] }),
     json!({ "events": [{ "action": "profile.delete", "targetType": "profile", "targetId": "p1", "detail": "nope" }] }),
+    // Membership and invitation events are server-only; a member cannot forge them.
+    json!({ "events": [{ "action": "member.remove", "targetType": "member", "targetId": "u1" }] }),
+    json!({ "events": [{ "action": "member.role_change", "targetType": "member", "targetId": "u1" }] }),
+    json!({ "events": [{ "action": "invitation.cancel", "targetType": "invitation", "targetId": "i1" }] }),
     json!({ "events": vec![json!({ "action": "profile.delete", "targetType": "profile", "targetId": "p1" }); 51] }),
   ] {
     let (status, refused) = post(
@@ -494,7 +498,7 @@ async fn activity_reports_pages_filters_and_exports_csv() {
     .unwrap();
   assert_eq!(
     role_event["detail"],
-    json!({ "role": "admin", "previousRole": "member" })
+    json!({ "from": "member", "to": "admin" })
   );
   assert_eq!(role_event["source"], "server");
   assert_eq!(role_event["actor"]["kind"], "service");
@@ -502,7 +506,7 @@ async fn activity_reports_pages_filters_and_exports_csv() {
     .iter()
     .find(|item| item["action"] == "member.access_change")
     .unwrap();
-  assert_eq!(access_event["detail"], json!({ "groupIds": ["g1"] }));
+  assert_eq!(access_event["detail"], json!({ "groups": 1 }));
   let remove_event = all
     .iter()
     .find(|item| item["action"] == "member.remove")
@@ -659,6 +663,11 @@ async fn prune_activity_command_removes_old_batches_only() {
   assert!(out.contains("--days is required"), "{out}");
   let (code, out) = run_command(&["prune-activity", "--days", "soon"], &env);
   assert_eq!(code, 2, "{out}");
+  // 0 and out-of-range values are refused: --days 0 would wipe every batch.
+  for bad in ["0", "36501", "18446744073709551615"] {
+    let (code, out) = run_command(&["prune-activity", "--days", bad], &env);
+    assert_eq!(code, 2, "{bad}: {out}");
+  }
   let (code, out) = run_command(&["prune-activity", "--help"], &env);
   assert_eq!(code, 0, "{out}");
   assert!(out.contains("prune-activity"), "{out}");
@@ -749,8 +758,34 @@ async fn locks_list_shows_member_email_and_readyz_reports_local_mode() {
   assert_eq!(locks.as_array().unwrap().len(), 1);
   assert_eq!(locks[0]["profileId"], "p2");
 
-  // An expired lease written directly is not listed.
+  // A team-namespaced lease (teams/{team}/profiles/{id}/) reports its plain
+  // profile id too.
   let now = donut_sync::time::now_ms();
+  let nested = json!({
+    "token": "t-nested",
+    "deviceId": "dev-t",
+    "deviceName": "T",
+    "sub": member_id,
+    "acquiredAtMs": now - 5_000,
+    "expiresAtMs": now + 60_000,
+  });
+  raw_store(&bucket_name)
+    .put_object(
+      &format!(".donut-sync-at-rest/locks/users/{owner_id}/teams/t1/profiles/p3/lease.json"),
+      nested.to_string().into_bytes(),
+      "application/json",
+      &[],
+    )
+    .await
+    .unwrap();
+  let (status, locks) = get(&client, &server, "/v1/locks", Some(&owner_token)).await;
+  assert_eq!(status, 200, "{locks}");
+  let list = locks.as_array().unwrap();
+  assert_eq!(list.len(), 2, "{locks}");
+  assert_eq!(list[0]["profileId"], "p2");
+  assert_eq!(list[1]["profileId"], "p3");
+
+  // An expired lease written directly is not listed.
   let expired = json!({
     "token": "t-expired",
     "deviceId": "dev-c",
@@ -770,7 +805,7 @@ async fn locks_list_shows_member_email_and_readyz_reports_local_mode() {
     .unwrap();
   let (status, locks) = get(&client, &server, "/v1/locks", Some(&owner_token)).await;
   assert_eq!(status, 200, "{locks}");
-  assert_eq!(locks.as_array().unwrap().len(), 1);
+  assert_eq!(locks.as_array().unwrap().len(), 2);
 
   // Without a token it is unauthorized; old modes do not have the route.
   let (status, body) = get(&client, &server, "/v1/locks", None).await;

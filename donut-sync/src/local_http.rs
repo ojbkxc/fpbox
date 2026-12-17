@@ -137,22 +137,16 @@ fn is_loopback_ip(ip: std::net::IpAddr) -> bool {
   }
 }
 
-/// The address a login attempt is counted against: the proxy's word when
-/// there is one, else the peer.
+/// The address a login or bootstrap attempt is counted against: the peer
+/// itself. Forwarding headers are written by the client on a direct
+/// connection and can be rotated to reset a rate limit, so they are not
+/// trusted; behind a reverse proxy every client shares the proxy's address,
+/// which still bounds attempts per e-mail.
 fn client_ip(parts: &Parts) -> String {
-  let first = |name: &str| {
-    header_text(parts, name)
-      .and_then(|value| value.split(',').next().map(|s| s.trim().to_string()))
-      .filter(|ip| !ip.is_empty())
-  };
-  first("x-forwarded-for")
-    .or_else(|| first("x-real-ip"))
-    .or_else(|| {
-      parts
-        .extensions
-        .get::<PeerAddr>()
-        .map(|PeerAddr(addr)| addr.ip().to_string())
-    })
+  parts
+    .extensions
+    .get::<PeerAddr>()
+    .map(|PeerAddr(addr)| addr.ip().to_string())
     .unwrap_or_else(|| "local".to_string())
 }
 
@@ -185,6 +179,7 @@ async fn bootstrap(local: &LocalAuth, parts: &Parts, body: &Body) -> Result<Valu
       team_name: body.optional_field("teamName").as_str(),
       setup_token: body.optional_field("setupToken").as_str(),
       loopback: is_loopback(parts),
+      ip: client_ip(parts),
       device_name: body.optional_field("deviceName").as_str(),
     })
     .await
