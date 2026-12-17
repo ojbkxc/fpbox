@@ -22,6 +22,20 @@ fn main() {
     winfsp::build::winfsp_link_delayload();
   }
 
+  // These variables feed BUILD_VERSION below. Without rerun-if-env-changed,
+  // Cargo would keep the old build-script output when they change (the script
+  // already lists rerun-if-changed paths, so the default "rerun on any change"
+  // no longer applies) and a stable release could ship a dev-* version stamp.
+  for name in [
+    "BUILD_TAG",
+    "GITHUB_REF_NAME",
+    "STABLE_RELEASE",
+    "GITHUB_SHA",
+    "CARGO_PKG_VERSION",
+  ] {
+    println!("cargo:rerun-if-env-changed={name}");
+  }
+
   // Inject build version based on environment variables set by CI
   if let Ok(build_tag) = std::env::var("BUILD_TAG") {
     // Custom BUILD_TAG takes highest priority (used for nightly builds)
@@ -37,6 +51,13 @@ fn main() {
     // For nightly builds, use timestamp format or fallback to commit hash
     let short_hash = &commit_hash[0..7.min(commit_hash.len())];
     println!("cargo:rustc-env=BUILD_VERSION=nightly-{short_hash}");
+  } else if std::env::var("PROFILE").as_deref() == Ok("release") {
+    // A local release build (no tag, no CI flags) is a stable build, not a
+    // nightly: `pnpm tauri build` on a version without its own flags used to
+    // stamp dev-* into release installers and the updater then never offered
+    // an update.
+    let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.1.0".to_string());
+    println!("cargo:rustc-env=BUILD_VERSION=v{version}");
   } else {
     // Development build fallback
     let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_else(|_| "0.1.0".to_string());

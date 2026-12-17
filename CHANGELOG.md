@@ -8,15 +8,23 @@
 - community mode checks app updates only from the fpbox GitHub Releases (`ojbkxc/fpbox`), leaving Donut's release API and the upstream repository untouched; official mode is unchanged
 - local team UI follow-ups: team lock list, invite management and account password change
 - server: prune team activity on a schedule with `SYNC_ACTIVITY_RETENTION_DAYS` (once at startup and every 24 hours); the manual `prune-activity` command remains
+- community mode: in-app feedback and the MCP `send_feedback` tool return `FEEDBACK_COMMUNITY_MODE` without touching the Donut cloud and point to fpbox GitHub Issues; the diagnostics playbook links to the fpbox repository
 
 ### Bug Fixes
 
-- retry the transient false 412/500 answers from Windows rclone on conditional record creates without masking real conflicts
+- release builds stamp a stable `v<version>` build tag (`STABLE_RELEASE` or the release profile) and the updater picks its channel from that stamp, so built installers are no longer treated as dev builds and do receive updates. Installs built earlier as v0.38.0 with a `dev-0.38.0` stamp cannot self-update and need one manual reinstall
+- retry the transient false 412/500 answers from Windows rclone on conditional record creates without masking real conflicts; a create that hit a transport error but landed is confirmed on retry, including on the final attempt
+- donut-sync local team: removing a member releases their email address so they can be invited again (the removed account can no longer sign in); invites reject addresses that already have an account or a pending invite; registration rolls back when a session cannot be created
+- donut-sync local team: refresh retries inside the grace window return the same rotated token instead of rotating again; logout, password change and member removal clear the previous refresh index; expired and revoked sessions with their refresh indexes are pruned every 24 hours
+- donut-sync local team: logins are rate-limited by peer IP (spoofable forwarding headers are ignored) and per email; bootstrap failures are rate-limited per IP and `SYNC_BOOTSTRAP_TOKEN` must not be a known default or shorter than 24 characters
+- donut-sync local team: `GET /v1/locks` honours group access and parses team-prefixed lease keys (`teams/<id>/profiles/<profile>/lease.json`); role and access change activity details use the cloud shapes (`{"from","to"}` and `{"groups":"all"|<count>}`)
+- donut-sync local team: activity retention is bounded to 1..=36500 days (`prune-activity --days 0` or huge values exit non-zero; an overflowing day count prunes nothing), CSV fields that could start a formula are prefixed with `'`, and client-reported activity cannot claim `member`/`invitation` targets
+- client: team identity, activity log, lock list and feedback UI follow-ups from the W7 review (lock/invite live refresh, activity detail shapes, community feedback dialog and About attribution)
 
 ### Maintenance
 
 - audit startup background network checks in community mode; keep the required Wayfern, GeoIP, DNS blocklist and Chrome Web Store dependencies documented in README
-- rewrite README for fpbox; bring FORK.md and self-hosted design §5.6 up to date
+- rewrite README for fpbox; bring FORK.md and self-hosted design §5.6 up to date; document `STABLE_RELEASE=true` and the release build-stamp check in BUILD.md
 
 ## v0.38.0 (2026-12-16)
 

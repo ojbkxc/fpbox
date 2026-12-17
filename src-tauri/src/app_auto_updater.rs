@@ -208,6 +208,17 @@ pub struct AppAutoUpdater {
   extractor: &'static crate::extraction::Extractor,
 }
 
+/// Whether a build stamped `version` runs the nightly channel. Stable release
+/// stamps start with `v` (the build script writes `v{CARGO_PKG_VERSION}` for
+/// release builds); `nightly-*` and `dev-*` stay on the nightly/development
+/// channel. `STABLE_RELEASE` at compile time always means stable.
+fn nightly_for_version(version: &str, stable_release: bool) -> bool {
+  if stable_release {
+    return false;
+  }
+  !version.starts_with('v')
+}
+
 impl AppAutoUpdater {
   fn new() -> Self {
     Self {
@@ -220,22 +231,14 @@ impl AppAutoUpdater {
     &APP_AUTO_UPDATER
   }
 
-  /// Check if running a nightly build based on environment variable
+  /// Check if running a nightly build from the compiled version stamp:
+  /// `v*` is a stable release, `nightly-*` and `dev-*` are nightly/development
+  /// builds. `STABLE_RELEASE` at compile time still wins.
   pub fn is_nightly_build() -> bool {
-    // If STABLE_RELEASE env var is set at compile time, it's a stable build
-    if option_env!("STABLE_RELEASE").is_some() {
-      return false;
-    }
-
-    // Also check if the current version starts with "nightly-"
-    let current_version = Self::get_current_version();
-    if current_version.starts_with("nightly-") {
-      return true;
-    }
-
-    // If STABLE_RELEASE is not set and version doesn't start with "nightly-",
-    // it's still considered a nightly build (dev builds, main branch builds, etc.)
-    true
+    nightly_for_version(
+      &Self::get_current_version(),
+      option_env!("STABLE_RELEASE").is_some(),
+    )
   }
 
   /// How this copy was installed, for bug reports: `portable`, `flatpak`,
@@ -2531,13 +2534,23 @@ mod tests {
 
   #[test]
   fn test_is_nightly_build() {
-    // This will depend on whether STABLE_RELEASE is set during test compilation
+    let version = AppAutoUpdater::get_current_version();
     let is_nightly = AppAutoUpdater::is_nightly_build();
     log::info!("Is nightly build: {is_nightly}");
+    assert_eq!(
+      is_nightly,
+      nightly_for_version(&version, option_env!("STABLE_RELEASE").is_some()),
+      "version={version}"
+    );
+  }
 
-    // The result should be true for test builds since STABLE_RELEASE is not set
-    // unless the test is run in a stable release environment
-    assert!(is_nightly || option_env!("STABLE_RELEASE").is_some());
+  #[test]
+  fn nightly_channel_follows_the_version_stamp() {
+    assert!(!nightly_for_version("v0.38.0", false));
+    assert!(nightly_for_version("nightly-2026-12-17-abc1234", false));
+    assert!(nightly_for_version("dev-0.38.0", false));
+    assert!(!nightly_for_version("nightly-2026-12-17-abc1234", true));
+    assert!(!nightly_for_version("dev-0.38.0", true));
   }
 
   #[test]

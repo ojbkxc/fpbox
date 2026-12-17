@@ -110,6 +110,11 @@ pnpm build          # → dist/
 #    导致 copy-proxy-binary.mjs 找不到文件——因此打包前必须 unset：
 unset CARGO_BUILD_TARGET
 export TARGET=x86_64-pc-windows-msvc   # copy-proxy-binary.mjs 通过该 env 选择目标三元组
+# 发版构建必须带 STABLE_RELEASE（与 CI release.yml 一致）：build.rs 据此把版本戳写成
+# `v<package.json 版本>`（例如 v0.38.0），更新器才会按稳定通道工作。不要设置 BUILD_TAG /
+# GITHUB_SHA（会变成 nightly-*）。release profile 下即使未设置也会回退为 `v<版本>`，
+# 但显式导出可保证行为与 CI 相同：
+export STABLE_RELEASE=true
 pnpm tauri build --target x86_64-pc-windows-msvc
 ```
 
@@ -274,6 +279,23 @@ file src-tauri/target/x86_64-pc-windows-msvc/release/donutbrowser.exe 2>/dev/nul
 # 可选：直接运行 release exe 验证能启动（会写 %LOCALAPPDATA%\DonutBrowser\）
 # src-tauri/target/x86_64-pc-windows-msvc/release/donutbrowser.exe
 ```
+
+### 发版前版本戳校验（必做）
+
+安装包里的版本戳必须是 `v<版本>`（例如 `v0.38.0`）而不是 `dev-<版本>` 或 `nightly-*`：
+更新器只对带 `v` 前缀的版本按稳定通道比较，带 `dev-` 的包会一直提示"已是最新"或拒绝更新。
+
+```bash
+# 1) 二进制里内嵌的 BUILD_VERSION：应出现 v0.38.x，且不应出现 dev-0.38.x
+strings src-tauri/target/x86_64-pc-windows-msvc/release/donutbrowser.exe | grep -E '^v?0\.38\.[0-9]+|^dev-0\.38|^nightly-' | sort -u
+
+# 2) Windows 文件版本（来自 Cargo/tauri 配置）：应为 0.38.x
+powershell -NoProfile -Command "(Get-Item 'src-tauri\target\x86_64-pc-windows-msvc\release\donutbrowser.exe').VersionInfo.FileVersion"
+```
+
+判定：`BUILD_VERSION` 形如 `v0.38.x`，更新器判定为非 nightly（稳定通道）；若看到 `dev-0.38.x`
+说明打包 shell 里残留了 `BUILD_TAG`/`GITHUB_SHA` 或构建是在旧 build.rs 产物上增量完成的——
+清掉相关环境变量、`touch src-tauri/build.rs` 后重新打包。
 
 ## 8. 构建耗时记录（本机实测，2026-12-11）
 
