@@ -1,265 +1,95 @@
-<div align="center">
-  <img src="assets/logo.png" alt="Donut Browser logo" width="120">
-  <h1>Donut Browser</h1>
-  <p>
-    The open source anti-detect browser for macOS, Windows and Linux.<br>
-    Unlimited browser profiles, each with its own fingerprint, cookies and proxy.
-  </p>
-  <p>
-    <a href="https://github.com/donutbrowser/donutbrowser/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/donutbrowser/donutbrowser?label=release"></a>
-    <a href="https://github.com/donutbrowser/donutbrowser/releases"><img alt="Total downloads" src="https://img.shields.io/github/downloads/donutbrowser/donutbrowser/total?label=downloads"></a>
-    <a href="https://github.com/donutbrowser/donutbrowser/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/donutbrowser/donutbrowser?label=stars"></a>
-    <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-blue"></a>
-  </p>
-  <p>
-    <a href="#install">Install</a> ·
-    <a href="#features">Features</a> ·
-    <a href="#automation-and-ai-agents">Automation</a> ·
-    <a href="#privacy">Privacy</a> ·
-    <a href="https://donutbrowser.com/docs/quickstart">Docs</a> ·
-    <a href="https://donutbrowser.com">Website</a>
-  </p>
-</div>
+# fpbox (Fingerprint Box)
 
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/welcome-dark.webp">
-  <img alt="The profile list of Donut Browser. Five profiles start one after the other, and each row shows its status, its proxy location and its live traffic." src="public/clips/welcome-light.webp" width="100%">
-</picture>
-</p>
+fpbox 是基于 [Donut Browser](https://github.com/donutbrowser/donutbrowser) 的独立二次开发产品线，面向需要**本地 / 自托管**能力的多账号指纹浏览器场景。它在保留上游工作方式的同时，把团队协作、远程控制、自动化、Cookie Bot、Agent/Routine 等能力做成可自托管的本地实现，并默认以**社区模式**运行，不依赖 Donut 官方云服务。
 
-Websites link accounts that come from the same device, and then one ban can take all of them. In Donut Browser, each account runs in its own profile, and each profile shows websites a different device. The fingerprints come from [Wayfern](https://wayfern.com), a Chromium fork that sets them in the engine, with no scripts on the page.
+- 代码仓库：<https://github.com/ojbkxc/fpbox>
+- 发布与下载：<https://github.com/ojbkxc/fpbox/releases>
+- 上游来源：[donutbrowser/donutbrowser](https://github.com/donutbrowser/donutbrowser)（基线 `v0.37.3` / `d1ec586f`，版权与来源声明原样保留）
+- 许可证：[AGPL-3.0](LICENSE)
+- 独立化说明：[docs/FORK.md](docs/FORK.md)
 
-## Install
+## 安装
 
-<!-- install-links-start -->
-<p align="center">
-  <a href="https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_aarch64.dmg"><img alt="Download Donut Browser 0.37.3 for macOS (Apple Silicon, DMG)" src="https://img.shields.io/badge/macOS-Apple_Silicon_.dmg-1f6feb?style=for-the-badge" height="40"></a>
-  <a href="https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_x64-setup.exe"><img alt="Download Donut Browser 0.37.3 for Windows (x64 installer)" src="https://img.shields.io/badge/Windows-x64_installer-1f6feb?style=for-the-badge" height="40"></a>
-  <a href="https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_amd64.deb"><img alt="Download Donut Browser 0.37.3 for Linux (x64, deb)" src="https://img.shields.io/badge/Linux-x64_.deb-1f6feb?style=for-the-badge" height="40"></a>
-</p>
-
-| OS | Package | x64 | ARM64 |
-|---|---|---|---|
-| macOS | DMG | | [Apple Silicon](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_aarch64.dmg) |
-| Windows | Installer | [setup.exe](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_x64-setup.exe) | |
-| Windows | Portable | [zip](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_x64-portable.zip) | |
-| Linux | deb | [amd64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_amd64.deb) | [arm64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_arm64.deb) |
-| Linux | rpm | [x86_64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut-0.37.3-1.x86_64.rpm) | [aarch64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut-0.37.3-1.aarch64.rpm) |
-| Linux | AppImage | [amd64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_amd64.AppImage) | [aarch64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_aarch64.AppImage) |
-| Linux | Flatpak | [x86_64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_x86_64.flatpak) | |
-| Linux | Snap | [amd64](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/Donut_0.37.3_amd64.snap) | |
-
-Version 0.37.3. Verify a download with [SHA256SUMS.txt](https://github.com/donutbrowser/donutbrowser/releases/download/v0.37.3/SHA256SUMS.txt).
-<!-- install-links-end -->
-
-Or use a package manager:
-
-```bash
-brew install --cask donut                             # macOS
-curl -fsSL https://donutbrowser.com/install.sh | sh   # Linux: apt or dnf repository
-flatpak install --user https://repo.donutbrowser.com/flatpak/com.donutbrowser.DonutBrowser.flatpakref
-nix run github:donutbrowser/donutbrowser#release-start
-```
-
-> [!TIP]
-> Nightly builds of `main` are in the [releases](https://github.com/donutbrowser/donutbrowser/releases).
-
-<details>
-<summary>AppImage does not start</summary>
-
-If the AppImage segfaults on launch, install libfuse2 (`sudo apt install libfuse2`, `yay -S libfuse2` or `sudo dnf install fuse-libs`), or run it without FUSE:
-
-```bash
-APPIMAGE_EXTRACT_AND_RUN=1 ./Donut_x.x.x_amd64.AppImage
-```
-
-If that gives an EGL display error, add `WEBKIT_DISABLE_DMABUF_RENDERER=1` or `GDK_BACKEND=x11` to the command. If it still fails, use the deb or rpm package.
-
-</details>
-
-<details>
-<summary>Flatpak and Snap</summary>
-
-The Flatpak repository gets every stable release, so `flatpak update` and your software center keep Donut up to date. To install it from GNOME Software or KDE Discover, open [com.donutbrowser.DonutBrowser.flatpakref](https://repo.donutbrowser.com/flatpak/com.donutbrowser.DonutBrowser.flatpakref). A `.flatpak` file from the releases installs without updates.
-
-Both packages are built from the deb and tested in their sandbox by the [Linux Packages](https://github.com/donutbrowser/donutbrowser/actions/workflows/linux-packages.yml) workflow. To install the Snap from a release:
-
-```bash
-sudo snap install --dangerous Donut_*_amd64.snap
-```
-
-The Snap leaves the microphone, the camera, the keyring (used by profile import) and the process list (used to stop its browsers) disconnected until you run `sudo snap connect donutbrowser:audio-record`, `donutbrowser:camera`, `donutbrowser:password-manager-service` or `donutbrowser:system-observe`. The Flatpak cannot change the default browser, so select Donut in your system settings.
-
-</details>
-
-<details>
-<summary>Windows portable</summary>
-
-The portable version keeps its profiles, logins and settings in the `data` folder next to `Donut.exe`, and updates itself like the installed app. An update does not change `data`, `cache` or `logs`.
-
-Portable copies of v0.35.5 and older cannot update themselves. To update one, quit Donut and run this in PowerShell with the path of your portable folder:
+从 [fpbox Releases](https://github.com/ojbkxc/fpbox/releases) 下载最新安装包（Windows 为 `Donut_<version>_x64-setup.exe`，同页附 `SHA256SUMS.txt`），校验 SHA-256 后安装。
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/donutbrowser/donutbrowser/main/scripts/update-portable.ps1))) -Path "D:\Donut-Portable"
+Get-FileHash .\Donut_<version>_x64-setup.exe -Algorithm SHA256
 ```
 
-Or download [update-portable.ps1](scripts/update-portable.ps1), right-click it and select <kbd>Run with PowerShell</kbd>. It asks for the folder.
+当前维护与验证以 Windows 构建为主；Linux/macOS 的既有构建配置保留在上游基线中，未经本产品线独立验证。安装包目前**未签名**，Windows SmartScreen 可能提示未知发布者。
 
-</details>
+## 社区模式
 
-## Features
+`settings.json` 中的 `community_mode` 默认 `true`。未登录官方账号时，社区模式开放**本地已实现**的能力，同时**不伪造任何官方云鉴权**：
 
-Each recording below shows the app itself.
+- 本地 REST API 与 MCP 自动化（含本地限流）
+- 本地 Cookie Bot 宿主
+- 本地 Agent 任务与 Routine 调度
+- 本地远程控制：自托管 `fpbox-relay` + `fpbox-hostd` 与本地 MCP bridge
+- 自托管同步与本地团队身份（`donut-sync`，见下）
+- 社区模式应用更新：只检查 fpbox 自己的 GitHub Releases
 
-<table>
-<tr>
-<td width="50%" valign="top">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/crossOs-dark.webp">
-  <img alt="The Create new profile dialog in Donut Browser. The operating system of the fingerprint changes from macOS to Windows." src="public/clips/crossOs-light.webp" width="100%">
-</picture>
-<br>
-<b>A fingerprint for each profile</b>
-<br>
-Each profile shows websites a different device. A profile can report macOS, Windows or Linux on any computer.
-</td>
-<td width="50%" valign="top">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/vpn-dark.webp">
-  <img alt="A profile row in Donut Browser. The network picker opens, a search finds a WireGuard VPN named Zurich, and the profile gets it." src="public/clips/vpn-light.webp" width="100%">
-</picture>
-<br>
-<b>A proxy or VPN for each profile</b>
-<br>
-HTTP, HTTPS, HTTP over TLS, SOCKS4, SOCKS5 and Shadowsocks proxies. WireGuard files and VLESS, VMess, Trojan and Hysteria2 links. Only that profile uses the route. [All types and options](https://donutbrowser.com/docs/proxies).
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/fingerprintGate-dark.webp">
-  <img alt="A launch stops in Donut Browser because the proxy exit is in Tokyo and the fingerprint reports the New York timezone. A button matches the fingerprint to the proxy." src="public/clips/fingerprintGate-light.webp" width="100%">
-</picture>
-<br>
-<b>A check before each launch</b>
-<br>
-Donut compares the timezone and language of the proxy exit with the fingerprint and stops a mismatch.
-</td>
-<td width="50%" valign="top">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/synchronizer-dark.webp">
-  <img alt="The Synchronizer dialog in Donut Browser. A click in the leader profile goes to two follower profiles." src="public/clips/synchronizer-light.webp" width="100%">
-</picture>
-<br>
-<b>Many profiles at the same time</b>
-<br>
-The Synchronizer repeats each click and keystroke of one profile in the profiles that follow it.
-</td>
-</tr>
-<tr>
-<td width="50%" valign="top">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/automation-dark.webp">
-  <img alt="A running profile in Donut Browser shows its debugging port, its WebSocket URL and a Playwright example to copy." src="public/clips/automation-light.webp" width="100%">
-</picture>
-<br>
-<b>Playwright, Puppeteer and Selenium</b>
-<br>
-Start a profile from the local REST API, then connect to it over the Chrome DevTools Protocol (CDP).
-</td>
-<td width="50%" valign="top">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/agent-chat-dark.webp">
-  <img alt="The Agent page in Donut Browser. A person writes a task, and the agent does it in a profile while a live view shows the page." src="public/clips/agent-chat-light.webp" width="100%">
-</picture>
-<br>
-<b>AI agents</b>
-<br>
-Connect Claude, Cursor, Codex or another MCP client, or give a task to the built-in agent. You see each step and can take over.
-</td>
-</tr>
-</table>
+必须由 Donut 官方云签发的资源（官方云主机、官方云代理、官方套餐能力、Wayfern 引擎的官方跨 OS 指纹校验等）保持关闭；已登录官方账号时仍按官方服务端下发的 entitlements 原样运行。将 `community_mode` 设为 `false` 并重启即可回退到上游门控语义。
 
-| Area | What you get |
-|---|---|
-| Profiles | Unlimited local profiles, groups, tags, statuses, templates, bulk create, and a trash that keeps a deleted profile for 30 days |
-| Fingerprints | Set in the Chromium engine by [Wayfern](https://wayfern.com), with an optional macOS, Windows or Linux identity on any computer |
-| Network | A proxy or VPN for each profile, a connection check with exit IP, country, latency and UDP, and a setting that blocks a launch with no proxy or VPN |
-| Ad blocking | A DNS blocklist for each profile that stops ads, trackers and malware domains |
-| Accounts | Cookie import and export, 2FA codes kept with the profile, and extension groups shared by many profiles |
-| Import | Bring cookies, logins and extensions from Chrome, Edge, Brave or another Chromium browser |
-| Default browser | Each link from another app asks which profile opens it |
-| Sync and teams | Optional sync of profiles, proxies and groups between devices, through Donut cloud or your own server, and team profiles that lock while a member uses them |
-| Keyboard | A command palette on <kbd>Ctrl</kbd>/<kbd>⌘</kbd> <kbd>K</kbd>, a shortcut for each page, and search by field such as `tag:work` |
-| Languages | English, German, Spanish, French, Japanese, Korean, Portuguese, Russian, Turkish, Vietnamese and Chinese |
+## 自托管服务
 
-## Automation and AI agents
+### donut-sync：同步与本地团队
 
-The local REST API on `127.0.0.1:10108` lists, creates and configures profiles. With a paid plan it also starts and stops them, and each started profile gives a CDP endpoint:
+`donut-sync/` 提供对象同步服务，并支持 `SYNC_AUTH_MODE=local` 的**单团队本地身份**模式（不调用 Donut API）：
 
-```ts
-import { chromium } from "playwright";
+- 邮箱 + Argon2id 密码；`POST /v1/auth/bootstrap` 或宿主机 `donut-sync create-owner` 创建首个 owner；邀请注册
+- RS256 access JWT（`GET /v1/auth/jwks`）与旋转 refresh token（30 秒 grace、重放吊销）
+- `owner/admin/member/launcher` 角色、组访问控制、成员/邀请管理
+- 团队活动流 `GET/POST /v1/team/activity`、`GET /v1/team/activity.csv`；支持 `SYNC_ACTIVITY_RETENTION_DAYS` 定时清理或 `donut-sync prune-activity --days N`
+- 活跃资料锁列表 `GET /v1/locks`；`/readyz` 报告 `"mode": "local"`
+- 团队记录存放在 bucket 的 `_team/` 前缀下（条件写）；设置 `SYNC_AT_REST_KEY` 时同样密封
 
-const browser = await chromium.connectOverCDP("http://127.0.0.1:9222"); // the port of the profile
-const page = browser.contexts()[0].pages()[0];
-await page.goto("https://example.com");
+变量、端点和行为详见 [`donut-sync/README.md`](donut-sync/README.md) 与 [`donut-sync/.env.example`](donut-sync/.env.example)。
+
+### fpbox-relay 与 fpbox-hostd：本地远程控制 / MCP 桥
+
+`services/` 下是三个独立 crate：`relay-protocol`（协议与帧向量）、`fpbox-relay`（控制面，REST/SSE、配对与 SQLite 持久化）和 `fpbox-hostd`（出站宿主，注册及 CDP 中继）。它们让本地团队在没有官方云主机的情况下，使用一次性配对码把本机或自建主机接入远程会话与 MCP 桥。各 crate 的 README 与 `docs/community/selfhosted-services-design.md` 有部署与协议说明。
+
+## 应用更新器
+
+- **社区模式**：手动与周期检查都只访问 fpbox 的 GitHub Releases API（`https://api.github.com/repos/ojbkxc/fpbox`），不访问 `api.donutbrowser.com/api/app-releases`，也不拉取 `donutbrowser/donutbrowser` 的 release。更新包仍要求 `SHA256SUMS.txt`（并交叉校验 GitHub 资产 digest）后才安装。
+- **官方模式**（`community_mode=false`）：沿用上游行为（GitHub 仓库 + Donut 发布副本）。
+
+## 构建
+
+完整环境与步骤见 [`BUILD.md`](BUILD.md)。常用入口（仓库根目录）：
+
+```bash
+pnpm install
+pnpm build            # 前端产物 dist/
+pnpm tauri build      # 完整桌面安装包（Windows 为 NSIS）
+cd src-tauri && cargo build   # 仅编译 Rust 后端
 ```
 
-AI agents connect over the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Donut shows what each agent does, lets it ask you a question, and lets you take over a profile and give it back.
+`donut-sync/` 与 `services/*` 各自有独立 `Cargo.toml`；本机测试 `donut-sync` 时，集成测试需要 `127.0.0.1:8987` 的 rclone S3 服务；Windows 本地须加 `--vfs-cache-mode off`（见 `donut-sync/README.md`）。
 
-> [!NOTE]
-> Profile management through the API is free. Browser automation, remote MCP and the built-in agent need a paid plan.
+## 已知限制与外部网络依赖
 
-Guides: [quickstart](https://donutbrowser.com/docs/quickstart), [Playwright with Wayfern](https://donutbrowser.com/docs/wayfern), [MCP](https://donutbrowser.com/docs/mcp). Clients for the REST API: [Python](sdk/python) and [Node.js](sdk/node).
+- **Wayfern 引擎**：版本清单 `https://donutbrowser.com/wayfern.json` 与浏览器下载 `https://download.wayfern.com/` 仍来自上游，是下载/更新 Wayfern 的功能必需依赖（已安装的 Wayfern 可离线启动）；社区模式未镜像该清单。Wayfern 的官方跨 OS 指纹仍受官方 token 限制。
+- **GeoIP 数据库**：通过 GitHub Releases 从 `P3TERX/GeoLite.mmdb` 获取（代理定位与地理检查的功能必需依赖）。
+- **DNS 屏蔽列表**：使用屏蔽列表功能时从 `raw.githubusercontent.com` 的 `hagezi/dns-blocklists-legacy` 获取；缓存 12 小时刷新，未使用时不会在启动时下载。
+- **扩展安装/更新**：仅在用户操作时访问 Chrome Web Store（`clients2.google.com`）。
+- **社区模式应用更新**：只查 `ojbkxc/fpbox` 的 GitHub Releases；未鉴权 GitHub API 有每 IP 每小时 60 次的限制，且没有 Donut 云副本兜底；Release 缺少 `SHA256SUMS.txt` 时更新会按设计拒绝。
+- **官方云功能**：社区模式不提供官方云主机、官方云代理、官方套餐与官方云备份；跨 OS 官方指纹校验依赖 Wayfern 上游。详见 [`docs/entitlement-gates.md`](docs/entitlement-gates.md)。
+- **远程宿主**：`fpbox-hostd` 不携带 Wayfern 引擎身份文档，远程主机中的指纹保真度受限；relay/hostd 为单进程单实例实现。
+- **donut-sync 本地团队**：每个服务一个团队；未实现 OIDC 与 `/v1/auth/sessions` 列表；本地团队 UI 中个别管理入口按 W7 补齐。
+- **安装包**：未代码签名；Windows 上安装前请校验 SHA-256。
 
-## Privacy
+## 文档索引
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="public/clips/selfHostedSync-dark.webp">
-  <img alt="The sync settings of Donut Browser. A self-hosted donut-sync server URL and token are saved, and the connection test passes." src="public/clips/selfHostedSync-light.webp" width="100%">
-</picture>
+- [`BUILD.md`](BUILD.md)：构建、工具链与打包
+- [`docs/FORK.md`](docs/FORK.md)：独立化说明、分支约定与 AGPL 义务
+- [`docs/entitlement-gates.md`](docs/entitlement-gates.md)：社区模式门控清单
+- [`docs/community/selfhosted-services-design.md`](docs/community/selfhosted-services-design.md)：自托管服务设计与实现状态
+- [`donut-sync/README.md`](donut-sync/README.md)：同步服务与本地团队
+- [`services/hostd/README.md`](services/hostd/README.md)：宿主端部署与限制
+- 各阶段独立验证记录（`W3-VERIFICATION.md` ~ `W6-VERIFICATION.md`、`VERIFICATION.md`、`RELEASE-VERIFICATION.md`）随发布归档，不随源码仓库提交
 
-- No account is necessary. Profiles, cookies, logins and history stay on your computer.
-- The app sends no telemetry and no analytics.
-- A profile can have a password, which encrypts it on disk, or be ephemeral, which leaves no data when it closes.
-- Sync is optional. With an end-to-end password, the server stores only ciphertext.
-- You can [host the sync server yourself](https://donutbrowser.com/docs/self-hosting) with Docker, free of charge.
-- The source is open under AGPL-3.0.
+## 许可与来源
 
-## Contributing
-
-Donut Browser is built by the people who use it, and plenty of the most useful help involves no code at all.
-
-- Tell other people about Donut. Word of mouth is how most users find the project, so talking about it is a real contribution.
-- Report bugs and request features in [GitHub Issues](https://github.com/donutbrowser/donutbrowser/issues).
-- Answer questions in [GitHub Discussions](https://github.com/donutbrowser/donutbrowser/discussions).
-- Fix and improve translations in `src/i18n/locales`.
-- Write code. Start with [CONTRIBUTING.md](CONTRIBUTING.md).
-- Star the repo so more people see it.
-
-## Star History
-
-<a href="https://gitdebt.com/donutbrowser/donutbrowser?ref=readme">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.gitdebt.com/api/repos/donutbrowser/donutbrowser/chart.svg?theme=dark&animate=1" />
-    <img alt="Cumulative GitHub stars for donutbrowser/donutbrowser over time" src="https://api.gitdebt.com/api/repos/donutbrowser/donutbrowser/chart.svg?theme=light&animate=1" />
-  </picture>
-</a>
-
-## Contributors
-
-<a href="https://gitdebt.com/donutbrowser/donutbrowser?ref=readme">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.gitdebt.com/api/repos/donutbrowser/donutbrowser/stats/contributors.svg?theme=dark&animate=1" />
-    <img alt="Everyone who has landed commits in donutbrowser/donutbrowser, ranked by commit count" src="https://api.gitdebt.com/api/repos/donutbrowser/donutbrowser/stats/contributors.svg?theme=light&animate=1" />
-  </picture>
-</a>
-
-## Contact
-
-For urgent questions or security vulnerability reports, email [contact@donutbrowser.com](mailto:contact@donutbrowser.com).
-
-## License
-
-This project is licensed under the AGPL-3.0 License. See the [LICENSE](LICENSE) file for details.
+本项目以 **GNU Affero General Public License v3.0** 发布，见 [`LICENSE`](LICENSE)。上游 Donut Browser 的版权声明（`Copyright (C) 2025 zhom@github`）与来源链接保留；二次开发与再分发须遵守 AGPL-3.0 义务（详见 [`docs/FORK.md`](docs/FORK.md)）。

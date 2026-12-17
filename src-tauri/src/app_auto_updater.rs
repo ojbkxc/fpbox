@@ -116,10 +116,42 @@ fn null_as_empty<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<St
 
 /// GitHub's API for this repository.
 const GITHUB_REPO_API: &str = "https://api.github.com/repos/donutbrowser/donutbrowser";
+/// The fpbox fork's own releases. Community mode reads only these: the
+/// upstream repository's releases and Donut's cloud copy are not this
+/// product's builds.
+const FPBOX_GITHUB_REPO_API: &str = "https://api.github.com/repos/ojbkxc/fpbox";
+const GITHUB_RELEASE_PAGE: &str = "https://github.com/donutbrowser/donutbrowser/releases/tag";
+const FPBOX_RELEASE_PAGE: &str = "https://github.com/ojbkxc/fpbox/releases/tag";
 /// Donut's copy of the newest stable and nightly releases, which the cloud
 /// reads from GitHub with a token. It still answers when GitHub refuses an
 /// address that many installs share (60 unauthenticated requests an hour).
 const DONUT_RELEASES_URL: &str = "https://api.donutbrowser.com/api/app-releases";
+
+/// Which GitHub repository's releases this build reads.
+fn github_repo_api(community_mode: bool) -> &'static str {
+  if community_mode {
+    FPBOX_GITHUB_REPO_API
+  } else {
+    GITHUB_REPO_API
+  }
+}
+
+/// The web page for a release tag, on the repository whose releases this
+/// build reads.
+fn release_page_for(community_mode: bool, tag: &str) -> String {
+  let base = if community_mode {
+    FPBOX_RELEASE_PAGE
+  } else {
+    GITHUB_RELEASE_PAGE
+  };
+  format!("{base}/{tag}")
+}
+
+/// The release sources to ask: GitHub always, Donut's cloud copy only in the
+/// official mode.
+fn release_source_plan(community_mode: bool) -> (bool, bool) {
+  (true, !community_mode)
+}
 /// One release list is small; a source slower than this is skipped.
 const SOURCE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 /// How long after a check the next one runs.
@@ -337,9 +369,9 @@ impl AppAutoUpdater {
       return (None, latest, "none".to_string());
     }
 
-    let release_page_url = format!(
-      "https://github.com/donutbrowser/donutbrowser/releases/tag/{}",
-      latest_release.tag_name
+    let page_url = release_page_for(
+      crate::settings_manager::get_community_mode(),
+      &latest_release.tag_name,
     );
 
     let download_url = self.get_download_url_for_platform(&latest_release.assets);
@@ -387,11 +419,11 @@ impl AppAutoUpdater {
         current_version,
         new_version: latest_release.tag_name.clone(),
         release_notes: latest_release.body.clone(),
-        download_url: download_url.unwrap_or_else(|| release_page_url.clone()),
+        download_url: download_url.unwrap_or_else(|| page_url.clone()),
         is_nightly,
         published_at: latest_release.published_at.clone(),
         manual_update_required,
-        release_page_url: Some(release_page_url),
+        release_page_url: Some(page_url),
         repo_update,
         checksums_url,
         asset_digest,
@@ -416,7 +448,7 @@ impl AppAutoUpdater {
         is_nightly,
         published_at: latest_release.published_at.clone(),
         manual_update_required: false,
-        release_page_url: Some(release_page_url),
+        release_page_url: Some(page_url),
         repo_update: false,
         checksums_url,
         asset_digest,
@@ -430,15 +462,30 @@ impl AppAutoUpdater {
     }
   }
 
-  /// The releases of this build's channel from every source that answers,
-  /// newest first: GitHub and Donut's copy, asked at the same time. Fails
-  /// only when neither answers.
+  /// The releases of this build's channel, newest first. Community mode asks
+  /// only the fpbox repository on GitHub; official mode asks GitHub and
+  /// Donut's cloud copy at the same time and fails only when neither answers.
   async fn fetch_app_releases(
     &self,
     nightly: bool,
   ) -> Result<Vec<AppRelease>, Box<dyn std::error::Error + Send + Sync>> {
+    let community_mode = crate::settings_manager::get_community_mode();
+    let (use_github, use_donut) = release_source_plan(community_mode);
+    if use_github && !use_donut {
+      return match self.fetch_github_releases(nightly, community_mode).await {
+        Ok(releases) => {
+          APP_UPDATE_SOURCE_STREAK.succeeded("github");
+          Ok(releases)
+        }
+        Err(e) => {
+          let message = e.to_string();
+          APP_UPDATE_SOURCE_STREAK.failed("github", &message);
+          Err(format!("github: {message}").into())
+        }
+      };
+    }
     let (github, donut) = tokio::join!(
-      self.fetch_github_releases(nightly),
+      self.fetch_github_releases(nightly, community_mode),
       self.fetch_donut_releases()
     );
     let mut lists = Vec::new();
@@ -473,11 +520,13 @@ impl AppAutoUpdater {
   async fn fetch_github_releases(
     &self,
     nightly: bool,
+    community_mode: bool,
   ) -> Result<Vec<AppRelease>, Box<dyn std::error::Error + Send + Sync>> {
+    let repo_api = github_repo_api(community_mode);
     let url = if nightly {
-      format!("{GITHUB_REPO_API}/releases?per_page=10")
+      format!("{repo_api}/releases?per_page=10")
     } else {
-      format!("{GITHUB_REPO_API}/releases/latest")
+      format!("{repo_api}/releases/latest")
     };
     let response = self
       .client
@@ -3000,6 +3049,28 @@ mod tests {
       prerelease: tag.starts_with("nightly-"),
       assets,
     }
+  }
+
+  #[test]
+  fn community_mode_reads_releases_only_from_fpbox_github() {
+    assert_eq!(
+      github_repo_api(true),
+      "https://api.github.com/repos/ojbkxc/fpbox"
+    );
+    assert_eq!(
+      github_repo_api(false),
+      "https://api.github.com/repos/donutbrowser/donutbrowser"
+    );
+    assert_eq!(
+      release_page_for(true, "v0.38.0"),
+      "https://github.com/ojbkxc/fpbox/releases/tag/v0.38.0"
+    );
+    assert_eq!(
+      release_page_for(false, "v0.38.0"),
+      "https://github.com/donutbrowser/donutbrowser/releases/tag/v0.38.0"
+    );
+    assert_eq!(release_source_plan(true), (true, false));
+    assert_eq!(release_source_plan(false), (true, true));
   }
 
   #[test]

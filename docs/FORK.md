@@ -1,17 +1,17 @@
 # FORK.md — 独立二次开发产品线说明
 
-本仓库是 [donutbrowser/donutbrowser](https://github.com/donutbrowser/donutbrowser)（上游）的
-fork，自 2026-12-11 起从上游脱离，转为**独立二次开发产品线**，不再跟随上游发版节奏。
+本仓库（[ojbkxc/fpbox](https://github.com/ojbkxc/fpbox)）是 [donutbrowser/donutbrowser](https://github.com/donutbrowser/donutbrowser)（上游）的 fork，自 2026-12-11 起从上游脱离，转为**独立二次开发产品线**（fpbox / Fingerprint Box），不再跟随上游发版节奏。
 
-- 上游基线：`v0.37.3`（commit `d1ec586f`）
-- 开发基线分支：`community`（从 `main` 创建）
+- 上游基线：`v0.37.3`（commit `d1ec586f`）；其后全部改动在本仓自主演进（社区模式 W0–W6、本地/自托管服务、文档与发布流程）
+- 开发基线分支：**单一 `main`**（原 `community` 分支已删除，历史提交已并入 `main`）
+- 当前版本线与发布：见 `main` 上的版本提交与 [Releases](https://github.com/ojbkxc/fpbox/releases)（当前发布流程见 `package.json` 的 `release-checksums` 与根目录发版记录）
 - 许可证：AGPL-3.0（见仓库根目录 `LICENSE`，版权声明 `Copyright (C) 2025 zhom@github` 原样保留）
 
 ## 1. 定位
 
 - 本仓库是独立产品线，不向上游提交 PR，也不以"同步上游"为日常目标。
 - 所有新功能、修复、构建配置均在本仓自主演进；上游只作为历史来源与可选参考。
-- 产品名称、包标识等是否更名由产品决策；在更名前，保持 `com.donutbrowser` 标识以避免数据目录迁移。
+- 产品名称对外使用 fpbox；包名与标识暂保持 `donutbrowser` / `com.donutbrowser`，以避免既有数据目录迁移。
 
 ## 2. AGPL-3.0 义务（必须遵守）
 
@@ -31,7 +31,7 @@ DonutBrowser 以 GNU Affero General Public License v3.0 发布，二次开发与
 - 如确需参考上游某次改动（临时、只读）：
 
   ```bash
-  # 临时添加只读上游（fetchtopic 后立刻删除，避免误推到上游）
+  # 临时添加只读上游（fetch 后立刻删除，避免误推到上游）
   git remote add upstream https://github.com/donutbrowser/donutbrowser.git
   git fetch upstream --no-tags
   # 查看/摘取需要的提交（cherry-pick 或 git show 手工移植）
@@ -46,9 +46,10 @@ DonutBrowser 以 GNU Affero General Public License v3.0 发布，二次开发与
 
 | 分支 | 用途 |
 | --- | --- |
-| `main` | 与上游 `v0.37.3` 对齐的历史基线，保持只读参照 |
-| `community` | 本产品线开发基线；日常开发从此拉分支、合入此分支 |
-| `feature/*` / `fix/*` | 特性/修复分支，从 `community` 切出，完成后合并回 `community` |
+| `main` | 唯一主线；本地/自托管能力与发布均从 `main` 演进 |
+| `feature/*` / `fix/*` | 可选短生命周期分支，从 `main` 切出，完成后合并回 `main` 并删除 |
+
+> 旧文档中的 `community` 分支已删除；`main` 同时承担开发与发布，不再保留长期平行分支。
 
 提交约定：
 
@@ -57,9 +58,9 @@ DonutBrowser 以 GNU Affero General Public License v3.0 发布，二次开发与
   **禁止** `git add -A` 扫入他人改动。
 - **禁止** `git reset --hard` / `git checkout --` / `git restore` / `git clean` / 强推；
   这些命令会破坏同树其他成员的未提交工作。
+- 提交前与共享工作树的其他成员互发暂停窗口，避免共享 index / 钩子并发。
 - 不提交构建产物：`node_modules/`、`dist/`、`src-tauri/target/`、`.flatpak-builder/` 等（已在 `.gitignore`）。
-- 发版 tag 与 `package.json` / `src-tauri/tauri.conf.json` / `src-tauri/Cargo.toml` 版本号保持单一事实源，
-  由独立发布流程处理（当前上游 Release 流水线已禁用自动触发）。
+- 版本号单一事实源：`package.json`、`src-tauri/tauri.conf.json`、`src-tauri/Cargo.toml`、`src-tauri/Cargo.lock`（仅 `donutbrowser` 包）与 `CHANGELOG.md` 同步更新，由独立发布流程处理。
 
 ## 5. 构建入口
 
@@ -68,7 +69,7 @@ DonutBrowser 以 GNU Affero General Public License v3.0 发布，二次开发与
 ```bash
 pnpm install            # 安装前端依赖（pnpm workspace）
 pnpm build              # 前端产物 dist/（vite）
-pnpm tauri build        # 完整桌面安装包（Windows: NSIS）
+pnpm tauri build        # 完整桌面安装包（Windows: NSIS，产物 Donut_<version>_x64-setup.exe）
 cd src-tauri && cargo build   # 仅编译 Rust 后端
 ```
 
@@ -76,6 +77,7 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
   Rust stable、Tauri CLI 2.12.x（`@tauri-apps/cli` 由 pnpm 提供，无需全局安装）。
 - Windows 需要 MSVC 工具链（`stable-x86_64-pc-windows-msvc`）与 WebView2 Runtime；
   安装包目标由 `src-tauri/tauri.conf.json` 的 `bundle.targets` 决定（Windows 为 `nsis`）。
+- 本机可通过 `/e/tools/xwin-env.sh` 注入 MSVC 交叉环境；详见 `BUILD.md`。
 
 ## 6. 已禁用自动触发的上游发布流水线
 
@@ -101,18 +103,20 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 
 > 注意：fork 仓库默认不运行 workflow；若在 GitHub 上手动启用 Actions，请先确认上述禁用未被撤销。
 
-## 7. 社区/自托管能力模式（entitlement 门控）
+## 7. 社区/自托管能力模式（当前状态）
 
 本 fork 构建默认启用**社区模式**（`settings.json` → `community_mode`，默认 `true`）：未登录/无云状态不再把
 本地已实现的能力锁在官方云套餐后面，同时**不伪造任何官方云鉴权**。
 
 - 单一入口：后端 `cloud_auth.rs::entitlements()` / 前端 `src/lib/entitlements.ts::getEntitlements()`。
   已登录时服务端下发的 entitlements 永远原样生效（社区模式不修改、不增补）；只有未登录安装拿到社区能力集。
-- 放开（本地实现）：本地 REST API / MCP 自动化（`browserAutomation`）与其限流（100 次/小时）。
-- 自托管：资料备份走官方支持自助部署的 `donut-sync/`（配置入口：同步设置 → Self-Hosted，
-  `sync_server_url` + `SYNC_TOKEN`），未登录即可用。
-- 保持关闭（只能官方云）：跨 OS 指纹（Wayfern 引擎凭官方 token 校验）、Cookie Bot、远程会话/远程控制、
-  团队、云端定时任务、agent 及其集成、云代理与设备管理。相关 UI 给出中英文提示（`community.*` i18n 键）。
-- 回退：把 `community_mode` 置 `false` 并重启即逐字节恢复上游门控，无需改代码。
-
-完整门控清单与三分类（本地可解锁 / 可自托管 / 只能官方云）见 [`docs/entitlement-gates.md`](entitlement-gates.md)。
+- 已落地的本地/自托管能力：
+  - 本地 REST API / MCP 自动化与其限流；
+  - 本地 Cookie Bot 宿主（W3）；
+  - 本地 Agent 任务与 Routine 调度（W4）；
+  - 自托管远程控制与会话：`services/{relay-protocol,relay,hostd}`（W5）；
+  - 自托管同步与**本地团队身份/成员/角色/活动/锁**（W6，`donut-sync` `SYNC_AUTH_MODE=local`）；
+  - 社区模式应用更新只查 fpbox GitHub Releases（W7）。
+- 保持关闭（只能由上游/官方云提供或官方 token 校验）：官方跨 OS 指纹（Wayfern 引擎 `planRequired` 校验）、官方云租用主机、官方云代理、官方云备份与官方云账户功能等。完整门控清单见 [`entitlement-gates.md`](entitlement-gates.md)（其中部分"只能官方云"项已在 W3–W6 落地本地/自托管替代，以代码与 `W*-VERIFICATION.md` 为准）。
+- 回退：把 `community_mode` 置 `false` 并重启即恢复上游门控，无需改代码。
+- 启动后台请求审计（W7）：社区模式下应用更新不再访问 `api.donutbrowser.com/api/app-releases` 或上游 GitHub 仓库；Wayfern 版本清单（`donutbrowser.com/wayfern.json`）与下载（`download.wayfern.com`）、GeoIP（GitHub `P3TERX/GeoLite.mmdb`）、DNS 屏蔽列表（`raw.githubusercontent.com/hagezi/...`）与 Chrome 扩展更新（Chrome Web Store）属功能依赖或在用户使用/定时任务时访问，保留并在根目录 `README.md` 已知限制中列明。

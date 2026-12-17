@@ -1,6 +1,23 @@
 # Changelog
 
 
+## Unreleased
+
+### Features
+
+- community mode checks app updates only from the fpbox GitHub Releases (`ojbkxc/fpbox`), leaving Donut's release API and the upstream repository untouched; official mode is unchanged
+- local team UI follow-ups: team lock list, invite management and account password change
+- server: prune team activity on a schedule with `SYNC_ACTIVITY_RETENTION_DAYS` (once at startup and every 24 hours); the manual `prune-activity` command remains
+
+### Bug Fixes
+
+- retry the transient false 412/500 answers from Windows rclone on conditional record creates without masking real conflicts
+
+### Maintenance
+
+- audit startup background network checks in community mode; keep the required Wayfern, GeoIP, DNS blocklist and Chrome Web Store dependencies documented in README
+- rewrite README for fpbox; bring FORK.md and self-hosted design §5.6 up to date
+
 ## v0.38.0 (2026-12-16)
 
 ### Features
