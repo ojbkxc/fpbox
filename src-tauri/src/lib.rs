@@ -282,6 +282,7 @@ mod network_capture;
 mod page_dialog;
 mod tag_manager;
 pub mod team_activity;
+mod team_invites;
 mod team_lock;
 mod team_members;
 pub mod team_roles;
@@ -3711,6 +3712,7 @@ pub fn run_with_builder(
       community_identity::local::local_identity_bootstrap,
       community_identity::local::local_identity_accept_invite,
       community_identity::local::local_identity_refresh,
+      community_identity::local::local_identity_change_password,
       community_identity::local::local_identity_logout,
       community_identity::local::local_identity_test,
       local_agent::llm::get_agent_llm_key_status,
@@ -4051,6 +4053,9 @@ pub fn run_with_builder(
       team_activity::export_team_activity_csv,
       team_members::list_team_members,
       team_members::set_team_member_access,
+      team_invites::list_team_invites,
+      team_invites::create_team_invite,
+      team_invites::cancel_team_invite,
     ]))
     .build(tauri::generate_context!())
     .expect("error while building tauri application")

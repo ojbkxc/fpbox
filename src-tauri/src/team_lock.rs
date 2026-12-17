@@ -622,12 +622,56 @@ pub async fn release_team_lock_if_needed(profile: &crate::profile::BrowserProfil
 
 // --- Tauri commands ---
 
+/// The status codes the local identity service answers for its lock list.
+const LOCAL_LOCK_CODES: crate::cloud_errors::FailureCodes = crate::cloud_errors::FailureCodes {
+  bad_request: "VALIDATION_ERROR",
+  forbidden: "TEAM_ACCESS_FORBIDDEN",
+  not_found: "PROFILE_NOT_FOUND",
+  conflict: "PROFILE_LEASE_HELD",
+};
+
+/// The team's active locks from the local identity service's `GET /v1/locks`.
+/// An expired access token is rotated once inside `local_json`; any failure
+/// leaves the list empty rather than failing the profile table.
+async fn local_team_locks() -> Vec<ProfileLockInfo> {
+  let base = match crate::community_identity::current_route() {
+    Ok(crate::community_identity::TeamRoute::Local { base }) => base,
+    _ => return Vec::new(),
+  };
+  match crate::community_identity::api::local_json::<Vec<ProfileLockInfo>>(
+    &base,
+    reqwest::Method::GET,
+    "/v1/locks",
+    None,
+    LOCAL_LOCK_CODES,
+  )
+  .await
+  {
+    Ok(locks) => locks,
+    Err(error) => {
+      log::warn!(
+        "Local team lock list unavailable code={} status={}",
+        error.code,
+        error.status
+      );
+      Vec::new()
+    }
+  }
+}
+
+fn lock_for_profile(locks: &[ProfileLockInfo], profile_id: &str) -> Option<ProfileLockInfo> {
+  locks
+    .iter()
+    .find(|lock| lock.profile_id == profile_id)
+    .cloned()
+}
+
 #[tauri::command]
 pub async fn get_team_locks() -> Result<Vec<ProfileLockInfo>, String> {
-  // The local identity plane uses the sync lease only; the cloud lock list is
-  // not shown for it (local lock listing is deferred).
+  // A local identity session reads the sync server's lease list; the cloud
+  // lock manager stays disconnected for it.
   if crate::community_identity::logged_in_now() {
-    return Ok(Vec::new());
+    return Ok(local_team_locks().await);
   }
   Ok(PROFILE_LOCK.get_locks().await)
 }
@@ -635,7 +679,8 @@ pub async fn get_team_locks() -> Result<Vec<ProfileLockInfo>, String> {
 #[tauri::command]
 pub async fn get_team_lock_status(profile_id: String) -> Result<Option<ProfileLockInfo>, String> {
   if crate::community_identity::logged_in_now() {
-    return Ok(None);
+    let locks = local_team_locks().await;
+    return Ok(lock_for_profile(&locks, &profile_id));
   }
   Ok(PROFILE_LOCK.get_lock_status(&profile_id).await)
 }
@@ -839,5 +884,34 @@ mod tests {
       let err = lock_conflict_error("p1", holder, None);
       assert_eq!(err, r#"{"code":"PROFILE_LOCKED_ELSEWHERE"}"#);
     }
+  }
+
+  #[test]
+  fn the_local_lock_list_keeps_the_fields_the_table_reads() {
+    // `GET /v1/locks` also carries userId/email/deviceId/deviceName; the
+    // client shape ignores those and keeps the five it renders.
+    let body = r#"[{
+      "profileId": "p1",
+      "lockedBy": "u2",
+      "lockedByEmail": "member@example.com",
+      "lockedAt": "2026-01-01T00:00:00Z",
+      "expiresAt": "2030-01-01T00:00:00Z",
+      "userId": "u2",
+      "email": "member@example.com",
+      "deviceId": "dev-2",
+      "deviceName": "Member desk"
+    }]"#;
+    let locks: Vec<ProfileLockInfo> = serde_json::from_str(body).expect("the local lock shape");
+    assert_eq!(locks.len(), 1);
+    assert_eq!(locks[0].profile_id, "p1");
+    assert_eq!(locks[0].locked_by, "u2");
+    assert_eq!(locks[0].locked_by_email, "member@example.com");
+    assert_eq!(locks[0].locked_at, "2026-01-01T00:00:00Z");
+    assert_eq!(locks[0].expires_at.as_deref(), Some("2030-01-01T00:00:00Z"));
+    assert_eq!(
+      lock_for_profile(&locks, "p1").map(|lock| lock.locked_by),
+      Some("u2".to_string())
+    );
+    assert!(lock_for_profile(&locks, "p2").is_none());
   }
 }

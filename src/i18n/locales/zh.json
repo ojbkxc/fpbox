@@ -3190,7 +3190,8 @@
       "selfHosted": "自托管",
       "teamUsage": "团队用量",
       "teamActivity": "团队活动",
-      "teamAccess": "团队权限"
+      "teamAccess": "团队权限",
+      "teamInvites": "邀请"
     },
     "selfHosted": {
       "title": "自托管同步服务器",
@@ -3251,6 +3252,17 @@
     "localTeam": {
       "title": "本地团队账号",
       "description": "此安装已登录自带的团队服务。"
+    },
+    "localPassword": {
+      "title": "修改密码",
+      "description": "修改密码后，其他设备都会退出登录；本设备会自动重新登录。",
+      "current": "当前密码",
+      "new": "新密码",
+      "confirm": "确认新密码",
+      "submit": "修改密码",
+      "changed": "密码已修改",
+      "minLength": "新密码至少需要 12 个字符。",
+      "mismatch": "两次输入的新密码不一致。"
     }
   },
   "shortcutsPage": {
@@ -5701,5 +5713,25 @@
       "unreachable": "无法连接服务"
     },
     "localBadge": "自托管"
+  },
+  "teamInvites": {
+    "title": "团队邀请",
+    "description": "邀请他人加入此团队。每个邀请自带角色，并在几天后过期。",
+    "email": "邮箱",
+    "emailPlaceholder": "person@example.com",
+    "role": "角色",
+    "create": "创建邀请",
+    "creating": "创建中…",
+    "tokenTitle": "邀请码",
+    "tokenHint": "请把邀请码发给被邀请的人。它只显示这一次。",
+    "copy": "复制邀请码",
+    "empty": "暂无待处理的邀请。",
+    "cancel": "取消",
+    "cancelled": "邀请已取消。",
+    "created": "邀请已创建。",
+    "expires": "{{when}} 过期",
+    "expired": "已过期",
+    "accepted": "已接受",
+    "noPermission": "只有团队所有者和管理员可以管理邀请。"
   }
 }

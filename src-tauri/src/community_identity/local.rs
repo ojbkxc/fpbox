@@ -159,6 +159,15 @@ fn refresh_rejected(code: &str) -> bool {
   )
 }
 
+/// Whether a refusal is about the access token itself, so rotating it once is
+/// worth a retry. A wrong current password is not: it must be shown as-is.
+fn access_refused(error: &str) -> bool {
+  matches!(
+    envelope_code(error).as_deref(),
+    Some("AUTH_INVALID_TOKEN" | "AUTH_REQUIRED")
+  )
+}
+
 /// Decode a JWT payload without verifying the signature. The access token is
 /// checked by the server on every call; the client only reads `exp`, `tv` and
 /// `sid` to schedule a refresh.
@@ -434,6 +443,26 @@ async fn post_json(
   }
 }
 
+/// Change the signed-in account's password. The service hashes it (Argon2), so
+/// it gets the sign-in window; success is an empty 204.
+async fn post_password(base: &str, access_token: &str, body: &Value) -> Result<(), String> {
+  let client = client(LOGIN_TIMEOUT)?;
+  let response = client
+    .post(format!("{base}/v1/auth/password"))
+    .bearer_auth(access_token)
+    .json(body)
+    .send()
+    .await
+    .map_err(|_| crate::backend_error("LOCAL_TEAM_UNREACHABLE"))?;
+  let status = response.status().as_u16();
+  let text = response.text().await.unwrap_or_default();
+  if (200..300).contains(&status) {
+    Ok(())
+  } else {
+    Err(server_error_envelope(status, &text, "AUTH_INVALID_TOKEN"))
+  }
+}
+
 async fn fetch_me(base: &str, access_token: &str) -> Result<(LocalUser, LocalTeam), String> {
   let client = client(ME_TIMEOUT)?;
   let response = client
@@ -508,6 +537,12 @@ fn login_body(email: &str, password: &str, device_name: Option<&str>) -> Value {
     body["deviceName"] = json!(device_name);
   }
   body
+}
+
+fn change_password_body(current_password: &str, new_password: &str) -> Value {
+  // Passwords are taken verbatim: trimming would silently change what the
+  // person typed.
+  json!({ "currentPassword": current_password, "newPassword": new_password })
 }
 
 fn bootstrap_body(
@@ -804,6 +839,74 @@ pub async fn local_identity_refresh() -> Result<LocalIdentityStatus, String> {
   refresh_session_locked().await?;
   drop(guard);
   identity_status().await
+}
+
+/// Change the signed-in account's password. The service revokes every session
+/// of the account and bumps its token version, so this device signs straight
+/// back in with the new password; if that sign-in fails the stale session is
+/// cleared and the error is returned.
+#[tauri::command]
+pub async fn local_identity_change_password(
+  app_handle: tauri::AppHandle,
+  current_password: String,
+  new_password: String,
+) -> Result<LocalIdentityStatus, String> {
+  let guard = SESSION_LOCK.lock().await;
+  let settings = settings_snapshot()?;
+  let base = configured_base(&settings)?;
+  let Some(session) = matching_session(&base) else {
+    return Err(crate::backend_error("LOCAL_TEAM_NOT_LOGGED_IN"));
+  };
+  let body = change_password_body(&current_password, &new_password);
+  if let Err(error) = post_password(&base, &session.access_token, &body).await {
+    if !access_refused(&error) {
+      return Err(error);
+    }
+    let refreshed = refresh_session_locked().await?;
+    post_password(&base, &refreshed.access_token, &body).await?;
+  }
+  let email = session.user.email.clone();
+  let login = login_body(&email, &new_password, None);
+  let reestablished = match post_json(
+    &base,
+    "/v1/auth/login",
+    &login,
+    LOGIN_TIMEOUT,
+    "AUTH_INVALID_CREDENTIALS",
+  )
+  .await
+  {
+    Ok(reply) => establish_session(&base, &reply).await,
+    Err(error) => Err(error),
+  };
+  match reestablished {
+    Ok(next) => {
+      log::info!(
+        "Local identity password changed user_id={}",
+        next.user.user_id
+      );
+      super::restart_sync_for_identity(&app_handle);
+      drop(guard);
+      identity_status().await
+    }
+    Err(error) => {
+      // The password did change, so the old session is dead on the service.
+      let cleared = session::clear();
+      super::clear_health();
+      observe_session(None);
+      super::notify_expired();
+      crate::local_capabilities::notify_changed();
+      super::restart_sync_for_identity(&app_handle);
+      drop(guard);
+      if let Err(clear_error) = cleared {
+        log::warn!(
+          "Local identity session clear failed code={}",
+          envelope_code(&clear_error).unwrap_or_else(|| "UNKNOWN".to_string())
+        );
+      }
+      Err(error)
+    }
+  }
 }
 
 /// Sign out and forget the sealed local session. The server-side revoke is
@@ -1180,5 +1283,27 @@ mod tests {
         "deviceName": "laptop"
       })
     );
+  }
+
+  #[test]
+  fn a_password_change_keeps_both_passwords_exactly_as_typed() {
+    assert_eq!(
+      change_password_body(" old pw ", " new pw "),
+      json!({ "currentPassword": " old pw ", "newPassword": " new pw " })
+    );
+  }
+
+  #[test]
+  fn only_an_access_token_refusal_earns_a_refresh_and_retry() {
+    assert!(access_refused(&crate::backend_error("AUTH_INVALID_TOKEN")));
+    assert!(access_refused(&crate::backend_error("AUTH_REQUIRED")));
+    assert!(!access_refused(&crate::backend_error(
+      "AUTH_INVALID_CREDENTIALS"
+    )));
+    assert!(!access_refused(&crate::backend_error("VALIDATION_ERROR")));
+    assert!(!access_refused(&crate::backend_error(
+      "LOCAL_TEAM_UNREACHABLE"
+    )));
+    assert!(!access_refused("plain text"));
   }
 }

@@ -3190,7 +3190,8 @@
       "selfHosted": "자체 호스팅",
       "teamUsage": "팀 사용량",
       "teamActivity": "팀 활동",
-      "teamAccess": "팀 접근 권한"
+      "teamAccess": "팀 접근 권한",
+      "teamInvites": "초대"
     },
     "selfHosted": {
       "title": "자체 호스팅 동기화 서버",
@@ -3251,6 +3252,17 @@
     "localTeam": {
       "title": "로컬 팀 계정",
       "description": "이 설치는 자체 팀 서비스에 로그인되어 있습니다."
+    },
+    "localPassword": {
+      "title": "비밀번호 변경",
+      "description": "비밀번호를 변경하면 다른 모든 기기에서 로그아웃되며, 이 기기는 자동으로 다시 로그인됩니다.",
+      "current": "현재 비밀번호",
+      "new": "새 비밀번호",
+      "confirm": "새 비밀번호 확인",
+      "submit": "비밀번호 변경",
+      "changed": "비밀번호가 변경되었습니다",
+      "minLength": "새 비밀번호는 12자 이상이어야 합니다.",
+      "mismatch": "새 비밀번호와 확인 입력이 일치하지 않습니다."
     }
   },
   "shortcutsPage": {
@@ -5701,5 +5713,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "셀프 호스트"
+  },
+  "teamInvites": {
+    "title": "팀 초대",
+    "description": "이 팀에 사람을 초대합니다. 각 초대에는 고유한 역할이 있으며 며칠 후 만료됩니다.",
+    "email": "이메일",
+    "emailPlaceholder": "person@example.com",
+    "role": "역할",
+    "create": "초대 만들기",
+    "creating": "만드는 중…",
+    "tokenTitle": "초대 코드",
+    "tokenHint": "이 코드를 초대한 사람에게 공유하세요. 한 번만 표시됩니다.",
+    "copy": "초대 코드 복사",
+    "empty": "대기 중인 초대가 없습니다.",
+    "cancel": "취소",
+    "cancelled": "초대가 취소되었습니다.",
+    "created": "초대가 생성되었습니다.",
+    "expires": "{{when}} 만료",
+    "expired": "만료됨",
+    "accepted": "수락됨",
+    "noPermission": "팀 소유자와 관리자만 초대를 관리할 수 있습니다."
   }
 }

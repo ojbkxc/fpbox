@@ -25,6 +25,7 @@ import {
 import { LoadingButton } from "@/components/loading-button";
 import { TeamAccess } from "@/components/team-access";
 import { TeamActivityLog } from "@/components/team-activity-log";
+import { TeamInvites } from "@/components/team-invites";
 import { TeamUsagePanel } from "@/components/team-usage-panel";
 import {
   AnimatedTabs,
@@ -46,6 +47,7 @@ import {
 } from "@/components/ui/settings-panel";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import {
+  localIdentityChangePassword,
   localIdentityLogout,
   localIdentityRefresh,
   localIdentityTest,
@@ -57,6 +59,7 @@ import {
   activeLocalTeam,
   type LocalIdentityTest,
   localIdentityLoggedIn,
+  localRoleCanManage,
 } from "@/lib/community-identity";
 import {
   canUseCookieBot,
@@ -109,6 +112,11 @@ export function AccountPage({
     "refresh" | "logout" | "test" | null
   >(null);
   const [localTest, setLocalTest] = useState<LocalIdentityTest | null>(null);
+  const [passwordCurrent, setPasswordCurrent] = useState("");
+  const [passwordNew, setPasswordNew] = useState("");
+  const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   // Remote hours are plan truth, so they belong here rather than only next to
   // the controls that spend them. Until this landed, `remote-sessions/quota`
@@ -119,6 +127,8 @@ export function AccountPage({
   const showTeamActivity =
     (isLoggedIn && canViewTeamActivity(user)) ||
     (localLoggedIn && canViewTeamActivity(null, localTeam));
+  const showTeamInvites =
+    localLoggedIn && localRoleCanManage(localUser?.teamRole);
   // A member's own row says "free" because the owner pays. The plan the seat
   // is served under is the one the customer expects to read here, and the
   // billing period slot names the seat instead, since a seat has no period.
@@ -161,10 +171,20 @@ export function AccountPage({
     ) {
       setActiveTab("account");
     }
+    if (!showTeamInvites && activeTab === "team-invites") {
+      setActiveTab("account");
+    }
     if ((isLoggedIn || localLoggedIn) && activeTab === "self-hosted") {
       setActiveTab("account");
     }
-  }, [showTeamUsage, showTeamActivity, isLoggedIn, localLoggedIn, activeTab]);
+  }, [
+    showTeamUsage,
+    showTeamActivity,
+    showTeamInvites,
+    isLoggedIn,
+    localLoggedIn,
+    activeTab,
+  ]);
 
   // Self-hosted server state. Loaded once when the dialog opens and persisted
   // via `save_sync_settings` so the rest of the app picks up the new URL/token
@@ -255,6 +275,31 @@ export function AccountPage({
       showErrorToast(translateBackendError(t, e));
     } finally {
       setLocalBusy(null);
+    }
+  };
+
+  const handleLocalChangePassword = async () => {
+    if (isChangingPassword) return;
+    if (passwordNew.length < 12) {
+      setPasswordError(t("account.localPassword.minLength"));
+      return;
+    }
+    if (passwordNew !== passwordConfirm) {
+      setPasswordError(t("account.localPassword.mismatch"));
+      return;
+    }
+    setIsChangingPassword(true);
+    setPasswordError(null);
+    try {
+      await localIdentityChangePassword(passwordCurrent, passwordNew);
+      setPasswordCurrent("");
+      setPasswordNew("");
+      setPasswordConfirm("");
+      showSuccessToast(t("account.localPassword.changed"));
+    } catch (e) {
+      setPasswordError(translateBackendError(t, e));
+    } finally {
+      setIsChangingPassword(false);
     }
   };
 
@@ -374,6 +419,7 @@ export function AccountPage({
     1 +
     (showTeamUsage ? 1 : 0) +
     (showTeamActivity ? 2 : 0) +
+    (showTeamInvites ? 1 : 0) +
     (isLoggedIn || localLoggedIn ? 0 : 1);
 
   const details: { id: string; label: string; value: ReactNode }[] = [];
@@ -445,6 +491,11 @@ export function AccountPage({
                 {showTeamActivity && (
                   <AnimatedTabsTrigger value="team-access">
                     {t("account.tabs.teamAccess")}
+                  </AnimatedTabsTrigger>
+                )}
+                {showTeamInvites && (
+                  <AnimatedTabsTrigger value="team-invites">
+                    {t("account.tabs.teamInvites")}
                   </AnimatedTabsTrigger>
                 )}
                 {!isLoggedIn && !localLoggedIn && (
@@ -798,6 +849,103 @@ export function AccountPage({
                             })}
                       </p>
                     )}
+
+                    <form
+                      data-slot="account-local-password"
+                      className="flex flex-col gap-2 border-t border-foreground/10 pt-3"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void handleLocalChangePassword();
+                      }}
+                    >
+                      <div>
+                        <p className="text-xs font-medium">
+                          {t("account.localPassword.title")}
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {t("account.localPassword.description")}
+                        </p>
+                      </div>
+                      <div className="grid gap-3 @xl:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="local-password-current"
+                            className={FIELD_LABEL_CLASS}
+                          >
+                            {t("account.localPassword.current")}
+                          </Label>
+                          <Input
+                            id="local-password-current"
+                            data-testid="local-password-current"
+                            type="password"
+                            autoComplete="current-password"
+                            value={passwordCurrent}
+                            onChange={(event) => {
+                              setPasswordCurrent(event.target.value);
+                              setPasswordError(null);
+                            }}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="local-password-new"
+                            className={FIELD_LABEL_CLASS}
+                          >
+                            {t("account.localPassword.new")}
+                          </Label>
+                          <Input
+                            id="local-password-new"
+                            data-testid="local-password-new"
+                            type="password"
+                            autoComplete="new-password"
+                            value={passwordNew}
+                            onChange={(event) => {
+                              setPasswordNew(event.target.value);
+                              setPasswordError(null);
+                            }}
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label
+                            htmlFor="local-password-confirm"
+                            className={FIELD_LABEL_CLASS}
+                          >
+                            {t("account.localPassword.confirm")}
+                          </Label>
+                          <Input
+                            id="local-password-confirm"
+                            data-testid="local-password-confirm"
+                            type="password"
+                            autoComplete="new-password"
+                            value={passwordConfirm}
+                            onChange={(event) => {
+                              setPasswordConfirm(event.target.value);
+                              setPasswordError(null);
+                            }}
+                          />
+                        </div>
+                      </div>
+                      {passwordError && (
+                        <p
+                          data-testid="local-password-error"
+                          className="text-xs text-destructive-text"
+                        >
+                          {passwordError}
+                        </p>
+                      )}
+                      <LoadingButton
+                        type="submit"
+                        size="sm"
+                        isLoading={isChangingPassword}
+                        disabled={
+                          !passwordCurrent || !passwordNew || !passwordConfirm
+                        }
+                        data-testid="local-password-submit"
+                        className="h-8 gap-1.5 self-start rounded-lg text-xs"
+                      >
+                        {t("account.localPassword.submit")}
+                      </LoadingButton>
+                    </form>
                   </SettingsPanel>
                 )}
 
@@ -870,6 +1018,12 @@ export function AccountPage({
               {showTeamActivity && (
                 <AnimatedTabsContent value="team-access" className="mt-4">
                   <TeamAccess actorRole={teamActorRole} />
+                </AnimatedTabsContent>
+              )}
+
+              {showTeamInvites && (
+                <AnimatedTabsContent value="team-invites" className="mt-4">
+                  <TeamInvites actorRole={localUser?.teamRole} />
                 </AnimatedTabsContent>
               )}
 

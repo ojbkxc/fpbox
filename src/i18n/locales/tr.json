@@ -3190,7 +3190,8 @@
       "selfHosted": "Kendi sunucunuz",
       "teamUsage": "Ekip kullanımı",
       "teamActivity": "Ekip etkinliği",
-      "teamAccess": "Ekip erişimi"
+      "teamAccess": "Ekip erişimi",
+      "teamInvites": "Davetler"
     },
     "selfHosted": {
       "title": "Kendi eşitleme sunucunuz",
@@ -3251,6 +3252,17 @@
     "localTeam": {
       "title": "Yerel ekip hesabı",
       "description": "Bu kurulum kendi ekip hizmetine giriş yapmış durumda."
+    },
+    "localPassword": {
+      "title": "Parolayı değiştir",
+      "description": "Parolayı değiştirmek diğer tüm cihazlarda oturumu kapatır; bu cihaz otomatik olarak yeniden oturum açar.",
+      "current": "Mevcut parola",
+      "new": "Yeni parola",
+      "confirm": "Yeni parolayı doğrula",
+      "submit": "Parolayı değiştir",
+      "changed": "Parola değiştirildi",
+      "minLength": "Yeni parola en az 12 karakter olmalıdır.",
+      "mismatch": "Yeni parola ile onayı eşleşmiyor."
     }
   },
   "shortcutsPage": {
@@ -5701,5 +5713,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "Kendi sunucunuzda"
+  },
+  "teamInvites": {
+    "title": "Takım davetleri",
+    "description": "Bu takıma birini davet edin. Her davetin kendi rolü vardır ve birkaç gün sonra sona erer.",
+    "email": "E-posta",
+    "emailPlaceholder": "kisi@example.com",
+    "role": "Rol",
+    "create": "Davet oluştur",
+    "creating": "Oluşturuluyor…",
+    "tokenTitle": "Davet kodu",
+    "tokenHint": "Bu kodu davet ettiğiniz kişiyle paylaşın. Yalnızca bir kez gösterilir.",
+    "copy": "Davet kodunu kopyala",
+    "empty": "Bekleyen davet yok.",
+    "cancel": "İptal",
+    "cancelled": "Davet iptal edildi.",
+    "created": "Davet oluşturuldu.",
+    "expires": "{{when}} tarihinde sona erer",
+    "expired": "süresi doldu",
+    "accepted": "kabul edildi",
+    "noPermission": "Davetleri yalnızca takım sahipleri ve yöneticileri yönetebilir."
   }
 }

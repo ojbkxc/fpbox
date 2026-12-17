@@ -78,8 +78,18 @@ export const commandCoverage = {
       "community_identity::local::local_identity_bootstrap",
       "community_identity::local::local_identity_accept_invite",
       "community_identity::local::local_identity_refresh",
+      "community_identity::local::local_identity_change_password",
       "community_identity::local::local_identity_logout",
       "community_identity::local::local_identity_test",
+    ],
+  },
+  teamInvites: {
+    suite: "entities",
+    level: "integration",
+    commands: [
+      "team_invites::list_team_invites",
+      "team_invites::create_team_invite",
+      "team_invites::cancel_team_invite",
     ],
   },
   profileEntities: {

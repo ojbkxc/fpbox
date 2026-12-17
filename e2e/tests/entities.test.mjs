@@ -3411,8 +3411,16 @@ async function startLocalIdentityService() {
     refreshMode: "ok",
     activityPosts: [],
     lockConflict: true,
+    locks: [],
+    locksStatus: null,
+    lockAuthExpiredOnce: false,
+    invites: [],
+    passwords: {},
+    passwordAuthExpiredOnce: false,
     csv: "at,actorEmail,actorKind,action,targetType,targetId,targetName,detail\n2026-01-01T00:00:00Z,owner@example.com,user,profile.rename,profile,p1,Team Profile,fields\n2026-01-01T00:01:00Z,owner@example.com,user,profile.sync_on,profile,p1,Team Profile,\n",
   };
+  const passwordFor = (email) =>
+    state.passwords[String(email ?? "").toLowerCase()] ?? "correct-horse";
   const jwt = (payload) => {
     const encode = (value) =>
       Buffer.from(JSON.stringify(value)).toString("base64url");
@@ -3492,7 +3500,7 @@ async function startLocalIdentityService() {
       return;
     }
     if (url.pathname === "/v1/auth/login" && request.method === "POST") {
-      if (body?.password !== "correct-horse") {
+      if (body?.password !== passwordFor(body?.email)) {
         answer(401, { code: "AUTH_INVALID_CREDENTIALS", message: "invalid" });
         return;
       }
@@ -3545,6 +3553,39 @@ async function startLocalIdentityService() {
     }
     if (url.pathname === "/v1/auth/logout" && request.method === "POST") {
       state.current = null;
+      response.writeHead(204);
+      response.end();
+      return;
+    }
+    if (url.pathname === "/v1/auth/password" && request.method === "POST") {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (state.passwordAuthExpiredOnce) {
+        state.passwordAuthExpiredOnce = false;
+        answer(401, { code: "AUTH_INVALID_TOKEN", message: "expired" });
+        return;
+      }
+      if (
+        typeof body?.newPassword !== "string" ||
+        body.newPassword.length < 12
+      ) {
+        answer(400, {
+          code: "VALIDATION_ERROR",
+          message: "new password must be at least 12 characters",
+        });
+        return;
+      }
+      if (body?.currentPassword !== passwordFor(actor.email)) {
+        answer(401, { code: "AUTH_INVALID_CREDENTIALS", message: "invalid" });
+        return;
+      }
+      state.passwords[actor.email.toLowerCase()] = body.newPassword;
+      for (const [accessToken, entry] of state.tokens.entries()) {
+        if (entry.email === actor.email) state.tokens.delete(accessToken);
+      }
+      if (state.current?.user?.email === actor.email) state.current = null;
       response.writeHead(204);
       response.end();
       return;
@@ -3634,6 +3675,147 @@ async function startLocalIdentityService() {
         ],
         nextCursor: null,
       });
+      return;
+    }
+    if (url.pathname === "/v1/team/invites" && request.method === "GET") {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (!["owner", "admin"].includes(actor.role)) {
+        answer(403, { code: "TEAM_ACCESS_FORBIDDEN", message: "forbidden" });
+        return;
+      }
+      answer(200, { invites: state.invites });
+      return;
+    }
+    if (url.pathname === "/v1/team/invites" && request.method === "POST") {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (actor.role === "launcher") {
+        answer(403, { code: "TEAM_ROLE_READ_ONLY", message: "read only" });
+        return;
+      }
+      if (actor.role === "member") {
+        answer(403, { code: "TEAM_ACCESS_FORBIDDEN", message: "forbidden" });
+        return;
+      }
+      const role = body?.role;
+      if (!["admin", "member", "launcher"].includes(role)) {
+        answer(400, {
+          code: "VALIDATION_ERROR",
+          message: "role must be admin, member or launcher",
+        });
+        return;
+      }
+      if (actor.role === "admin" && role === "admin") {
+        answer(403, {
+          code: "TEAM_ACCESS_FORBIDDEN",
+          message: "an admin can only invite members and launchers",
+        });
+        return;
+      }
+      if (typeof body?.email !== "string" || !body.email.trim().includes("@")) {
+        answer(400, { code: "VALIDATION_ERROR", message: "invalid email" });
+        return;
+      }
+      if (
+        body?.expiresInDays !== undefined &&
+        body?.expiresInDays !== null &&
+        (!Number.isInteger(body.expiresInDays) ||
+          body.expiresInDays < 1 ||
+          body.expiresInDays > 90)
+      ) {
+        answer(400, {
+          code: "VALIDATION_ERROR",
+          message: "expiresInDays must be a whole number from 1 to 90",
+        });
+        return;
+      }
+      if (body?.groups !== undefined && body?.groups !== null) {
+        const validGroups =
+          Array.isArray(body.groups) &&
+          body.groups.every(
+            (id) => typeof id === "string" && /^[A-Za-z0-9_-]{1,128}$/.test(id),
+          );
+        if (!validGroups) {
+          answer(400, {
+            code: "TEAM_ACCESS_INVALID",
+            message: "invalid groups",
+          });
+          return;
+        }
+      }
+      state.counter += 1;
+      const id = `inv-${state.counter}`;
+      const invite = {
+        id,
+        email: body.email.trim(),
+        role,
+        groupIds: body.groups ?? null,
+        expiresAt: "2030-01-01T00:00:00Z",
+        createdAt: "2026-01-01T00:00:00Z",
+        createdBy: userFor(actor.email, actor.role).id,
+        createdByEmail: actor.email,
+      };
+      state.invites.push(invite);
+      answer(201, { invite, token: `invite-token-${id}` });
+      return;
+    }
+    if (
+      url.pathname.startsWith("/v1/team/invites/") &&
+      request.method === "DELETE"
+    ) {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (actor.role === "launcher") {
+        answer(403, { code: "TEAM_ROLE_READ_ONLY", message: "read only" });
+        return;
+      }
+      if (actor.role === "member") {
+        answer(403, { code: "TEAM_ACCESS_FORBIDDEN", message: "forbidden" });
+        return;
+      }
+      const id = decodeURIComponent(url.pathname.split("/")[4] ?? "");
+      const index = state.invites.findIndex((invite) => invite.id === id);
+      if (index < 0 || state.invites[index].acceptedAt) {
+        answer(404, { code: "INVITE_INVALID", message: "invite not found" });
+        return;
+      }
+      if (actor.role === "admin" && state.invites[index].role === "admin") {
+        answer(403, {
+          code: "TEAM_ACCESS_FORBIDDEN",
+          message: "an admin cannot cancel an admin invite",
+        });
+        return;
+      }
+      state.invites.splice(index, 1);
+      response.writeHead(204);
+      response.end();
+      return;
+    }
+    if (url.pathname === "/v1/locks" && request.method === "GET") {
+      if (!actor) {
+        answer(401, { code: "AUTH_INVALID_TOKEN" });
+        return;
+      }
+      if (state.lockAuthExpiredOnce) {
+        state.lockAuthExpiredOnce = false;
+        answer(401, { code: "AUTH_INVALID_TOKEN", message: "expired" });
+        return;
+      }
+      if (state.locksStatus) {
+        answer(state.locksStatus, {
+          code: "SERVICE_UNAVAILABLE",
+          message: "unavailable",
+        });
+        return;
+      }
+      answer(200, state.locks);
       return;
     }
     if (url.pathname.startsWith("/v1/objects/")) {
@@ -4054,12 +4236,41 @@ test("local team routes, sync credentials and role gates answer from the local i
           `profiles/${profile.id}/`,
         );
         assert.equal(leaseRequest?.body?.force, true);
-        // Local identity lock listing is deferred and stays off the network.
-        assert.deepEqual(await app.invoke("get_team_locks"), []);
+        // The lock list now reads the local service's GET /v1/locks with the
+        // local bearer and maps the server's lease rows.
+        identity.state.locks = [
+          {
+            profileId: profile.id,
+            lockedBy: "u2",
+            lockedByEmail: "member@example.com",
+            lockedAt: "2026-01-01T00:00:00Z",
+            expiresAt: "2030-01-01T00:00:00Z",
+            userId: "u2",
+            email: "member@example.com",
+            deviceId: "dev-2",
+            deviceName: "Member desk",
+          },
+        ];
+        const locks = await app.invoke("get_team_locks");
+        assert.equal(locks.length, 1);
+        assert.equal(locks[0].profileId, profile.id);
+        assert.equal(locks[0].lockedBy, "u2");
+        assert.equal(locks[0].lockedByEmail, "member@example.com");
+        assert.equal(locks[0].lockedAt, "2026-01-01T00:00:00Z");
+        assert.equal(locks[0].expiresAt, "2030-01-01T00:00:00Z");
+        const lockStatus = await app.invoke("get_team_lock_status", {
+          profileId: profile.id,
+        });
+        assert.equal(lockStatus?.lockedBy, "u2");
+        assert.equal(lockStatus?.lockedByEmail, "member@example.com");
         assert.equal(
-          await app.invoke("get_team_lock_status", { profileId: profile.id }),
+          await app.invoke("get_team_lock_status", { profileId: "missing" }),
           null,
         );
+        const locksRequest = identity.state.requests.find(
+          (entry) => entry.path === "/v1/locks" && entry.method === "GET",
+        );
+        assert.equal(locksRequest?.auth, `Bearer ${ownerToken}`);
 
         // The owner can set and remove the team's E2E password.
         await app.invoke("set_e2e_password", { password: "owner-secret-1" });
@@ -4201,6 +4412,403 @@ test("local team routes, sync credentials and role gates answer from the local i
   }
 });
 
+test("local team invites, password changes and lock listing follow the local service", async () => {
+  const identity = await startLocalIdentityService();
+  try {
+    await withApp("entities-local-team-c5", async (app) => {
+      const settings = await app.invoke("get_app_settings");
+      settings.community_services = {
+        ...settings.community_services,
+        team_local: true,
+        auth_url: identity.url,
+      };
+      await app.invoke("save_app_settings", { settings });
+
+      // Selected but signed out: invitations and password changes answer the
+      // local login code without touching the service.
+      assert.match(
+        await app.invokeError("list_team_invites"),
+        /"code":"LOCAL_TEAM_NOT_LOGGED_IN"/,
+      );
+      assert.match(
+        await app.invokeError("create_team_invite", {
+          email: "new@example.com",
+          role: "member",
+          groups: null,
+          expiresInDays: null,
+        }),
+        /"code":"LOCAL_TEAM_NOT_LOGGED_IN"/,
+      );
+      assert.match(
+        await app.invokeError("cancel_team_invite", { inviteId: "inv-1" }),
+        /"code":"LOCAL_TEAM_NOT_LOGGED_IN"/,
+      );
+      assert.match(
+        await app.invokeError("local_identity_change_password", {
+          currentPassword: "correct-horse",
+          newPassword: "replacement-horse",
+        }),
+        /"code":"LOCAL_TEAM_NOT_LOGGED_IN"/,
+      );
+      assert.equal(identity.state.requests.length, 0);
+
+      await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "correct-horse",
+        deviceName: "E2E owner",
+      });
+      const ownerToken = identity.state.current.accessToken;
+
+      // Invitations: the owner lists (empty), creates with groups and expiry,
+      // and cancels.
+      assert.deepEqual(await app.invoke("list_team_invites"), {
+        invites: [],
+      });
+      const listRequest = identity.state.requests.find(
+        (entry) => entry.path === "/v1/team/invites" && entry.method === "GET",
+      );
+      assert.equal(listRequest?.auth, `Bearer ${ownerToken}`);
+
+      const created = await app.invoke("create_team_invite", {
+        email: " new@example.com ",
+        role: "member",
+        groups: ["g1", "g1", "g2"],
+        expiresInDays: 14,
+      });
+      assert.equal(created.invite.email, "new@example.com");
+      assert.equal(created.invite.role, "member");
+      assert.deepEqual(created.invite.groupIds, ["g1", "g2"]);
+      assert.equal(created.token, `invite-token-${created.invite.id}`);
+      const createRequest = identity.state.requests.find(
+        (entry) => entry.path === "/v1/team/invites" && entry.method === "POST",
+      );
+      assert.equal(createRequest?.auth, `Bearer ${ownerToken}`);
+      assert.deepEqual(createRequest?.body, {
+        email: "new@example.com",
+        role: "member",
+        groups: ["g1", "g2"],
+        expiresInDays: 14,
+      });
+
+      const defaulted = await app.invoke("create_team_invite", {
+        email: "second@example.com",
+        role: null,
+        groups: null,
+        expiresInDays: null,
+      });
+      assert.equal(defaulted.invite.role, "member");
+      const defaultedRequest = identity.state.requests
+        .filter(
+          (entry) =>
+            entry.path === "/v1/team/invites" && entry.method === "POST",
+        )
+        .at(-1);
+      assert.deepEqual(defaultedRequest?.body, {
+        email: "second@example.com",
+        role: "member",
+      });
+
+      const adminInvite = await app.invoke("create_team_invite", {
+        email: "admin@example.com",
+        role: "admin",
+        groups: null,
+        expiresInDays: null,
+      });
+      assert.equal(adminInvite.invite.role, "admin");
+
+      // Invalid input is refused before the network.
+      const inviteRequests = () =>
+        identity.state.requests.filter((entry) =>
+          entry.path.startsWith("/v1/team/invites"),
+        ).length;
+      const beforeInvalid = inviteRequests();
+      assert.match(
+        await app.invokeError("create_team_invite", {
+          email: "someone@example.com",
+          role: "owner",
+          groups: null,
+          expiresInDays: null,
+        }),
+        /"code":"VALIDATION_ERROR"/,
+      );
+      assert.match(
+        await app.invokeError("create_team_invite", {
+          email: "someone@example.com",
+          role: "member",
+          groups: ["bad/id"],
+          expiresInDays: null,
+        }),
+        /"code":"TEAM_ACCESS_INVALID"/,
+      );
+      assert.match(
+        await app.invokeError("create_team_invite", {
+          email: "someone@example.com",
+          role: "member",
+          groups: null,
+          expiresInDays: 0,
+        }),
+        /"code":"VALIDATION_ERROR"/,
+      );
+      assert.equal(inviteRequests(), beforeInvalid);
+
+      const listed = await app.invoke("list_team_invites");
+      assert.equal(listed.invites.length, 3);
+
+      await app.invoke("cancel_team_invite", {
+        inviteId: defaulted.invite.id,
+      });
+      const cancelRequest = identity.state.requests.find(
+        (entry) =>
+          entry.method === "DELETE" &&
+          entry.path === `/v1/team/invites/${defaulted.invite.id}`,
+      );
+      assert.equal(cancelRequest?.auth, `Bearer ${ownerToken}`);
+      assert.equal((await app.invoke("list_team_invites")).invites.length, 2);
+
+      assert.match(
+        await app.invokeError("cancel_team_invite", {
+          inviteId: "inv-missing",
+        }),
+        /"code":"INVITE_INVALID"/,
+      );
+      const beforeBadId = inviteRequests();
+      assert.match(
+        await app.invokeError("cancel_team_invite", { inviteId: "bad id!" }),
+        /"code":"INVITE_INVALID"/,
+      );
+      assert.equal(inviteRequests(), beforeBadId);
+
+      // Locks: the list reads GET /v1/locks, rotates once on a 401 and
+      // degrades to an empty list on failure.
+      identity.state.locks = [
+        {
+          profileId: "p-remote",
+          lockedBy: "u2",
+          lockedByEmail: "member@example.com",
+          lockedAt: "2026-01-01T00:00:00Z",
+          expiresAt: "2030-01-01T00:00:00Z",
+          userId: "u2",
+          email: "member@example.com",
+          deviceId: "dev-2",
+          deviceName: "Member desk",
+        },
+      ];
+      const locks = await app.invoke("get_team_locks");
+      assert.equal(locks.length, 1);
+      assert.equal(locks[0].profileId, "p-remote");
+      assert.equal(
+        (await app.invoke("get_team_lock_status", { profileId: "p-remote" }))
+          ?.lockedByEmail,
+        "member@example.com",
+      );
+      assert.equal(
+        await app.invoke("get_team_lock_status", { profileId: "none" }),
+        null,
+      );
+
+      const refreshCount = () =>
+        identity.state.requests.filter(
+          (entry) => entry.path === "/v1/auth/refresh",
+        ).length;
+      const tokenBeforeRetry = identity.state.current.accessToken;
+      const refreshesBeforeRetry = refreshCount();
+      identity.state.lockAuthExpiredOnce = true;
+      const afterRetry = await app.invoke("get_team_locks");
+      assert.equal(afterRetry.length, 1);
+      assert.equal(refreshCount(), refreshesBeforeRetry + 1);
+      assert.notEqual(identity.state.current.accessToken, tokenBeforeRetry);
+      const lastLockGet = identity.state.requests
+        .filter((entry) => entry.path === "/v1/locks" && entry.method === "GET")
+        .at(-1);
+      assert.equal(
+        lastLockGet?.auth,
+        `Bearer ${identity.state.current.accessToken}`,
+      );
+
+      identity.state.locksStatus = 503;
+      assert.deepEqual(await app.invoke("get_team_locks"), []);
+      assert.equal(
+        await app.invoke("get_team_lock_status", { profileId: "p-remote" }),
+        null,
+      );
+      identity.state.locksStatus = null;
+
+      // Password: a wrong current password is shown as-is without a refresh,
+      // a short password is refused by the service, and a good change signs
+      // this device back in while the old token and password stop working.
+      const passwordRequests = () =>
+        identity.state.requests.filter(
+          (entry) => entry.path === "/v1/auth/password",
+        );
+      const refreshesBeforeWrong = refreshCount();
+      const oldToken = identity.state.current.accessToken;
+      assert.match(
+        await app.invokeError("local_identity_change_password", {
+          currentPassword: "wrong-password",
+          newPassword: "a-new-long-password",
+        }),
+        /"code":"AUTH_INVALID_CREDENTIALS"/,
+      );
+      assert.equal(refreshCount(), refreshesBeforeWrong);
+      assert.equal(identity.state.tokens.has(oldToken), true);
+
+      assert.match(
+        await app.invokeError("local_identity_change_password", {
+          currentPassword: "correct-horse",
+          newPassword: "too-short",
+        }),
+        /"code":"VALIDATION_ERROR"/,
+      );
+
+      const changed = await app.invoke("local_identity_change_password", {
+        currentPassword: "correct-horse",
+        newPassword: "brand-new-long-password",
+      });
+      assert.equal(changed.loggedIn, true);
+      assert.equal(changed.user.email, "owner@example.com");
+      assert.equal(identity.state.tokens.has(oldToken), false);
+      const changedRequest = passwordRequests().at(-1);
+      assert.equal(changedRequest?.auth, `Bearer ${oldToken}`);
+      assert.deepEqual(changedRequest?.body, {
+        currentPassword: "correct-horse",
+        newPassword: "brand-new-long-password",
+      });
+
+      // The old password no longer signs in; the new one does.
+      await app.invoke("local_identity_logout");
+      assert.match(
+        await app.invokeError("local_identity_login", {
+          email: "owner@example.com",
+          password: "correct-horse",
+          deviceName: "E2E owner",
+        }),
+        /"code":"AUTH_INVALID_CREDENTIALS"/,
+      );
+      const relogin = await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "brand-new-long-password",
+        deviceName: "E2E owner",
+      });
+      assert.equal(relogin.loggedIn, true);
+
+      // An expired access token on the password route is rotated once and the
+      // change is retried with the fresh bearer.
+      identity.state.passwordAuthExpiredOnce = true;
+      const tokenBeforeExpired = identity.state.current.accessToken;
+      const refreshesBeforeExpired = refreshCount();
+      const passwordPostsBefore = passwordRequests().length;
+      const secondChange = await app.invoke("local_identity_change_password", {
+        currentPassword: "brand-new-long-password",
+        newPassword: "another-long-password",
+      });
+      assert.equal(secondChange.loggedIn, true);
+      assert.equal(refreshCount(), refreshesBeforeExpired + 1);
+      const expiredPosts = passwordRequests().slice(passwordPostsBefore);
+      assert.equal(expiredPosts.length, 2);
+      assert.equal(expiredPosts[0]?.auth, `Bearer ${tokenBeforeExpired}`);
+      assert.notEqual(expiredPosts[1]?.auth, expiredPosts[0]?.auth);
+      assert.deepEqual(expiredPosts[1]?.body, {
+        currentPassword: "brand-new-long-password",
+        newPassword: "another-long-password",
+      });
+
+      await app.invoke("local_identity_logout");
+      const finalLogin = await app.invoke("local_identity_login", {
+        email: "owner@example.com",
+        password: "another-long-password",
+        deviceName: "E2E owner",
+      });
+      assert.equal(finalLogin.loggedIn, true);
+      await app.invoke("local_identity_logout");
+
+      // Admin: reads and cancels invites, cannot invite or cancel an admin.
+      const adminStatus = await app.invoke("local_identity_login", {
+        email: "admin@example.com",
+        password: "correct-horse",
+        deviceName: "E2E admin",
+      });
+      assert.equal(adminStatus.user.teamRole, "admin");
+      const adminInvites = await app.invoke("list_team_invites");
+      assert.equal(adminInvites.invites.length, 2);
+      assert.match(
+        await app.invokeError("create_team_invite", {
+          email: "another-admin@example.com",
+          role: "admin",
+          groups: null,
+          expiresInDays: null,
+        }),
+        /"code":"TEAM_ACCESS_FORBIDDEN"/,
+      );
+      const adminNew = await app.invoke("create_team_invite", {
+        email: "launcher2@example.com",
+        role: "launcher",
+        groups: null,
+        expiresInDays: null,
+      });
+      assert.equal(adminNew.invite.role, "launcher");
+      assert.match(
+        await app.invokeError("cancel_team_invite", {
+          inviteId: adminInvite.invite.id,
+        }),
+        /"code":"TEAM_ACCESS_FORBIDDEN"/,
+      );
+      await app.invoke("cancel_team_invite", { inviteId: adminNew.invite.id });
+      await app.invoke("local_identity_logout");
+
+      // Member: no invitations at all.
+      const memberStatus = await app.invoke("local_identity_login", {
+        email: "member@example.com",
+        password: "correct-horse",
+        deviceName: "E2E member",
+      });
+      assert.equal(memberStatus.user.teamRole, "member");
+      assert.match(
+        await app.invokeError("list_team_invites"),
+        /"code":"TEAM_ACCESS_FORBIDDEN"/,
+      );
+      assert.match(
+        await app.invokeError("create_team_invite", {
+          email: "x@example.com",
+          role: "member",
+          groups: null,
+          expiresInDays: null,
+        }),
+        /"code":"TEAM_ACCESS_FORBIDDEN"/,
+      );
+      await app.invoke("local_identity_logout");
+
+      // Launcher: listings forbidden, writes read-only.
+      const launcherStatus = await app.invoke("local_identity_login", {
+        email: "launcher@example.com",
+        password: "correct-horse",
+        deviceName: "E2E launcher",
+      });
+      assert.equal(launcherStatus.user.teamRole, "launcher");
+      assert.match(
+        await app.invokeError("list_team_invites"),
+        /"code":"TEAM_ACCESS_FORBIDDEN"/,
+      );
+      assert.match(
+        await app.invokeError("create_team_invite", {
+          email: "x@example.com",
+          role: "member",
+          groups: null,
+          expiresInDays: null,
+        }),
+        /"code":"TEAM_ROLE_READ_ONLY"/,
+      );
+      assert.match(
+        await app.invokeError("cancel_team_invite", {
+          inviteId: adminInvite.invite.id,
+        }),
+        /"code":"TEAM_ROLE_READ_ONLY"/,
+      );
+    });
+  } finally {
+    await identity.close();
+  }
+});
+
 test("community mode off keeps the official route and leaves the local identity service untouched", async () => {
   const identity = await startLocalIdentityService();
   try {
@@ -4247,7 +4855,34 @@ test("community mode off keeps the official route and leaves the local identity 
           await app.invokeError("list_team_members"),
           /"code":"TEAM_ACCESS_FORBIDDEN"/,
         );
-
+        // Invitations and local password changes belong to the local identity
+        // plane only; with community mode off they refuse without a request.
+        assert.match(
+          await app.invokeError("list_team_invites"),
+          /"code":"LOCAL_TEAM_NOT_CONFIGURED"/,
+        );
+        assert.match(
+          await app.invokeError("create_team_invite", {
+            email: "new@example.com",
+            role: "member",
+            groups: null,
+            expiresInDays: null,
+          }),
+          /"code":"LOCAL_TEAM_NOT_CONFIGURED"/,
+        );
+        assert.match(
+          await app.invokeError("cancel_team_invite", {
+            inviteId: "inv-1",
+          }),
+          /"code":"LOCAL_TEAM_NOT_CONFIGURED"/,
+        );
+        assert.match(
+          await app.invokeError("local_identity_change_password", {
+            currentPassword: "correct-horse",
+            newPassword: "a-new-long-password",
+          }),
+          /"code":"LOCAL_TEAM_NOT_CONFIGURED"/,
+        );
         // The shared-token sync server still configures the signed-out
         // install the way it always did.
         const saved = await app.invoke("save_sync_settings", {

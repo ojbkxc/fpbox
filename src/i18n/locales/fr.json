@@ -3210,7 +3210,8 @@
       "selfHosted": "Auto-hébergé",
       "teamUsage": "Utilisation de l'équipe",
       "teamActivity": "Activité de l’équipe",
-      "teamAccess": "Accès de l’équipe"
+      "teamAccess": "Accès de l’équipe",
+      "teamInvites": "Invitations"
     },
     "selfHosted": {
       "title": "Serveur de synchronisation auto-hébergé",
@@ -3271,6 +3272,17 @@
     "localTeam": {
       "title": "Compte d'équipe local",
       "description": "Cette installation est connectée à son propre service d'équipe."
+    },
+    "localPassword": {
+      "title": "Changer le mot de passe",
+      "description": "Changer le mot de passe déconnecte tous les autres appareils ; celui-ci se reconnecte automatiquement.",
+      "current": "Mot de passe actuel",
+      "new": "Nouveau mot de passe",
+      "confirm": "Confirmer le nouveau mot de passe",
+      "submit": "Changer le mot de passe",
+      "changed": "Mot de passe modifié",
+      "minLength": "Le nouveau mot de passe doit contenir au moins 12 caractères.",
+      "mismatch": "Le nouveau mot de passe et sa confirmation ne correspondent pas."
     }
   },
   "shortcutsPage": {
@@ -5757,5 +5769,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "Auto-hébergé"
+  },
+  "teamInvites": {
+    "title": "Invitations d'équipe",
+    "description": "Invitez quelqu'un à rejoindre cette équipe. Chaque invitation porte son propre rôle et expire après quelques jours.",
+    "email": "E-mail",
+    "emailPlaceholder": "personne@example.com",
+    "role": "Rôle",
+    "create": "Créer l'invitation",
+    "creating": "Création…",
+    "tokenTitle": "Code d'invitation",
+    "tokenHint": "Partagez ce code avec la personne invitée. Il n'est affiché qu'une fois.",
+    "copy": "Copier le code d'invitation",
+    "empty": "Aucune invitation en attente.",
+    "cancel": "Annuler",
+    "cancelled": "Invitation annulée.",
+    "created": "Invitation créée.",
+    "expires": "expire le {{when}}",
+    "expired": "expirée",
+    "accepted": "acceptée",
+    "noPermission": "Seuls les propriétaires et administrateurs de l'équipe peuvent gérer les invitations."
   }
 }

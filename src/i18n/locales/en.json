@@ -3190,7 +3190,8 @@
       "selfHosted": "Self-hosted",
       "teamUsage": "Team usage",
       "teamActivity": "Team activity",
-      "teamAccess": "Team access"
+      "teamAccess": "Team access",
+      "teamInvites": "Invitations"
     },
     "selfHosted": {
       "title": "Self-hosted sync server",
@@ -3251,6 +3252,17 @@
     "localTeam": {
       "title": "Local team account",
       "description": "This install is signed in to its own team service."
+    },
+    "localPassword": {
+      "title": "Change password",
+      "description": "Changing your password signs out every other device; this device signs back in automatically.",
+      "current": "Current password",
+      "new": "New password",
+      "confirm": "Confirm new password",
+      "submit": "Change password",
+      "changed": "Password changed",
+      "minLength": "The new password must be at least 12 characters.",
+      "mismatch": "The new password and its confirmation do not match."
     }
   },
   "shortcutsPage": {
@@ -5701,5 +5713,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "Self-hosted"
+  },
+  "teamInvites": {
+    "title": "Team invitations",
+    "description": "Invite someone to this team. Each invite carries its own role and expires after a few days.",
+    "email": "Email",
+    "emailPlaceholder": "person@example.com",
+    "role": "Role",
+    "create": "Create invite",
+    "creating": "Creating…",
+    "tokenTitle": "Invite code",
+    "tokenHint": "Share this code with the person you invited. It is shown only once.",
+    "copy": "Copy invite code",
+    "empty": "No pending invitations.",
+    "cancel": "Cancel",
+    "cancelled": "Invitation cancelled.",
+    "created": "Invitation created.",
+    "expires": "expires {{when}}",
+    "expired": "expired",
+    "accepted": "accepted",
+    "noPermission": "Only team owners and admins can manage invitations."
   }
 }

@@ -43,7 +43,7 @@ fn is_group_id(id: &str) -> bool {
 }
 
 /// The access to send: `None` is every group; a list is deduplicated, in order.
-fn checked_groups(groups: Option<Vec<String>>) -> Result<Option<Vec<String>>, String> {
+pub(crate) fn checked_groups(groups: Option<Vec<String>>) -> Result<Option<Vec<String>>, String> {
   let Some(groups) = groups else {
     return Ok(None);
   };

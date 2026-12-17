@@ -3190,7 +3190,8 @@
       "selfHosted": "Selbst gehostet",
       "teamUsage": "Team-Nutzung",
       "teamActivity": "Teamaktivität",
-      "teamAccess": "Teamzugriff"
+      "teamAccess": "Teamzugriff",
+      "teamInvites": "Einladungen"
     },
     "selfHosted": {
       "title": "Selbst gehosteter Sync-Server",
@@ -3251,6 +3252,17 @@
     "localTeam": {
       "title": "Lokales Teamkonto",
       "description": "Diese Installation ist bei ihrem eigenen Teamdienst angemeldet."
+    },
+    "localPassword": {
+      "title": "Passwort ändern",
+      "description": "Nach einer Passwortänderung werden alle anderen Geräte abgemeldet; dieses Gerät meldet sich automatisch wieder an.",
+      "current": "Aktuelles Passwort",
+      "new": "Neues Passwort",
+      "confirm": "Neues Passwort bestätigen",
+      "submit": "Passwort ändern",
+      "changed": "Passwort geändert",
+      "minLength": "Das neue Passwort muss mindestens 12 Zeichen lang sein.",
+      "mismatch": "Die beiden neuen Passwörter stimmen nicht überein."
     }
   },
   "shortcutsPage": {
@@ -5701,5 +5713,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "Selbst gehostet"
+  },
+  "teamInvites": {
+    "title": "Teameinladungen",
+    "description": "Lade jemanden in dieses Team ein. Jede Einladung trägt eine eigene Rolle und läuft nach einigen Tagen ab.",
+    "email": "E-Mail",
+    "emailPlaceholder": "person@example.com",
+    "role": "Rolle",
+    "create": "Einladung erstellen",
+    "creating": "Wird erstellt…",
+    "tokenTitle": "Einladungscode",
+    "tokenHint": "Gib diesen Code an die eingeladene Person weiter. Er wird nur einmal angezeigt.",
+    "copy": "Einladungscode kopieren",
+    "empty": "Keine offenen Einladungen.",
+    "cancel": "Abbrechen",
+    "cancelled": "Einladung abgebrochen.",
+    "created": "Einladung erstellt.",
+    "expires": "läuft ab am {{when}}",
+    "expired": "abgelaufen",
+    "accepted": "angenommen",
+    "noPermission": "Nur Team-Owner und Admins können Einladungen verwalten."
   }
 }

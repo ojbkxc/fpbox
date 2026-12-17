@@ -159,6 +159,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useBrowserState } from "@/hooks/use-browser-state";
 import { useCloudAuth } from "@/hooks/use-cloud-auth";
+import { useCommunityIdentity } from "@/hooks/use-community-identity";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
 import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
@@ -182,6 +183,7 @@ import {
   isCrossOsProfile,
 } from "@/lib/browser-utils";
 import { type CoachAnchorId, tipAnchor } from "@/lib/coach-mark";
+import { localIdentityLoggedIn } from "@/lib/community-identity";
 import {
   type CookieBotSchedule,
   cancelCookieBotRun,
@@ -2487,7 +2489,16 @@ export function ProfilesDataTable({
   const { storedProxies } = useProxyEvents();
   const { vpnConfigs } = useVpnEvents();
   const { user } = useCloudAuth();
-  const { isProfileLocked, getLockInfo } = useTeamLocks(user?.id);
+  const localIdentity = useCommunityIdentity();
+  // A local team member's own lease must not grey out their own profiles; the
+  // cloud account id wins when one is signed in, since the local plane is
+  // dormant then.
+  const lockUserId =
+    user?.id ??
+    (localIdentityLoggedIn(localIdentity)
+      ? localIdentity.user?.userId
+      : undefined);
+  const { isProfileLocked, getLockInfo } = useTeamLocks(lockUserId);
   // Which profiles cannot be opened on this computer, and why. Event-driven and
   // read from the backend's own gate, so the button state and the refusal the
   // backend would give can never disagree.

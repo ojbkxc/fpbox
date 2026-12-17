@@ -3210,7 +3210,8 @@
       "selfHosted": "Auto-hospedado",
       "teamUsage": "Uso da equipe",
       "teamActivity": "Atividade da equipe",
-      "teamAccess": "Acesso da equipe"
+      "teamAccess": "Acesso da equipe",
+      "teamInvites": "Convites"
     },
     "selfHosted": {
       "title": "Servidor de sincronização auto-hospedado",
@@ -3271,6 +3272,17 @@
     "localTeam": {
       "title": "Conta de equipa local",
       "description": "Esta instalação tem sessão iniciada no seu próprio serviço de equipa."
+    },
+    "localPassword": {
+      "title": "Alterar senha",
+      "description": "Alterar a senha encerra a sessão em todos os outros dispositivos; este dispositivo entra novamente automaticamente.",
+      "current": "Senha atual",
+      "new": "Nova senha",
+      "confirm": "Confirmar nova senha",
+      "submit": "Alterar senha",
+      "changed": "Senha alterada",
+      "minLength": "A nova senha deve ter pelo menos 12 caracteres.",
+      "mismatch": "A nova senha e a confirmação não coincidem."
     }
   },
   "shortcutsPage": {
@@ -5757,5 +5769,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "Auto-hospedado"
+  },
+  "teamInvites": {
+    "title": "Convites da equipe",
+    "description": "Convide alguém para esta equipe. Cada convite tem seu próprio papel e expira após alguns dias.",
+    "email": "E-mail",
+    "emailPlaceholder": "pessoa@example.com",
+    "role": "Papel",
+    "create": "Criar convite",
+    "creating": "Criando…",
+    "tokenTitle": "Código de convite",
+    "tokenHint": "Compartilhe este código com a pessoa convidada. Ele é exibido apenas uma vez.",
+    "copy": "Copiar código de convite",
+    "empty": "Nenhum convite pendente.",
+    "cancel": "Cancelar",
+    "cancelled": "Convite cancelado.",
+    "created": "Convite criado.",
+    "expires": "expira em {{when}}",
+    "expired": "expirado",
+    "accepted": "aceito",
+    "noPermission": "Apenas proprietários e administradores da equipe podem gerenciar convites."
   }
 }

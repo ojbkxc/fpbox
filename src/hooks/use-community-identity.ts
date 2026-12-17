@@ -143,6 +143,23 @@ export async function localIdentityRefresh(): Promise<LocalIdentityStatus> {
   return status;
 }
 
+/**
+ * Change the signed-in account's password. The service revokes every session
+ * of the account, so the backend signs this device back in with the new
+ * password before it answers.
+ */
+export async function localIdentityChangePassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<LocalIdentityStatus> {
+  const status = await invoke<LocalIdentityStatus>(
+    "local_identity_change_password",
+    { currentPassword, newPassword },
+  );
+  setLocalIdentityStatus(status);
+  return status;
+}
+
 /** Sign out and forget the sealed local session. */
 export async function localIdentityLogout(): Promise<LocalIdentityStatus> {
   const status = await invoke<LocalIdentityStatus>("local_identity_logout");

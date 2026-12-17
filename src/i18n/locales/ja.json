@@ -3190,7 +3190,8 @@
       "selfHosted": "セルフホスト",
       "teamUsage": "チームの使用状況",
       "teamActivity": "チームのアクティビティ",
-      "teamAccess": "チームのアクセス"
+      "teamAccess": "チームのアクセス",
+      "teamInvites": "招待"
     },
     "selfHosted": {
       "title": "セルフホスト同期サーバー",
@@ -3251,6 +3252,17 @@
     "localTeam": {
       "title": "ローカルチームアカウント",
       "description": "このインストールは独自のチームサービスにサインインしています。"
+    },
+    "localPassword": {
+      "title": "パスワードを変更",
+      "description": "パスワードを変更すると他のすべてのデバイスからサインアウトされます。このデバイスは自動的に再サインインします。",
+      "current": "現在のパスワード",
+      "new": "新しいパスワード",
+      "confirm": "新しいパスワード（確認）",
+      "submit": "パスワードを変更",
+      "changed": "パスワードを変更しました",
+      "minLength": "新しいパスワードは12文字以上にしてください。",
+      "mismatch": "新しいパスワードと確認用の入力が一致しません。"
     }
   },
   "shortcutsPage": {
@@ -5701,5 +5713,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "セルフホスト"
+  },
+  "teamInvites": {
+    "title": "チームの招待",
+    "description": "このチームに人を招待します。各招待には独自のロールがあり、数日後に期限切れになります。",
+    "email": "メールアドレス",
+    "emailPlaceholder": "person@example.com",
+    "role": "ロール",
+    "create": "招待を作成",
+    "creating": "作成中…",
+    "tokenTitle": "招待コード",
+    "tokenHint": "このコードを招待した相手に共有してください。表示は一度きりです。",
+    "copy": "招待コードをコピー",
+    "empty": "保留中の招待はありません。",
+    "cancel": "キャンセル",
+    "cancelled": "招待をキャンセルしました。",
+    "created": "招待を作成しました。",
+    "expires": "{{when}} に期限切れ",
+    "expired": "期限切れ",
+    "accepted": "承認済み",
+    "noPermission": "招待を管理できるのはチームのオーナーと管理者のみです。"
   }
 }

@@ -213,6 +213,19 @@ pub async fn local_json<T: DeserializeOwned>(
   })
 }
 
+/// `local_json` for an answer that carries no body (a 204 delete).
+pub async fn local_empty(
+  base: &str,
+  method: reqwest::Method,
+  path: &str,
+  body: Option<Value>,
+  codes: FailureCodes,
+) -> Result<(), BackendFailure> {
+  local_bytes(base, method, path, body, codes)
+    .await
+    .map(|_| ())
+}
+
 /// `local_json` for an answer that is text (a CSV file), not JSON.
 pub async fn local_text(
   base: &str,

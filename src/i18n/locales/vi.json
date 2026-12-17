@@ -3190,7 +3190,8 @@
       "selfHosted": "Tự lưu trữ",
       "teamUsage": "Mức dùng của nhóm",
       "teamActivity": "Hoạt động của nhóm",
-      "teamAccess": "Quyền truy cập của nhóm"
+      "teamAccess": "Quyền truy cập của nhóm",
+      "teamInvites": "Lời mời"
     },
     "selfHosted": {
       "title": "Máy chủ đồng bộ tự lưu trữ",
@@ -3251,6 +3252,17 @@
     "localTeam": {
       "title": "Tài khoản nhóm cục bộ",
       "description": "Bản cài này đã đăng nhập vào dịch vụ nhóm của riêng nó."
+    },
+    "localPassword": {
+      "title": "Đổi mật khẩu",
+      "description": "Đổi mật khẩu sẽ đăng xuất mọi thiết bị khác; thiết bị này sẽ tự động đăng nhập lại.",
+      "current": "Mật khẩu hiện tại",
+      "new": "Mật khẩu mới",
+      "confirm": "Xác nhận mật khẩu mới",
+      "submit": "Đổi mật khẩu",
+      "changed": "Đã đổi mật khẩu",
+      "minLength": "Mật khẩu mới phải có ít nhất 12 ký tự.",
+      "mismatch": "Mật khẩu mới và phần xác nhận không khớp."
     }
   },
   "shortcutsPage": {
@@ -5701,5 +5713,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "Tự lưu trữ"
+  },
+  "teamInvites": {
+    "title": "Lời mời nhóm",
+    "description": "Mời ai đó vào nhóm này. Mỗi lời mời có vai trò riêng và hết hạn sau vài ngày.",
+    "email": "Email",
+    "emailPlaceholder": "person@example.com",
+    "role": "Vai trò",
+    "create": "Tạo lời mời",
+    "creating": "Đang tạo…",
+    "tokenTitle": "Mã mời",
+    "tokenHint": "Chia sẻ mã này với người được mời. Mã chỉ hiển thị một lần.",
+    "copy": "Sao chép mã mời",
+    "empty": "Không có lời mời đang chờ.",
+    "cancel": "Hủy",
+    "cancelled": "Đã hủy lời mời.",
+    "created": "Đã tạo lời mời.",
+    "expires": "hết hạn {{when}}",
+    "expired": "đã hết hạn",
+    "accepted": "đã chấp nhận",
+    "noPermission": "Chỉ chủ nhóm và quản trị viên mới có thể quản lý lời mời."
   }
 }

@@ -16,6 +16,9 @@ export function useTeamLocks(currentUserId?: string) {
   }, []);
 
   useEffect(() => {
+    // A changed signed-in identity re-reads the list: a local member's id is
+    // what lets `isProfileLocked` ignore their own lock.
+    void currentUserId;
     void fetchLocks();
 
     const unlistenChanged = listen<{
@@ -28,7 +31,7 @@ export function useTeamLocks(currentUserId?: string) {
         fn();
       });
     };
-  }, [fetchLocks]);
+  }, [fetchLocks, currentUserId]);
 
   const isProfileLocked = useCallback(
     (profileId: string): boolean => {

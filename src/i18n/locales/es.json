@@ -3210,7 +3210,8 @@
       "selfHosted": "Autoalojado",
       "teamUsage": "Uso del equipo",
       "teamActivity": "Actividad del equipo",
-      "teamAccess": "Acceso del equipo"
+      "teamAccess": "Acceso del equipo",
+      "teamInvites": "Invitaciones"
     },
     "selfHosted": {
       "title": "Servidor de sincronización autoalojado",
@@ -3271,6 +3272,17 @@
     "localTeam": {
       "title": "Cuenta de equipo local",
       "description": "Esta instalación tiene iniciada sesión en su propio servicio de equipo."
+    },
+    "localPassword": {
+      "title": "Cambiar contraseña",
+      "description": "Al cambiar la contraseña se cierra la sesión en los demás dispositivos; este volverá a iniciar sesión automáticamente.",
+      "current": "Contraseña actual",
+      "new": "Nueva contraseña",
+      "confirm": "Confirmar nueva contraseña",
+      "submit": "Cambiar contraseña",
+      "changed": "Contraseña cambiada",
+      "minLength": "La nueva contraseña debe tener al menos 12 caracteres.",
+      "mismatch": "La nueva contraseña y su confirmación no coinciden."
     }
   },
   "shortcutsPage": {
@@ -5757,5 +5769,25 @@
       "unreachable": "The service cannot be reached"
     },
     "localBadge": "Autoalojado"
+  },
+  "teamInvites": {
+    "title": "Invitaciones del equipo",
+    "description": "Invita a alguien a este equipo. Cada invitación lleva su propio rol y caduca al cabo de unos días.",
+    "email": "Correo electrónico",
+    "emailPlaceholder": "persona@example.com",
+    "role": "Rol",
+    "create": "Crear invitación",
+    "creating": "Creando…",
+    "tokenTitle": "Código de invitación",
+    "tokenHint": "Comparte este código con la persona invitada. Solo se muestra una vez.",
+    "copy": "Copiar código de invitación",
+    "empty": "No hay invitaciones pendientes.",
+    "cancel": "Cancelar",
+    "cancelled": "Invitación cancelada.",
+    "created": "Invitación creada.",
+    "expires": "caduca {{when}}",
+    "expired": "caducada",
+    "accepted": "aceptada",
+    "noPermission": "Solo los propietarios y administradores del equipo pueden gestionar invitaciones."
   }
 }
