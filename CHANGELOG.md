@@ -1,7 +1,7 @@
 # Changelog
 
 
-## Unreleased
+## v0.38.1 (2026-12-21)
 
 ### Features
 
