@@ -29,6 +29,7 @@ import {
   LuRotateCcw,
   LuSearch,
   LuTrash2,
+  LuType,
   LuVolume2,
   LuWrench,
   LuX,
@@ -59,6 +60,7 @@ import {
   ThemePresetGallery,
 } from "@/components/settings/theme-settings";
 import { useAutosavedSettings } from "@/components/settings/use-autosaved-settings";
+import { WayfernFontPacksSettings } from "@/components/settings/wayfern-font-packs";
 import { useTheme } from "@/components/theme-provider";
 import { AnimatedDisclosureContent } from "@/components/ui/animated-disclosure";
 import { AnimatedSwitch } from "@/components/ui/animated-switch";
@@ -202,6 +204,12 @@ const SECTIONS: Array<{
     title: "settings.community.title",
     icon: <LuBoxes />,
     search: ["settings.community", "community.services"],
+  },
+  {
+    id: "wayfern",
+    title: "settings.wayfern.title",
+    icon: <LuType />,
+    search: ["settings.wayfern"],
   },
   {
     id: "advanced",
@@ -1170,6 +1178,10 @@ export function SettingsDialog({
                     onHasPasswordChange={setHasE2ePassword}
                   />
                 </div>
+              </SettingsSection>
+
+              <SettingsSection {...sectionProps("wayfern")}>
+                <WayfernFontPacksSettings />
               </SettingsSection>
 
               <SettingsSection {...sectionProps("advanced")}>

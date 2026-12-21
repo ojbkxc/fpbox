@@ -301,6 +301,68 @@
     },
     "network": {
       "title": "Réseau"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Packs de polices Wayfern",
+      "engineDescription": "Les packs de polices permettent à Wayfern de dessiner le texte correctement. Ils sont installés avec le moteur Wayfern.",
+      "versionLabel": "Version du moteur",
+      "notInstalled": "Wayfern n'est pas installé",
+      "notInstalledDescription": "Les packs de polices sont fournis avec le moteur Wayfern. Téléchargez un navigateur Wayfern pour les installer.",
+      "mode": {
+        "full": "Complet",
+        "slim": "Allégé",
+        "unknown": "Inconnu"
+      },
+      "loading": "Lecture des packs de polices…",
+      "retry": "Réessayer",
+      "refresh": "Actualiser",
+      "loadError": "Impossible de lire les packs de polices Wayfern.",
+      "storageLabel": "Utilisation du disque",
+      "total": "Installé",
+      "required": "Requis",
+      "reclaimable": "Récupérable",
+      "packsTitle": "Packs de polices",
+      "packsDescription": "Chaque pack sert un système d'exploitation. Les packs requis par cet ordinateur ou utilisés par un profil sont conservés.",
+      "packs": {
+        "host": "Cet ordinateur",
+        "inUse": "Utilisé par {{profiles}} profil(s)",
+        "inUseOne": "Utilisé par un profil",
+        "removable": "Peut être supprimé",
+        "missing": "Manquant",
+        "empty": "Aucun dossier de pack de polices trouvé.",
+        "missingNotice": "Des packs de polices requis sont manquants ({{packs}}). Restaurez les packs complets, sinon le navigateur risque d'afficher le texte incorrectement."
+      },
+      "slim": {
+        "label": "Alléger les packs de polices",
+        "description": "Supprime les packs de polices dont cet ordinateur et vos profils n'ont pas besoin et libère de l'espace disque. Les packs requis sont conservés.",
+        "action": "Alléger",
+        "confirmTitle": "Alléger les packs de polices Wayfern ?",
+        "confirmDescription": "Cela supprime les packs de polices dont cet ordinateur et vos profils n'ont pas besoin, libérant environ {{size}}. Les packs requis sont conservés. Vous pourrez restaurer les packs complets plus tard en retéléchargeant Wayfern.",
+        "confirmAction": "Libérer {{size}}",
+        "success": "Packs de polices Wayfern allégés. {{size}} libérés. Les packs requis par cet ordinateur et vos profils ont été conservés.",
+        "already": "Les packs de polices sont déjà allégés.",
+        "nothing": "Il n'y a rien à supprimer.",
+        "blocked": {
+          "unverifiedOsInUse": "L'allègement est indisponible car un profil utilise un pack de polices d'un autre système d'exploitation.",
+          "hostUnverified": "L'allègement n'a pas été vérifié pour ce système d'exploitation.",
+          "wayfernRunning": "Fermez tous les navigateurs Wayfern en cours d'exécution avant d'alléger les packs de polices.",
+          "versionUnverified": "L'allègement n'a pas été vérifié pour cette version de Wayfern.",
+          "unknown": "L'allègement n'est pas disponible pour le moment.",
+          "requiredPackMissing": "Un pack de polices requis est manquant. Restaurez d'abord les packs complets."
+        }
+      },
+      "restore": {
+        "label": "Restaurer les packs de polices complets",
+        "description": "Télécharge à nouveau la version installée de Wayfern pour récupérer tous les packs de polices.",
+        "action": "Restaurer",
+        "confirmTitle": "Restaurer les packs de polices Wayfern complets ?",
+        "confirmDescription": "La version installée de Wayfern sera téléchargée et réinstallée pour récupérer tous les packs de polices.",
+        "confirmAction": "Télécharger et restaurer",
+        "progress": "Nouveau téléchargement de Wayfern… {{percent}}%",
+        "success": "Packs de polices Wayfern complets restaurés.",
+        "notNeeded": "Tous les packs de polices sont installés."
+      }
     }
   },
   "header": {
@@ -3120,7 +3182,12 @@
     "localTeamUnreachable": "Le service d'équipe local est injoignable.",
     "localTeamLogoutRequired": "Déconnectez-vous du compte d'équipe local avant d'enregistrer un jeton de synchronisation partagé.",
     "localTeamNotReady": "Le service d'identité local n'est pas encore prêt.",
-    "feedbackCommunityMode": "Le mode communauté n'envoie aucun commentaire au cloud Donut. Signalez bugs et idées sur la page GitHub Issues de fpbox."
+    "feedbackCommunityMode": "Le mode communauté n'envoie aucun commentaire au cloud Donut. Signalez bugs et idées sur la page GitHub Issues de fpbox.",
+    "wayfernFontPackMissing": "Les packs de polices pour {{os}} sont manquants ({{packs}}). Ouvrez Paramètres → Wayfern pour restaurer les packs complets, ou créez un profil pour le système d'exploitation de cet ordinateur.",
+    "wayfernFontPacksNotInstalled": "Wayfern n'est pas installé, il n'y a donc aucun pack de polices à gérer.",
+    "wayfernFontPacksSlimBlocked": "Les packs de polices Wayfern ne peuvent pas être allégés pour le moment. {{reason}}",
+    "wayfernFontPacksSlimFailed": "Impossible d'alléger les packs de polices Wayfern. {{detail}}",
+    "wayfernFontPacksRestoreFailed": "Impossible de restaurer les packs de polices Wayfern. {{detail}}"
   },
   "rail": {
     "profiles": "Profils",

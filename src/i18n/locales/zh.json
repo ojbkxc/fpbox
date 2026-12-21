@@ -300,6 +300,68 @@
     },
     "network": {
       "title": "网络"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Wayfern 字体包",
+      "engineDescription": "字体包让 Wayfern 正确绘制文字。它们随 Wayfern 引擎一并安装。",
+      "versionLabel": "引擎版本",
+      "notInstalled": "尚未安装 Wayfern",
+      "notInstalledDescription": "字体包随 Wayfern 引擎发布。下载 Wayfern 浏览器后会自动安装。",
+      "mode": {
+        "full": "完整",
+        "slim": "精简",
+        "unknown": "未知"
+      },
+      "loading": "正在读取字体包…",
+      "retry": "重试",
+      "refresh": "刷新",
+      "loadError": "无法读取 Wayfern 字体包。",
+      "storageLabel": "磁盘占用",
+      "total": "已安装",
+      "required": "必需",
+      "reclaimable": "可释放",
+      "packsTitle": "字体包",
+      "packsDescription": "每个字体包对应一个操作系统。本机必需或被 profile 使用的字体包会保留。",
+      "packs": {
+        "host": "本机需要",
+        "inUse": "被 {{profiles}} 个 profile 使用",
+        "inUseOne": "被 profile 使用",
+        "removable": "可精简",
+        "missing": "缺失",
+        "empty": "没有找到字体包目录。",
+        "missingNotice": "必需的字体包缺失（{{packs}}）。请恢复完整字体包，否则浏览器可能显示文字异常。"
+      },
+      "slim": {
+        "label": "精简字体包",
+        "description": "移除本机和现有 profile 不需要的字体包以释放磁盘空间。必需的字体包会保留。",
+        "action": "精简",
+        "confirmTitle": "精简 Wayfern 字体包？",
+        "confirmDescription": "将移除本机和现有 profile 不需要的字体包，预计释放 {{size}}。必需的字体包会保留。之后可重新下载 Wayfern 恢复完整字体包。",
+        "confirmAction": "释放 {{size}}",
+        "success": "已精简 Wayfern 字体包，释放 {{size}}。本机和现有 profile 需要的字体包已保留。",
+        "already": "字体包已是精简状态。",
+        "nothing": "没有可精简的字体包。",
+        "blocked": {
+          "unverifiedOsInUse": "有 profile 使用其他操作系统的字体包，暂时无法精简。",
+          "hostUnverified": "当前操作系统尚未经过精简验证。",
+          "wayfernRunning": "请先关闭所有正在运行的 Wayfern 浏览器，再精简字体包。",
+          "versionUnverified": "当前 Wayfern 版本尚未经过精简验证。",
+          "unknown": "当前无法精简字体包。",
+          "requiredPackMissing": "必需的字体包缺失，请先恢复完整字体包。"
+        }
+      },
+      "restore": {
+        "label": "恢复完整字体包",
+        "description": "重新下载已安装的 Wayfern 版本，恢复全部字体包。",
+        "action": "恢复",
+        "confirmTitle": "恢复完整的 Wayfern 字体包？",
+        "confirmDescription": "将重新下载并安装当前的 Wayfern 版本，以恢复全部字体包。",
+        "confirmAction": "下载并恢复",
+        "progress": "正在重新下载 Wayfern… {{percent}}%",
+        "success": "已恢复完整的 Wayfern 字体包。",
+        "notNeeded": "全部字体包均已安装。"
+      }
     }
   },
   "header": {
@@ -3100,7 +3162,12 @@
     "localTeamUnreachable": "无法连接本地团队服务。",
     "localTeamLogoutRequired": "保存共享同步令牌前，请先退出本地团队账号。",
     "localTeamNotReady": "本地身份服务尚未就绪。",
-    "feedbackCommunityMode": "社区模式不会向 Donut 云端发送反馈。请在 fpbox 的 GitHub Issues 页面报告问题和建议。"
+    "feedbackCommunityMode": "社区模式不会向 Donut 云端发送反馈。请在 fpbox 的 GitHub Issues 页面报告问题和建议。",
+    "wayfernFontPackMissing": "缺少 {{os}} 的字体包（{{packs}}）。请前往 设置 → Wayfern 恢复完整字体包，或改用适合本机操作系统的 profile。",
+    "wayfernFontPacksNotInstalled": "尚未安装 Wayfern，没有可管理的字体包。",
+    "wayfernFontPacksSlimBlocked": "当前无法精简 Wayfern 字体包。{{reason}}",
+    "wayfernFontPacksSlimFailed": "无法精简 Wayfern 字体包。{{detail}}",
+    "wayfernFontPacksRestoreFailed": "无法恢复 Wayfern 字体包。{{detail}}"
   },
   "rail": {
     "profiles": "配置文件",

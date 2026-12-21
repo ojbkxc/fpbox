@@ -300,6 +300,68 @@
     },
     "network": {
       "title": "Mạng"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Gói phông chữ Wayfern",
+      "engineDescription": "Gói phông chữ giúp Wayfern hiển thị văn bản chính xác. Chúng được cài đặt cùng với công cụ Wayfern.",
+      "versionLabel": "Phiên bản công cụ",
+      "notInstalled": "Wayfern chưa được cài đặt",
+      "notInstalledDescription": "Gói phông chữ đi kèm với công cụ Wayfern. Hãy tải một trình duyệt Wayfern để cài đặt chúng.",
+      "mode": {
+        "full": "Đầy đủ",
+        "slim": "Gọn nhẹ",
+        "unknown": "Không rõ"
+      },
+      "loading": "Đang đọc các gói phông chữ…",
+      "retry": "Thử lại",
+      "refresh": "Làm mới",
+      "loadError": "Không thể đọc các gói phông chữ Wayfern.",
+      "storageLabel": "Dung lượng đĩa",
+      "total": "Đã cài đặt",
+      "required": "Bắt buộc",
+      "reclaimable": "Có thể giải phóng",
+      "packsTitle": "Gói phông chữ",
+      "packsDescription": "Mỗi gói phục vụ một hệ điều hành. Những gói máy này cần hoặc được hồ sơ sử dụng sẽ được giữ lại.",
+      "packs": {
+        "host": "Máy này",
+        "inUse": "Đang được {{profiles}} hồ sơ sử dụng",
+        "inUseOne": "Đang được một hồ sơ sử dụng",
+        "removable": "Có thể xóa",
+        "missing": "Thiếu",
+        "empty": "Không tìm thấy thư mục gói phông chữ nào.",
+        "missingNotice": "Thiếu các gói phông chữ bắt buộc ({{packs}}). Hãy khôi phục gói đầy đủ, nếu không trình duyệt có thể hiển thị văn bản không chính xác."
+      },
+      "slim": {
+        "label": "Thu gọn gói phông chữ",
+        "description": "Xóa các gói phông chữ mà máy này và hồ sơ của bạn không cần, giải phóng dung lượng đĩa. Các gói bắt buộc được giữ lại.",
+        "action": "Thu gọn",
+        "confirmTitle": "Thu gọn gói phông chữ Wayfern?",
+        "confirmDescription": "Thao tác này xóa các gói phông chữ mà máy này và hồ sơ của bạn không cần, giải phóng khoảng {{size}}. Các gói bắt buộc được giữ lại. Bạn có thể khôi phục gói đầy đủ sau bằng cách tải lại Wayfern.",
+        "confirmAction": "Giải phóng {{size}}",
+        "success": "Đã thu gọn gói phông chữ Wayfern. Giải phóng {{size}}. Các gói mà máy này và hồ sơ của bạn cần đã được giữ lại.",
+        "already": "Gói phông chữ đã ở trạng thái gọn nhẹ.",
+        "nothing": "Không có gì để xóa.",
+        "blocked": {
+          "unverifiedOsInUse": "Không thể thu gọn vì một hồ sơ đang dùng gói phông chữ của hệ điều hành khác.",
+          "hostUnverified": "Tính năng thu gọn chưa được kiểm chứng cho hệ điều hành này.",
+          "wayfernRunning": "Hãy đóng mọi trình duyệt Wayfern đang chạy trước khi thu gọn gói phông chữ.",
+          "versionUnverified": "Tính năng thu gọn chưa được kiểm chứng cho phiên bản Wayfern này.",
+          "unknown": "Hiện không thể thu gọn.",
+          "requiredPackMissing": "Thiếu gói phông chữ bắt buộc. Hãy khôi phục gói đầy đủ trước."
+        }
+      },
+      "restore": {
+        "label": "Khôi phục gói phông chữ đầy đủ",
+        "description": "Tải lại phiên bản Wayfern đã cài để khôi phục tất cả gói phông chữ.",
+        "action": "Khôi phục",
+        "confirmTitle": "Khôi phục gói phông chữ Wayfern đầy đủ?",
+        "confirmDescription": "Thao tác này tải và cài lại phiên bản Wayfern đã cài để khôi phục tất cả gói phông chữ.",
+        "confirmAction": "Tải và khôi phục",
+        "progress": "Đang tải lại Wayfern… {{percent}}%",
+        "success": "Đã khôi phục gói phông chữ Wayfern đầy đủ.",
+        "notNeeded": "Tất cả gói phông chữ đã được cài đặt."
+      }
     }
   },
   "header": {
@@ -3100,7 +3162,12 @@
     "localTeamUnreachable": "Không thể kết nối dịch vụ nhóm cục bộ.",
     "localTeamLogoutRequired": "Đăng xuất khỏi tài khoản nhóm cục bộ trước khi lưu mã đồng bộ dùng chung.",
     "localTeamNotReady": "Dịch vụ định danh cục bộ chưa sẵn sàng.",
-    "feedbackCommunityMode": "Chế độ cộng đồng không gửi phản hồi đến đám mây Donut. Hãy báo lỗi và ý tưởng trên trang GitHub Issues của fpbox."
+    "feedbackCommunityMode": "Chế độ cộng đồng không gửi phản hồi đến đám mây Donut. Hãy báo lỗi và ý tưởng trên trang GitHub Issues của fpbox.",
+    "wayfernFontPackMissing": "Thiếu gói phông chữ cho {{os}} ({{packs}}). Mở Cài đặt → Wayfern để khôi phục gói đầy đủ, hoặc tạo hồ sơ cho hệ điều hành của máy này.",
+    "wayfernFontPacksNotInstalled": "Wayfern chưa được cài đặt nên không có gói phông chữ để quản lý.",
+    "wayfernFontPacksSlimBlocked": "Hiện không thể thu gọn gói phông chữ Wayfern. {{reason}}",
+    "wayfernFontPacksSlimFailed": "Không thể thu gọn gói phông chữ Wayfern. {{detail}}",
+    "wayfernFontPacksRestoreFailed": "Không thể khôi phục gói phông chữ Wayfern. {{detail}}"
   },
   "rail": {
     "profiles": "Profile",

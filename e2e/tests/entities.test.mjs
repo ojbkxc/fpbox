@@ -5503,3 +5503,34 @@ test("with no browser to ask, the profile creation allowance is unknown", async 
     assert.equal(await app.invoke("get_profile_creation_allowance"), null);
   });
 });
+
+test("font packs report not installed and refuse slim and restore without Wayfern", async () => {
+  await withApp("entities-wayfern-font-packs", async (app) => {
+    // This isolated root has no Wayfern install, so every command here is a
+    // read or a refusal: nothing is deleted and nothing is downloaded.
+    const status = await app.invoke("get_wayfern_font_packs", { force: false });
+    assert.equal(status.installed, false);
+    assert.equal(status.version, null);
+    assert.equal(status.mode, "unknown");
+    assert.equal(status.totalBytes, 0);
+    assert.equal(status.requiredBytes, 0);
+    assert.equal(status.reclaimableBytes, 0);
+    assert.equal(status.reclaimedBytes, 0);
+    assert.equal(status.canSlim, false);
+    assert.equal(status.slimBlockedReason, "wayfern_not_installed");
+    assert.deepEqual(status.packs, []);
+    assert.equal(status.error?.code, "WAYFERN_FONT_PACKS_NOT_INSTALLED");
+
+    const slimError = await app.invokeError("slim_wayfern_font_packs");
+    assert.match(slimError, /WAYFERN_FONT_PACKS_NOT_INSTALLED/);
+    const restoreError = await app.invokeError("restore_wayfern_font_packs");
+    assert.match(restoreError, /WAYFERN_FONT_PACKS_NOT_INSTALLED/);
+
+    // Nothing was left behind that would make the next read think Wayfern is
+    // installed; the forced reread agrees with the first.
+    const again = await app.invoke("get_wayfern_font_packs", { force: true });
+    assert.equal(again.installed, false);
+    assert.equal(again.mode, "unknown");
+    assert.equal(again.error?.code, "WAYFERN_FONT_PACKS_NOT_INSTALLED");
+  });
+});

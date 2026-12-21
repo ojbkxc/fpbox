@@ -11463,3 +11463,462 @@ test("a VPN's edit dialog shows its WireGuard settings and saves them", async ()
     assert.equal(fields.address, "10.88.0.2/32");
   });
 });
+
+const WAYFERN_FONT_VERSION = "158.0.8127.39";
+
+function wayfernFontPack(overrides = {}) {
+  return {
+    id: "win11",
+    label: "Windows 11",
+    bytes: 693_108_736,
+    host: true,
+    inUse: false,
+    installed: true,
+    removable: false,
+    profileCount: 0,
+    ...overrides,
+  };
+}
+
+function wayfernFontPacksStatus(overrides = {}) {
+  return {
+    installed: true,
+    version: WAYFERN_FONT_VERSION,
+    mode: "full",
+    totalBytes: 2_519_108_736,
+    requiredBytes: 693_108_736,
+    reclaimableBytes: 1_826_000_000,
+    reclaimedBytes: 0,
+    canSlim: true,
+    slimBlockedReason: null,
+    packs: [
+      wayfernFontPack(),
+      wayfernFontPack({
+        id: "macos",
+        label: "macOS",
+        bytes: 1_026_000_000,
+        host: false,
+        removable: true,
+      }),
+      wayfernFontPack({
+        id: "ubuntu",
+        label: "Ubuntu",
+        bytes: 800_000_000,
+        host: false,
+        removable: true,
+      }),
+    ],
+    error: null,
+    checkedAt: 1_700_000_000,
+    ...overrides,
+  };
+}
+
+function stubbedCalls(app, command) {
+  return app.execute(
+    "return (window.__donutStubbedCalls ?? []).filter((call) => call.command === arguments[0]).map((call) => call.payload);",
+    [command],
+  );
+}
+
+async function openWayfernFontPacksSettings(app) {
+  await app.clickSelector(`[aria-label="${en.rail.settings}"]`);
+  await app.waitFor(
+    () =>
+      app.execute(
+        `return Boolean(document.querySelector('[data-slot="settings-nav-item"][data-section="wayfern"]'));`,
+      ),
+    { description: "the settings dialog with the Wayfern section" },
+  );
+  await app.clickSelector(
+    '[data-slot="settings-nav-item"][data-section="wayfern"]',
+  );
+  await app.waitFor(
+    () =>
+      app.execute(
+        `return Boolean(document.querySelector('[data-slot="wayfern-font-settings"]'));`,
+      ),
+    { description: "the Wayfern font packs section" },
+  );
+}
+
+function wayfernFontPacksView(app) {
+  return app.execute(`
+    const q = (slot) => document.querySelector('[data-slot="' + slot + '"]');
+    const root = q('wayfern-font-settings');
+    const text = (slot) => q(slot)?.textContent?.trim() ?? null;
+    return {
+      installed: root?.dataset.installed ?? null,
+      mode: root?.dataset.mode ?? null,
+      version: text('wayfern-font-version'),
+      modeText: text('wayfern-font-mode'),
+      modeBadge: q('wayfern-font-mode')?.dataset.mode ?? null,
+      total: text('wayfern-font-total'),
+      required: text('wayfern-font-required'),
+      reclaimable: text('wayfern-font-reclaimable'),
+      missing: text('wayfern-font-missing'),
+      notInstalled: text('wayfern-font-not-installed'),
+      progress: text('wayfern-font-progress'),
+      slimDisabled: q('wayfern-font-slim')?.disabled ?? null,
+      slimNote: text('wayfern-font-slim-note'),
+      restoreDisabled: q('wayfern-font-restore')?.disabled ?? null,
+      restoreNote: text('wayfern-font-restore-note'),
+      packs: [...document.querySelectorAll('[data-slot="wayfern-font-pack"]')].map((node) => ({
+        id: node.dataset.pack,
+        requirement: node.dataset.requirement,
+        host: node.dataset.host,
+        inUse: node.dataset.inUse,
+        installed: node.dataset.installed,
+        removable: node.dataset.removable,
+        text: node.textContent?.trim() ?? "",
+      })),
+    };
+  `);
+}
+
+test("Wayfern font packs show usage and slim after confirmation", async () => {
+  await withApp("ui-wayfern-font-packs-slim", async (app) => {
+    const full = wayfernFontPacksStatus();
+    const slimmed = wayfernFontPacksStatus({
+      mode: "slim",
+      totalBytes: 693_108_736,
+      requiredBytes: 693_108_736,
+      reclaimableBytes: 0,
+      reclaimedBytes: 1_826_000_000,
+      packs: [wayfernFontPack()],
+    });
+    await stubCommand(app, "get_wayfern_font_packs", full);
+    await stubCommand(app, "slim_wayfern_font_packs", slimmed);
+
+    await openWayfernFontPacksSettings(app);
+    await app.waitFor(
+      async () =>
+        (await wayfernFontPacksView(app)).version === WAYFERN_FONT_VERSION,
+      { description: "font pack status loaded" },
+    );
+    const initial = await wayfernFontPacksView(app);
+    assert.equal(initial.installed, "true");
+    assert.equal(initial.mode, "full");
+    assert.equal(initial.modeBadge, "full");
+    assert.equal(initial.modeText, en.settings.wayfern.mode.full);
+    assert.equal(initial.total, "2.35 GB");
+    assert.equal(initial.required, "661.0 MB");
+    assert.equal(initial.reclaimable, "1.70 GB");
+    assert.equal(initial.missing, null);
+    assert.deepEqual(
+      initial.packs.map((pack) => pack.id),
+      ["win11", "macos", "ubuntu"],
+    );
+    assert.equal(initial.packs[0].requirement, "host");
+    assert.equal(initial.packs[0].host, "true");
+    assert.equal(initial.packs[0].removable, "false");
+    assert.ok(initial.packs[0].text.includes(en.settings.wayfern.packs.host));
+    assert.equal(initial.packs[1].requirement, "removable");
+    assert.equal(initial.packs[1].removable, "true");
+    assert.ok(initial.packs[1].text.includes("macOS"));
+    assert.ok(initial.packs[1].text.includes("978.5 MB"));
+    assert.ok(
+      initial.packs[1].text.includes(en.settings.wayfern.packs.removable),
+    );
+    assert.equal(initial.slimDisabled, false);
+    assert.equal(initial.slimNote, null);
+    assert.equal(initial.restoreDisabled, true);
+    assert.equal(initial.restoreNote, en.settings.wayfern.restore.notNeeded);
+    await app.capture("settings-wayfern-font-packs-full");
+
+    await app.clickSelector('[data-slot="wayfern-font-slim"]');
+    await app.waitForText(en.settings.wayfern.slim.confirmTitle);
+    assert.equal(
+      await app.execute(
+        `return document.querySelector('[data-slot="wayfern-font-confirm-submit"]')?.textContent.trim() === arguments[0];`,
+        [en.settings.wayfern.slim.confirmAction.replace("{{size}}", "1.70 GB")],
+      ),
+      true,
+    );
+    assert.ok(
+      await app.visibleTextIncludes(
+        en.settings.wayfern.slim.confirmDescription.replace(
+          "{{size}}",
+          "1.70 GB",
+        ),
+      ),
+    );
+    await app.clickSelector('[data-slot="wayfern-font-confirm-submit"]');
+    await app.waitFor(
+      async () =>
+        (await stubbedCalls(app, "slim_wayfern_font_packs")).length === 1,
+      { description: "the slim command to run" },
+    );
+    await app.waitForText(
+      en.settings.wayfern.slim.success.replace("{{size}}", "1.70 GB"),
+    );
+    await app.waitFor(
+      async () => (await wayfernFontPacksView(app)).mode === "slim",
+      { description: "the slim status to show" },
+    );
+    const after = await wayfernFontPacksView(app);
+    assert.equal(after.modeBadge, "slim");
+    assert.equal(after.modeText, en.settings.wayfern.mode.slim);
+    assert.equal(after.total, "661.0 MB");
+    assert.equal(after.reclaimable, "0 B");
+    assert.deepEqual(
+      after.packs.map((pack) => pack.id),
+      ["win11"],
+    );
+    assert.equal(after.slimDisabled, true);
+    assert.equal(after.slimNote, en.settings.wayfern.slim.already);
+    assert.equal(after.restoreDisabled, false);
+    assert.equal(after.restoreNote, null);
+    assert.equal(
+      await app.visibleTextIncludes(en.settings.wayfern.slim.already),
+      true,
+    );
+  });
+});
+
+test("Wayfern font packs explain missing packs and restore them after confirmation", async () => {
+  await withApp("ui-wayfern-font-packs-restore", async (app) => {
+    const blocked = wayfernFontPacksStatus({
+      mode: "slim",
+      totalBytes: 993_108_736,
+      requiredBytes: 693_108_736,
+      reclaimableBytes: 0,
+      canSlim: false,
+      slimBlockedReason: "required_pack_missing",
+      packs: [
+        wayfernFontPack(),
+        wayfernFontPack({
+          id: "macos",
+          label: "macOS",
+          bytes: 0,
+          host: false,
+          inUse: true,
+          installed: false,
+          removable: false,
+          profileCount: 2,
+        }),
+        wayfernFontPack({
+          id: "ubuntu",
+          label: "Ubuntu",
+          bytes: 0,
+          host: false,
+          inUse: true,
+          installed: false,
+          removable: false,
+          profileCount: 1,
+        }),
+        wayfernFontPack({
+          id: "android",
+          label: "Android",
+          bytes: 300_000_000,
+          host: false,
+          inUse: false,
+          installed: true,
+          removable: false,
+        }),
+      ],
+    });
+    const restored = wayfernFontPacksStatus();
+    await stubCommand(app, "get_wayfern_font_packs", blocked);
+    await stubCommand(app, "restore_wayfern_font_packs", restored);
+
+    await openWayfernFontPacksSettings(app);
+    await app.waitFor(
+      async () => (await wayfernFontPacksView(app)).mode === "slim",
+      { description: "the blocked status loaded" },
+    );
+    const view = await wayfernFontPacksView(app);
+    assert.equal(
+      view.missing,
+      en.settings.wayfern.packs.missingNotice.replace(
+        "{{packs}}",
+        "macOS, Ubuntu",
+      ),
+    );
+    assert.deepEqual(
+      view.packs.map((pack) => [pack.id, pack.requirement]),
+      [
+        ["macos", "missing"],
+        ["ubuntu", "missing"],
+        ["win11", "host"],
+        ["android", "present"],
+      ],
+    );
+    assert.equal(view.packs[0].installed, "false");
+    assert.equal(view.packs[0].inUse, "true");
+    assert.ok(view.packs[0].text.includes(en.settings.wayfern.packs.missing));
+    assert.equal(view.slimDisabled, true);
+    assert.equal(
+      view.slimNote,
+      en.settings.wayfern.slim.blocked.requiredPackMissing,
+    );
+    assert.equal(view.restoreDisabled, false);
+    assert.equal(view.restoreNote, null);
+    await app.capture("settings-wayfern-font-packs-blocked");
+
+    await app.clickSelector('[data-slot="wayfern-font-restore"]');
+    await app.waitForText(en.settings.wayfern.restore.confirmTitle);
+    await app.clickSelector('[data-slot="wayfern-font-confirm-submit"]');
+    await app.waitFor(
+      async () =>
+        (await stubbedCalls(app, "restore_wayfern_font_packs")).length === 1,
+      { description: "the restore command to run" },
+    );
+    await app.waitForText(en.settings.wayfern.restore.success);
+    await app.waitFor(
+      async () => (await wayfernFontPacksView(app)).mode === "full",
+      { description: "the restored status to show" },
+    );
+    const after = await wayfernFontPacksView(app);
+    assert.equal(after.missing, null);
+    assert.equal(after.modeBadge, "full");
+    assert.equal(after.restoreDisabled, true);
+    assert.equal(after.restoreNote, en.settings.wayfern.restore.notNeeded);
+    assert.equal(after.slimDisabled, false);
+    assert.equal(after.slimNote, null);
+  });
+});
+
+test("Wayfern font packs report an uninstalled engine and refresh on demand", async () => {
+  await withApp("ui-wayfern-font-packs-not-installed", async (app) => {
+    const notInstalled = {
+      installed: false,
+      version: null,
+      mode: "unknown",
+      totalBytes: 0,
+      requiredBytes: 0,
+      reclaimableBytes: 0,
+      reclaimedBytes: 0,
+      canSlim: false,
+      slimBlockedReason: "wayfern_not_installed",
+      packs: [],
+      error: {
+        code: "WAYFERN_FONT_PACKS_NOT_INSTALLED",
+        detail: "Wayfern is not installed",
+      },
+      checkedAt: 1_700_000_000,
+    };
+    await stubCommand(app, "get_wayfern_font_packs", {
+      __replies: [notInstalled, wayfernFontPacksStatus()],
+    });
+
+    await openWayfernFontPacksSettings(app);
+    await app.waitFor(
+      async () => (await wayfernFontPacksView(app)).installed === "false",
+      { description: "the not-installed status loaded" },
+    );
+    const view = await wayfernFontPacksView(app);
+    assert.ok(view.notInstalled.includes(en.settings.wayfern.notInstalled));
+    assert.equal(
+      view.notInstalled.includes(en.settings.wayfern.notInstalledDescription),
+      true,
+    );
+    assert.equal(view.slimDisabled, null);
+    assert.equal(view.restoreDisabled, null);
+    assert.deepEqual(view.packs, []);
+
+    await app.clickSelector('[data-slot="wayfern-font-refresh"]');
+    await app.waitFor(
+      async () =>
+        (await stubbedCalls(app, "get_wayfern_font_packs")).length === 2,
+      { description: "the refresh read to run" },
+    );
+    const payloads = await stubbedCalls(app, "get_wayfern_font_packs");
+    assert.deepEqual(payloads, [{ force: false }, { force: true }]);
+    await app.waitFor(
+      async () => (await wayfernFontPacksView(app)).installed === "true",
+      { description: "the installed status after refresh" },
+    );
+    const refreshed = await wayfernFontPacksView(app);
+    assert.equal(refreshed.version, WAYFERN_FONT_VERSION);
+    assert.equal(refreshed.slimDisabled, false);
+  });
+});
+
+test("a failed Wayfern font pack slim reports the backend error", async () => {
+  await withApp("ui-wayfern-font-packs-slim-failed", async (app) => {
+    await stubCommand(app, "get_wayfern_font_packs", wayfernFontPacksStatus());
+    await stubCommand(app, "slim_wayfern_font_packs", {
+      __error: JSON.stringify({
+        code: "WAYFERN_FONT_PACKS_SLIM_FAILED",
+        params: { detail: "disk full" },
+      }),
+    });
+
+    await openWayfernFontPacksSettings(app);
+    await app.waitFor(
+      async () =>
+        (await wayfernFontPacksView(app)).version === WAYFERN_FONT_VERSION,
+      { description: "font pack status loaded" },
+    );
+    await app.clickSelector('[data-slot="wayfern-font-slim"]');
+    await app.waitForText(en.settings.wayfern.slim.confirmTitle);
+    await app.clickSelector('[data-slot="wayfern-font-confirm-submit"]');
+    await app.waitFor(
+      async () =>
+        (await stubbedCalls(app, "slim_wayfern_font_packs")).length === 1,
+      { description: "the slim command to run" },
+    );
+    await app.waitForText(
+      en.backendErrors.wayfernFontPacksSlimFailed.replace(
+        "{{detail}}",
+        "disk full",
+      ),
+    );
+    const view = await wayfernFontPacksView(app);
+    assert.equal(view.mode, "full");
+    assert.equal(view.slimDisabled, false);
+    assert.equal(view.packs.length, 3);
+  });
+});
+
+test("creating a profile without its font packs shows the missing-pack guidance", async () => {
+  await withApp("ui-wayfern-font-pack-missing-create", async (app) => {
+    // The dialog reads the downloaded version from the backend and makes the
+    // profile without launching a browser; the version commands are stubbed so
+    // no real install or download is needed, and the create itself answers
+    // with the missing-pack refusal.
+    await stubCommand(app, "is_geoip_database_available", true);
+    await stubCommand(app, "get_browser_release_types", {
+      stable: TEST_BROWSER_VERSION,
+    });
+    await stubCommand(app, "get_downloaded_browser_versions", [
+      TEST_BROWSER_VERSION,
+    ]);
+    await stubCommand(app, "check_wayfern_downloaded", false);
+    await stubCommand(app, "check_wayfern_terms_accepted", true);
+    await stubCommand(app, "create_browser_profile_new", {
+      __error: JSON.stringify({
+        code: "WAYFERN_FONT_PACK_MISSING",
+        params: {
+          os: "macos",
+          packs: ["macos"],
+          version: WAYFERN_FONT_VERSION,
+        },
+      }),
+    });
+    await app.session.command("POST", "/window/rect", {
+      width: 1280,
+      height: 900,
+    });
+    await openProfileCreation(app);
+    await app.fillSelector("#profile-name", "Blocked by font pack");
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return [...document.querySelectorAll('[role="dialog"] button')].some(button => button.textContent.trim() === arguments[0] && !button.disabled);`,
+          [en.common.buttons.create],
+        ),
+      { description: "creation is available" },
+    );
+    await app.clickTextIn('[role="dialog"]', en.common.buttons.create, {
+      roles: ["button"],
+    });
+    await app.waitForText(
+      en.backendErrors.wayfernFontPackMissing
+        .replace("{{os}}", "macOS")
+        .replace("{{packs}}", "macos"),
+    );
+    assert.deepEqual(await app.invoke("list_browser_profiles"), []);
+  });
+});

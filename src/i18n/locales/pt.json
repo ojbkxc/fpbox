@@ -301,6 +301,68 @@
     },
     "network": {
       "title": "Rede"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Pacotes de fontes do Wayfern",
+      "engineDescription": "Os pacotes de fontes permitem que o Wayfern desenhe o texto corretamente. Eles são instalados com o mecanismo Wayfern.",
+      "versionLabel": "Versão do mecanismo",
+      "notInstalled": "O Wayfern não está instalado",
+      "notInstalledDescription": "Os pacotes de fontes vêm com o mecanismo Wayfern. Baixe um navegador Wayfern para instalá-los.",
+      "mode": {
+        "full": "Completo",
+        "slim": "Reduzido",
+        "unknown": "Desconhecido"
+      },
+      "loading": "Lendo os pacotes de fontes…",
+      "retry": "Tentar novamente",
+      "refresh": "Atualizar",
+      "loadError": "Não foi possível ler os pacotes de fontes do Wayfern.",
+      "storageLabel": "Uso do disco",
+      "total": "Instalado",
+      "required": "Necessário",
+      "reclaimable": "Recuperável",
+      "packsTitle": "Pacotes de fontes",
+      "packsDescription": "Cada pacote atende a um sistema operacional. Pacotes necessários para este computador ou usados por um perfil são mantidos.",
+      "packs": {
+        "host": "Este computador",
+        "inUse": "Usado por {{profiles}} perfil(is)",
+        "inUseOne": "Usado por um perfil",
+        "removable": "Pode ser removido",
+        "missing": "Ausente",
+        "empty": "Nenhuma pasta de pacote de fontes encontrada.",
+        "missingNotice": "Faltam pacotes de fontes necessários ({{packs}}). Restaure os pacotes completos ou o navegador pode exibir o texto incorretamente."
+      },
+      "slim": {
+        "label": "Reduzir pacotes de fontes",
+        "description": "Remove os pacotes de fontes que este computador e seus perfis não precisam e libera espaço em disco. Os pacotes necessários são mantidos.",
+        "action": "Reduzir",
+        "confirmTitle": "Reduzir os pacotes de fontes do Wayfern?",
+        "confirmDescription": "Isso remove os pacotes de fontes que este computador e seus perfis não precisam, liberando cerca de {{size}}. Os pacotes necessários são mantidos. Você pode restaurar os pacotes completos depois baixando o Wayfern novamente.",
+        "confirmAction": "Liberar {{size}}",
+        "success": "Pacotes de fontes do Wayfern reduzidos. {{size}} liberados. Os pacotes necessários para este computador e seus perfis foram mantidos.",
+        "already": "Os pacotes de fontes já estão reduzidos.",
+        "nothing": "Não há nada para remover.",
+        "blocked": {
+          "unverifiedOsInUse": "A redução está indisponível porque um perfil usa um pacote de fontes de outro sistema operacional.",
+          "hostUnverified": "A redução não foi verificada para este sistema operacional.",
+          "wayfernRunning": "Feche todos os navegadores Wayfern em execução antes de reduzir os pacotes de fontes.",
+          "versionUnverified": "A redução não foi verificada para esta versão do Wayfern.",
+          "unknown": "A redução não está disponível no momento.",
+          "requiredPackMissing": "Falta um pacote de fontes necessário. Restaure primeiro os pacotes completos."
+        }
+      },
+      "restore": {
+        "label": "Restaurar pacotes de fontes completos",
+        "description": "Baixa novamente a versão instalada do Wayfern para recuperar todos os pacotes de fontes.",
+        "action": "Restaurar",
+        "confirmTitle": "Restaurar os pacotes de fontes completos do Wayfern?",
+        "confirmDescription": "Isso baixa e reinstala a versão instalada do Wayfern para recuperar todos os pacotes de fontes.",
+        "confirmAction": "Baixar e restaurar",
+        "progress": "Baixando o Wayfern novamente… {{percent}}%",
+        "success": "Pacotes de fontes completos do Wayfern restaurados.",
+        "notNeeded": "Todos os pacotes de fontes estão instalados."
+      }
     }
   },
   "header": {
@@ -3120,7 +3182,12 @@
     "localTeamUnreachable": "Não é possível contactar o serviço de equipa local.",
     "localTeamLogoutRequired": "Termine sessão da conta de equipa local antes de guardar um token de sincronização partilhado.",
     "localTeamNotReady": "O serviço de identidade local ainda não está pronto.",
-    "feedbackCommunityMode": "O modo comunidade não envia feedback para a nuvem Donut. Relate bugs e ideias na página de GitHub Issues do fpbox."
+    "feedbackCommunityMode": "O modo comunidade não envia feedback para a nuvem Donut. Relate bugs e ideias na página de GitHub Issues do fpbox.",
+    "wayfernFontPackMissing": "Faltam os pacotes de fontes para {{os}} ({{packs}}). Abra Configurações → Wayfern para restaurar os pacotes completos ou crie um perfil para o sistema operacional deste computador.",
+    "wayfernFontPacksNotInstalled": "O Wayfern não está instalado, então não há pacotes de fontes para gerenciar.",
+    "wayfernFontPacksSlimBlocked": "Os pacotes de fontes do Wayfern não podem ser reduzidos agora. {{reason}}",
+    "wayfernFontPacksSlimFailed": "Não foi possível reduzir os pacotes de fontes do Wayfern. {{detail}}",
+    "wayfernFontPacksRestoreFailed": "Não foi possível restaurar os pacotes de fontes do Wayfern. {{detail}}"
   },
   "rail": {
     "profiles": "Perfis",

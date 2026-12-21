@@ -47,6 +47,15 @@ export const commandCoverage = {
     level: "integration",
     commands: ["get_community_mode"],
   },
+  wayfernFontPacks: {
+    suite: "entities",
+    level: "integration",
+    commands: [
+      "font_packs::get_wayfern_font_packs",
+      "font_packs::slim_wayfern_font_packs",
+      "font_packs::restore_wayfern_font_packs",
+    ],
+  },
   localCapabilities: {
     suite: "entities",
     level: "integration",

@@ -300,6 +300,68 @@
     },
     "network": {
       "title": "ネットワーク"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Wayfern フォントパック",
+      "engineDescription": "フォントパックは Wayfern が文字を正しく描画するために使われます。Wayfern エンジンと一緒にインストールされます。",
+      "versionLabel": "エンジンバージョン",
+      "notInstalled": "Wayfern はインストールされていません",
+      "notInstalledDescription": "フォントパックは Wayfern エンジンに同梱されています。Wayfern ブラウザをダウンロードするとインストールされます。",
+      "mode": {
+        "full": "フル",
+        "slim": "スリム",
+        "unknown": "不明"
+      },
+      "loading": "フォントパックを読み込み中…",
+      "retry": "再試行",
+      "refresh": "更新",
+      "loadError": "Wayfern フォントパックを読み込めませんでした。",
+      "storageLabel": "ディスク使用量",
+      "total": "インストール済み",
+      "required": "必須",
+      "reclaimable": "解放可能",
+      "packsTitle": "フォントパック",
+      "packsDescription": "各パックは 1 つの OS に対応します。この PC に必要なパックやプロファイルで使われているパックは保持されます。",
+      "packs": {
+        "host": "この PC",
+        "inUse": "{{profiles}} 件のプロファイルで使用中",
+        "inUseOne": "プロファイルで使用中",
+        "removable": "削除可能",
+        "missing": "不足",
+        "empty": "フォントパックのフォルダーが見つかりませんでした。",
+        "missingNotice": "必須のフォントパックが不足しています（{{packs}}）。フルのフォントパックを復元してください。復元しないとブラウザで文字が正しく表示されない場合があります。"
+      },
+      "slim": {
+        "label": "フォントパックをスリム化",
+        "description": "この PC やプロファイルに不要なフォントパックを削除してディスク容量を空けます。必要なパックは保持されます。",
+        "action": "スリム化",
+        "confirmTitle": "Wayfern フォントパックをスリム化しますか？",
+        "confirmDescription": "この PC やプロファイルに不要なフォントパックを削除し、約 {{size}} を解放します。必要なパックは保持されます。後で Wayfern を再ダウンロードすればフルのパックを復元できます。",
+        "confirmAction": "{{size}} を解放",
+        "success": "Wayfern フォントパックをスリム化しました。{{size}} を解放しました。この PC とプロファイルに必要なパックは保持されています。",
+        "already": "フォントパックはすでにスリム化されています。",
+        "nothing": "削除できるものはありません。",
+        "blocked": {
+          "unverifiedOsInUse": "他の OS のフォントパックを使うプロファイルがあるため、スリム化できません。",
+          "hostUnverified": "この OS ではスリム化が検証されていません。",
+          "wayfernRunning": "フォントパックをスリム化する前に、実行中の Wayfern ブラウザをすべて閉じてください。",
+          "versionUnverified": "この Wayfern バージョンではスリム化が検証されていません。",
+          "unknown": "現在スリム化は利用できません。",
+          "requiredPackMissing": "必須のフォントパックが不足しています。先にフルのフォントパックを復元してください。"
+        }
+      },
+      "restore": {
+        "label": "フルのフォントパックを復元",
+        "description": "インストール済みの Wayfern バージョンを再ダウンロードして、すべてのフォントパックを戻します。",
+        "action": "復元",
+        "confirmTitle": "Wayfern のフルのフォントパックを復元しますか？",
+        "confirmDescription": "インストール済みの Wayfern バージョンを再ダウンロードして再インストールし、すべてのフォントパックを戻します。",
+        "confirmAction": "ダウンロードして復元",
+        "progress": "Wayfern を再ダウンロード中… {{percent}}%",
+        "success": "Wayfern のフルのフォントパックを復元しました。",
+        "notNeeded": "すべてのフォントパックがインストールされています。"
+      }
     }
   },
   "header": {
@@ -3100,7 +3162,12 @@
     "localTeamUnreachable": "ローカルチームサービスに接続できません。",
     "localTeamLogoutRequired": "共有同期トークンを保存する前に、ローカルチームアカウントからサインアウトしてください。",
     "localTeamNotReady": "ローカル ID サービスはまだ準備できていません。",
-    "feedbackCommunityMode": "コミュニティモードでは Donut クラウドにフィードバックを送信しません。不具合やアイデアは fpbox の GitHub Issues ページで報告してください。"
+    "feedbackCommunityMode": "コミュニティモードでは Donut クラウドにフィードバックを送信しません。不具合やアイデアは fpbox の GitHub Issues ページで報告してください。",
+    "wayfernFontPackMissing": "{{os}} のフォントパックが不足しています（{{packs}}）。設定 → Wayfern でフルのフォントパックを復元するか、この PC の OS 向けのプロファイルを作成してください。",
+    "wayfernFontPacksNotInstalled": "Wayfern がインストールされていないため、管理するフォントパックはありません。",
+    "wayfernFontPacksSlimBlocked": "現在 Wayfern フォントパックをスリム化できません。{{reason}}",
+    "wayfernFontPacksSlimFailed": "Wayfern フォントパックをスリム化できませんでした。{{detail}}",
+    "wayfernFontPacksRestoreFailed": "Wayfern フォントパックを復元できませんでした。{{detail}}"
   },
   "rail": {
     "profiles": "プロファイル",

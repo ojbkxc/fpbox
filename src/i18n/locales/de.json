@@ -300,6 +300,68 @@
     },
     "network": {
       "title": "Netzwerk"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Wayfern-Schriftpakete",
+      "engineDescription": "Schriftpakete sorgen dafür, dass Wayfern Text korrekt darstellt. Sie werden mit der Wayfern-Engine installiert.",
+      "versionLabel": "Engine-Version",
+      "notInstalled": "Wayfern ist nicht installiert",
+      "notInstalledDescription": "Schriftpakete werden mit der Wayfern-Engine geliefert. Lade einen Wayfern-Browser herunter, um sie zu installieren.",
+      "mode": {
+        "full": "Vollständig",
+        "slim": "Schlank",
+        "unknown": "Unbekannt"
+      },
+      "loading": "Schriftpakete werden gelesen…",
+      "retry": "Erneut versuchen",
+      "refresh": "Aktualisieren",
+      "loadError": "Die Wayfern-Schriftpakete konnten nicht gelesen werden.",
+      "storageLabel": "Speicherverbrauch",
+      "total": "Installiert",
+      "required": "Erforderlich",
+      "reclaimable": "Freigebbar",
+      "packsTitle": "Schriftpakete",
+      "packsDescription": "Jedes Paket gehört zu einem Betriebssystem. Pakete, die dieser Computer benötigt oder ein Profil verwendet, bleiben erhalten.",
+      "packs": {
+        "host": "Dieser Computer",
+        "inUse": "Von {{profiles}} Profil(en) verwendet",
+        "inUseOne": "Von einem Profil verwendet",
+        "removable": "Kann entfernt werden",
+        "missing": "Fehlt",
+        "empty": "Keine Schriftpaket-Ordner gefunden.",
+        "missingNotice": "Erforderliche Schriftpakete fehlen ({{packs}}). Stelle die vollständigen Schriftpakete wieder her, sonst zeigt der Browser Text möglicherweise falsch an."
+      },
+      "slim": {
+        "label": "Schriftpakete verschlanken",
+        "description": "Entfernt Schriftpakete, die dieser Computer und deine Profile nicht benötigen, und gibt Speicherplatz frei. Erforderliche Pakete bleiben erhalten.",
+        "action": "Verschlanken",
+        "confirmTitle": "Wayfern-Schriftpakete verschlanken?",
+        "confirmDescription": "Dadurch werden Schriftpakete entfernt, die dieser Computer und deine Profile nicht benötigen, und etwa {{size}} freigegeben. Erforderliche Pakete bleiben erhalten. Du kannst die vollständigen Pakete später durch erneutes Herunterladen von Wayfern wiederherstellen.",
+        "confirmAction": "{{size}} freigeben",
+        "success": "Wayfern-Schriftpakete verschlankt. {{size}} freigegeben. Von diesem Computer und deinen Profilen benötigte Pakete wurden behalten.",
+        "already": "Die Schriftpakete sind bereits schlank.",
+        "nothing": "Es gibt nichts zu entfernen.",
+        "blocked": {
+          "unverifiedOsInUse": "Verschlanken ist nicht möglich, weil ein Profil ein Schriftpaket eines anderen Betriebssystems verwendet.",
+          "hostUnverified": "Verschlanken wurde für dieses Betriebssystem nicht geprüft.",
+          "wayfernRunning": "Schließe alle laufenden Wayfern-Browser, bevor du die Schriftpakete verschlankst.",
+          "versionUnverified": "Verschlanken wurde für diese Wayfern-Version nicht geprüft.",
+          "unknown": "Verschlanken ist derzeit nicht verfügbar.",
+          "requiredPackMissing": "Ein erforderliches Schriftpaket fehlt. Stelle zuerst die vollständigen Schriftpakete wieder her."
+        }
+      },
+      "restore": {
+        "label": "Vollständige Schriftpakete wiederherstellen",
+        "description": "Lädt die installierte Wayfern-Version erneut herunter, damit alle Schriftpakete zurück sind.",
+        "action": "Wiederherstellen",
+        "confirmTitle": "Vollständige Wayfern-Schriftpakete wiederherstellen?",
+        "confirmDescription": "Die installierte Wayfern-Version wird erneut heruntergeladen und installiert, damit alle Schriftpakete zurückkehren.",
+        "confirmAction": "Herunterladen und wiederherstellen",
+        "progress": "Wayfern wird erneut heruntergeladen… {{percent}}%",
+        "success": "Vollständige Wayfern-Schriftpakete wiederhergestellt.",
+        "notNeeded": "Alle Schriftpakete sind installiert."
+      }
     }
   },
   "header": {
@@ -3100,7 +3162,12 @@
     "localTeamUnreachable": "Der lokale Teamdienst ist nicht erreichbar.",
     "localTeamLogoutRequired": "Melde dich vom lokalen Teamkonto ab, bevor du ein gemeinsames Sync-Token speicherst.",
     "localTeamNotReady": "Der lokale Identitätsdienst ist noch nicht bereit.",
-    "feedbackCommunityMode": "Der Community-Modus sendet kein Feedback an die Donut-Cloud. Melde Fehler und Ideen auf der GitHub-Issues-Seite von fpbox."
+    "feedbackCommunityMode": "Der Community-Modus sendet kein Feedback an die Donut-Cloud. Melde Fehler und Ideen auf der GitHub-Issues-Seite von fpbox.",
+    "wayfernFontPackMissing": "Die Schriftpakete für {{os}} fehlen ({{packs}}). Stelle sie unter Einstellungen → Wayfern wieder her oder erstelle ein Profil für das Betriebssystem dieses Computers.",
+    "wayfernFontPacksNotInstalled": "Wayfern ist nicht installiert, daher gibt es keine Schriftpakete zu verwalten.",
+    "wayfernFontPacksSlimBlocked": "Die Wayfern-Schriftpakete können derzeit nicht verschlankt werden. {{reason}}",
+    "wayfernFontPacksSlimFailed": "Die Wayfern-Schriftpakete konnten nicht verschlankt werden. {{detail}}",
+    "wayfernFontPacksRestoreFailed": "Die Wayfern-Schriftpakete konnten nicht wiederhergestellt werden. {{detail}}"
   },
   "rail": {
     "profiles": "Profile",

@@ -265,3 +265,77 @@ test("a bare TEAM_OWNER_ONLY refusal translates like the envelope", () => {
     translateBackendError(t, '{"code":"TEAM_OWNER_ONLY"}'),
   );
 });
+
+test("every Wayfern font pack error code resolves with its params in every locale", () => {
+  const cases = [
+    {
+      code: "WAYFERN_FONT_PACK_MISSING",
+      params: { os: "macos", packs: ["macos"], version: "158.0.8127.39" },
+    },
+    { code: "WAYFERN_FONT_PACKS_NOT_INSTALLED", params: {} },
+    {
+      code: "WAYFERN_FONT_PACKS_SLIM_BLOCKED",
+      params: { reason: "wayfern_running" },
+    },
+    { code: "WAYFERN_FONT_PACKS_SLIM_FAILED", params: { detail: "disk full" } },
+    {
+      code: "WAYFERN_FONT_PACKS_RESTORE_FAILED",
+      params: { detail: "network down" },
+    },
+  ];
+  for (const [locale, bundle] of localeFiles()) {
+    const t = translatorFor(bundle, locale);
+    for (const { code, params } of cases) {
+      const rendered = translateBackendError(
+        t,
+        JSON.stringify({ code, params }),
+      );
+      assert.ok(
+        rendered.length > 0,
+        `${locale}/${code} rendered an empty string`,
+      );
+      assert.ok(
+        !rendered.includes(code),
+        `${locale}/${code} fell through to the raw envelope: ${rendered}`,
+      );
+      assert.ok(
+        !rendered.startsWith("{"),
+        `${locale}/${code} rendered JSON: ${rendered}`,
+      );
+      assert.ok(
+        !rendered.includes("{{"),
+        `${locale}/${code} left a placeholder unfilled: ${rendered}`,
+      );
+    }
+  }
+});
+
+test("a missing font pack names the OS and every missing pack", () => {
+  const en = localeFiles().find(([code]) => code === "en")[1];
+  const t = translatorFor(en, "en");
+  const rendered = translateBackendError(
+    t,
+    JSON.stringify({
+      code: "WAYFERN_FONT_PACK_MISSING",
+      params: { os: "macos", packs: ["macos", "ubuntu"] },
+    }),
+  );
+  assert.ok(rendered.includes("macOS"), rendered);
+  assert.ok(rendered.includes("macos, ubuntu"), rendered);
+});
+
+test("a blocked slim reason is explained in the locale's own words", () => {
+  const en = localeFiles().find(([code]) => code === "en")[1];
+  const t = translatorFor(en, "en");
+  const rendered = translateBackendError(
+    t,
+    JSON.stringify({
+      code: "WAYFERN_FONT_PACKS_SLIM_BLOCKED",
+      params: { reason: "wayfern_running" },
+    }),
+  );
+  assert.ok(
+    rendered.includes(en.settings.wayfern.slim.blocked.wayfernRunning),
+    rendered,
+  );
+});

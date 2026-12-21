@@ -300,6 +300,68 @@
     },
     "network": {
       "title": "Network"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Wayfern font packs",
+      "engineDescription": "Font packs let Wayfern draw text correctly. They are installed with the Wayfern engine.",
+      "versionLabel": "Engine version",
+      "notInstalled": "Wayfern is not installed",
+      "notInstalledDescription": "Font packs come with the Wayfern engine. Download a Wayfern browser to install them.",
+      "mode": {
+        "full": "Full",
+        "slim": "Slim",
+        "unknown": "Unknown"
+      },
+      "loading": "Reading font packs…",
+      "retry": "Try again",
+      "refresh": "Refresh",
+      "loadError": "Could not read the Wayfern font packs.",
+      "storageLabel": "Disk usage",
+      "total": "Installed",
+      "required": "Required",
+      "reclaimable": "Reclaimable",
+      "packsTitle": "Font packs",
+      "packsDescription": "Each pack serves one operating system. Packs required by this computer or used by a profile are kept.",
+      "packs": {
+        "host": "This computer",
+        "inUse": "Used by {{profiles}} profile(s)",
+        "inUseOne": "Used by a profile",
+        "removable": "Can be removed",
+        "missing": "Missing",
+        "empty": "No font pack folders were found.",
+        "missingNotice": "Required font packs are missing ({{packs}}). Restore the full font packs or the browser may show text incorrectly."
+      },
+      "slim": {
+        "label": "Slim font packs",
+        "description": "Removes the font packs this computer and your profiles do not need and frees disk space. Required packs are kept.",
+        "action": "Slim",
+        "confirmTitle": "Slim Wayfern font packs?",
+        "confirmDescription": "This removes font packs this computer and your profiles do not need, freeing about {{size}}. Required packs are kept. You can restore the full packs later by downloading Wayfern again.",
+        "confirmAction": "Free {{size}}",
+        "success": "Wayfern font packs slimmed. Freed {{size}}. Packs required by this computer and your profiles were kept.",
+        "already": "The font packs are already slim.",
+        "nothing": "There is nothing to remove.",
+        "blocked": {
+          "unverifiedOsInUse": "Slimming is unavailable because a profile uses a font pack for another operating system.",
+          "hostUnverified": "Slimming has not been verified for this operating system.",
+          "wayfernRunning": "Close every running Wayfern browser before slimming the font packs.",
+          "versionUnverified": "Slimming has not been verified for this Wayfern version.",
+          "unknown": "Slimming is not available right now.",
+          "requiredPackMissing": "A required font pack is missing. Restore the full font packs first."
+        }
+      },
+      "restore": {
+        "label": "Restore full font packs",
+        "description": "Downloads the installed Wayfern version again so every font pack is back.",
+        "action": "Restore",
+        "confirmTitle": "Restore full Wayfern font packs?",
+        "confirmDescription": "This downloads and reinstalls the installed Wayfern version so all font packs are back.",
+        "confirmAction": "Download and restore",
+        "progress": "Downloading Wayfern again… {{percent}}%",
+        "success": "Full Wayfern font packs restored.",
+        "notNeeded": "All font packs are installed."
+      }
     }
   },
   "header": {
@@ -3100,7 +3162,12 @@
     "localTeamUnreachable": "The local team service cannot be reached.",
     "localTeamLogoutRequired": "Sign out of the local team account before saving a shared sync token.",
     "localTeamNotReady": "The local identity service is not ready yet.",
-    "feedbackCommunityMode": "Community mode does not send feedback to the Donut cloud. Report bugs and ideas on the fpbox GitHub Issues page."
+    "feedbackCommunityMode": "Community mode does not send feedback to the Donut cloud. Report bugs and ideas on the fpbox GitHub Issues page.",
+    "wayfernFontPackMissing": "Font packs for {{os}} are missing ({{packs}}). Open Settings → Wayfern to restore the full font packs, or create a profile for this computer's operating system.",
+    "wayfernFontPacksNotInstalled": "Wayfern is not installed, so there are no font packs to manage.",
+    "wayfernFontPacksSlimBlocked": "Wayfern font packs cannot be slimmed right now. {{reason}}",
+    "wayfernFontPacksSlimFailed": "Could not slim the Wayfern font packs. {{detail}}",
+    "wayfernFontPacksRestoreFailed": "Could not restore the Wayfern font packs. {{detail}}"
   },
   "rail": {
     "profiles": "Profiles",

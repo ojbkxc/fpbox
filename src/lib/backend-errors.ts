@@ -1,4 +1,5 @@
 import type { TFunction } from "i18next";
+import { slimBlockedReasonKey } from "./wayfern-font-packs.ts";
 
 /**
  * Backend error codes returned from Rust Tauri commands.
@@ -447,6 +448,14 @@ export type BackendErrorCode =
   | "WAYFERN_SCREEN_NOT_OFFERED"
   | "WAYFERN_SCREEN_NOT_FOUND"
   | "WAYFERN_SCREEN_OPTIONS_FAILED"
+  // Wayfern font packs, from `font_packs.rs`. `WAYFERN_FONT_PACK_MISSING`
+  // carries the profile's `os` and the missing `packs`; the slim/restore
+  // failures carry a `reason` or `detail`.
+  | "WAYFERN_FONT_PACK_MISSING"
+  | "WAYFERN_FONT_PACKS_NOT_INSTALLED"
+  | "WAYFERN_FONT_PACKS_SLIM_BLOCKED"
+  | "WAYFERN_FONT_PACKS_SLIM_FAILED"
+  | "WAYFERN_FONT_PACKS_RESTORE_FAILED"
   | "PROFILE_EXPORT_FAILED"
   | "PROFILE_EXPORT_TOO_LARGE"
   | "PROFILE_IMPORT_FAILED"
@@ -1514,6 +1523,32 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.wayfernScreenNotFound");
     case "WAYFERN_SCREEN_OPTIONS_FAILED":
       return t("backendErrors.wayfernScreenOptionsFailed", {
+        detail: parsed.params?.detail ?? "",
+      });
+    case "WAYFERN_FONT_PACK_MISSING": {
+      const rawPacks: unknown = parsed.params?.packs;
+      const packs = Array.isArray(rawPacks)
+        ? rawPacks.join(", ")
+        : typeof rawPacks === "string"
+          ? rawPacks
+          : "";
+      return t("backendErrors.wayfernFontPackMissing", {
+        os: remoteOsLabel(parsed.params?.os ?? ""),
+        packs,
+      });
+    }
+    case "WAYFERN_FONT_PACKS_NOT_INSTALLED":
+      return t("backendErrors.wayfernFontPacksNotInstalled");
+    case "WAYFERN_FONT_PACKS_SLIM_BLOCKED":
+      return t("backendErrors.wayfernFontPacksSlimBlocked", {
+        reason: t(slimBlockedReasonKey(parsed.params?.reason)),
+      });
+    case "WAYFERN_FONT_PACKS_SLIM_FAILED":
+      return t("backendErrors.wayfernFontPacksSlimFailed", {
+        detail: parsed.params?.detail ?? "",
+      });
+    case "WAYFERN_FONT_PACKS_RESTORE_FAILED":
+      return t("backendErrors.wayfernFontPacksRestoreFailed", {
         detail: parsed.params?.detail ?? "",
       });
     case "PROFILE_EXPORT_FAILED":

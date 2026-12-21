@@ -300,6 +300,68 @@
     },
     "network": {
       "title": "Ağ"
+    },
+    "wayfern": {
+      "title": "Wayfern",
+      "engineLabel": "Wayfern yazı tipi paketleri",
+      "engineDescription": "Yazı tipi paketleri Wayfern'in metni doğru çizmesini sağlar. Wayfern motoruyla birlikte kurulurlar.",
+      "versionLabel": "Motor sürümü",
+      "notInstalled": "Wayfern kurulu değil",
+      "notInstalledDescription": "Yazı tipi paketleri Wayfern motoruyla gelir. Kurmak için bir Wayfern tarayıcısı indirin.",
+      "mode": {
+        "full": "Tam",
+        "slim": "Hafif",
+        "unknown": "Bilinmiyor"
+      },
+      "loading": "Yazı tipi paketleri okunuyor…",
+      "retry": "Tekrar dene",
+      "refresh": "Yenile",
+      "loadError": "Wayfern yazı tipi paketleri okunamadı.",
+      "storageLabel": "Disk kullanımı",
+      "total": "Kurulu",
+      "required": "Gerekli",
+      "reclaimable": "Geri kazanılabilir",
+      "packsTitle": "Yazı tipi paketleri",
+      "packsDescription": "Her paket bir işletim sistemine hizmet eder. Bu bilgisayarın ihtiyaç duyduğu veya bir profilin kullandığı paketler korunur.",
+      "packs": {
+        "host": "Bu bilgisayar",
+        "inUse": "{{profiles}} profil tarafından kullanılıyor",
+        "inUseOne": "Bir profil tarafından kullanılıyor",
+        "removable": "Kaldırılabilir",
+        "missing": "Eksik",
+        "empty": "Yazı tipi paketi klasörü bulunamadı.",
+        "missingNotice": "Gerekli yazı tipi paketleri eksik ({{packs}}). Tam paketleri geri yükleyin; aksi halde tarayıcı metni yanlış gösterebilir."
+      },
+      "slim": {
+        "label": "Yazı tipi paketlerini hafiflet",
+        "description": "Bu bilgisayarın ve profillerinizin ihtiyaç duymadığı yazı tipi paketlerini kaldırır ve disk alanı açar. Gerekli paketler korunur.",
+        "action": "Hafiflet",
+        "confirmTitle": "Wayfern yazı tipi paketleri hafifletilsin mi?",
+        "confirmDescription": "Bu bilgisayarın ve profillerinizin ihtiyaç duymadığı yazı tipi paketlerini kaldırır ve yaklaşık {{size}} boşaltır. Gerekli paketler korunur. Tam paketleri daha sonra Wayfern'i yeniden indirerek geri yükleyebilirsiniz.",
+        "confirmAction": "{{size}} boşalt",
+        "success": "Wayfern yazı tipi paketleri hafifletildi. {{size}} boşaltıldı. Bu bilgisayarın ve profillerinizin ihtiyaç duyduğu paketler korundu.",
+        "already": "Yazı tipi paketleri zaten hafifletilmiş.",
+        "nothing": "Kaldırılacak bir şey yok.",
+        "blocked": {
+          "unverifiedOsInUse": "Bir profil başka bir işletim sisteminin yazı tipi paketini kullandığı için hafifletme kullanılamıyor.",
+          "hostUnverified": "Hafifletme bu işletim sistemi için doğrulanmadı.",
+          "wayfernRunning": "Yazı tipi paketlerini hafifletmeden önce çalışan tüm Wayfern tarayıcılarını kapatın.",
+          "versionUnverified": "Hafifletme bu Wayfern sürümü için doğrulanmadı.",
+          "unknown": "Hafifletme şu anda kullanılamıyor.",
+          "requiredPackMissing": "Gerekli bir yazı tipi paketi eksik. Önce tam paketleri geri yükleyin."
+        }
+      },
+      "restore": {
+        "label": "Tam yazı tipi paketlerini geri yükle",
+        "description": "Tüm yazı tipi paketlerini geri getirmek için kurulu Wayfern sürümünü yeniden indirir.",
+        "action": "Geri yükle",
+        "confirmTitle": "Tam Wayfern yazı tipi paketleri geri yüklensin mi?",
+        "confirmDescription": "Tüm yazı tipi paketlerini geri getirmek için kurulu Wayfern sürümü yeniden indirilir ve kurulur.",
+        "confirmAction": "İndir ve geri yükle",
+        "progress": "Wayfern yeniden indiriliyor… {{percent}}%",
+        "success": "Tam Wayfern yazı tipi paketleri geri yüklendi.",
+        "notNeeded": "Tüm yazı tipi paketleri kurulu."
+      }
     }
   },
   "header": {
@@ -3100,7 +3162,12 @@
     "localTeamUnreachable": "Yerel ekip hizmetine ulaşılamıyor.",
     "localTeamLogoutRequired": "Paylaşılan bir eşitleme belirteci kaydetmeden önce yerel ekip hesabından çıkış yapın.",
     "localTeamNotReady": "Yerel kimlik hizmeti henüz hazır değil.",
-    "feedbackCommunityMode": "Topluluk modu Donut bulutuna geri bildirim göndermez. Hataları ve fikirleri fpbox GitHub Issues sayfasında bildirin."
+    "feedbackCommunityMode": "Topluluk modu Donut bulutuna geri bildirim göndermez. Hataları ve fikirleri fpbox GitHub Issues sayfasında bildirin.",
+    "wayfernFontPackMissing": "{{os}} için yazı tipi paketleri eksik ({{packs}}). Tam paketleri geri yüklemek için Ayarlar → Wayfern'ı açın veya bu bilgisayarın işletim sistemine uygun bir profil oluşturun.",
+    "wayfernFontPacksNotInstalled": "Wayfern kurulu değil, bu yüzden yönetilecek yazı tipi paketi yok.",
+    "wayfernFontPacksSlimBlocked": "Wayfern yazı tipi paketleri şu anda hafifletilemiyor. {{reason}}",
+    "wayfernFontPacksSlimFailed": "Wayfern yazı tipi paketleri hafifletilemedi. {{detail}}",
+    "wayfernFontPacksRestoreFailed": "Wayfern yazı tipi paketleri geri yüklenemedi. {{detail}}"
   },
   "rail": {
     "profiles": "Profiller",
