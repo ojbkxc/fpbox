@@ -4311,10 +4311,6 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
-      // W8 engine status commands, read by the engine picker and About
-      // screen; listed until that UI references them.
-      "get_local_engines",
-      "get_local_chrome_status",
     ];
 
     // Extract command names from the generate_handler! macro in this file
