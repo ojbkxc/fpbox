@@ -5622,7 +5622,9 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} özel parmak izi değişiklikleri olmadan başlatılıyor",
-    "fingerprintEditsNeedPro": "Değişiklikleriniz saklanır ve etkin bir Pro planıyla yeniden uygulanır."
+    "fingerprintEditsNeedPro": "Değişiklikleriniz saklanır ve etkin bir Pro planıyla yeniden uygulanır.",
+    "chromeExtensionsUnsupported": "{{name}} uzantıları olmadan başlatılıyor",
+    "chromeExtensionsUnsupportedHint": "Google Chrome 137 ve üzeri, fpbox tarafından yüklenen uzantıları yok sayar. Chromium veya Chrome for Testing kullanın ya da bu profilin uzantı grubunu kaldırın."
   },
   "ephemeralStorage": {
     "onDisk": "Bu bilgisayarda geçici profiller verilerini diske yazar. Donut, tarayıcı kapandığında bu verileri siler. Verileri bellekte tutmak için WinFsp'yi yükleyin.",
@@ -5868,7 +5870,8 @@
       "sync": "Eşitleme",
       "portable": "Profil arşivleri",
       "clone": "Profil kopyalama",
-      "preLaunchGate": "Başlatma öncesi denetimler"
+      "preLaunchGate": "Başlatma öncesi denetimler",
+      "downloads": "Dosya indirmeleri"
     },
     "options": {
       "wayfernConfig": "Wayfern yapılandırması",

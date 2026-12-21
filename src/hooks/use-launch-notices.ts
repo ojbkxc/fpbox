@@ -25,16 +25,29 @@ export function useLaunchNotices(profiles: readonly BrowserProfile[]) {
       if (disposed) return;
       const { profile_id, code } = event.payload;
       const { t: translate, profiles: known } = latest.current;
-      if (code !== "FINGERPRINT_EDITS_NOT_APPLIED") return;
       const name =
         known.find((profile) => profile.id === profile_id)?.name ??
         translate("common.labels.unknownProfile");
-      showToast({
-        type: "info",
-        id: `launch-notice-${profile_id}`,
-        title: translate("launchNotice.fingerprintEditsNotApplied", { name }),
-        description: translate("launchNotice.fingerprintEditsNeedPro"),
-      });
+      const notice = (titleKey: string, descriptionKey: string) =>
+        showToast({
+          type: "info",
+          id: `launch-notice-${profile_id}`,
+          title: translate(titleKey, { name }),
+          description: translate(descriptionKey),
+        });
+      if (code === "FINGERPRINT_EDITS_NOT_APPLIED") {
+        notice(
+          "launchNotice.fingerprintEditsNotApplied",
+          "launchNotice.fingerprintEditsNeedPro",
+        );
+        return;
+      }
+      if (code === "CHROME_EXTENSIONS_UNSUPPORTED") {
+        notice(
+          "launchNotice.chromeExtensionsUnsupported",
+          "launchNotice.chromeExtensionsUnsupportedHint",
+        );
+      }
     });
     return () => {
       disposed = true;

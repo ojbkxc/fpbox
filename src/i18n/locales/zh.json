@@ -5622,7 +5622,9 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} 将在不含自定义指纹更改的情况下启动",
-    "fingerprintEditsNeedPro": "你的更改已保留，在 Pro 套餐有效时会再次生效。"
+    "fingerprintEditsNeedPro": "你的更改已保留，在 Pro 套餐有效时会再次生效。",
+    "chromeExtensionsUnsupported": "{{name}} 将在未加载扩展的情况下启动",
+    "chromeExtensionsUnsupportedHint": "Google Chrome 137 及更高版本会忽略由 fpbox 加载的扩展。请使用 Chromium 或 Chrome for Testing，或移除此 profile 的扩展组。"
   },
   "ephemeralStorage": {
     "onDisk": "在这台电脑上,临时配置文件会把数据写入磁盘。浏览器关闭时 Donut 会清除这些数据。安装 WinFsp 可将数据保留在内存中。",
@@ -5868,7 +5870,8 @@
       "sync": "同步",
       "portable": "Profile 归档",
       "clone": "Profile 克隆",
-      "preLaunchGate": "启动前检查"
+      "preLaunchGate": "启动前检查",
+      "downloads": "文件下载"
     },
     "options": {
       "wayfernConfig": "Wayfern 配置",

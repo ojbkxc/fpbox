@@ -458,6 +458,10 @@ const FEATURE_LABEL_KEYS: Record<string, string> = {
   cookie: "engines.features.cookieManage",
   cookieCopy: "engines.features.cookieCopy",
   cookieBot: "engines.features.cookieBot",
+  // The downloader (`download`) and the MCP download tools (`downloads`)
+  // report the same missing capability.
+  download: "engines.features.downloads",
+  downloads: "engines.features.downloads",
   agent: "engines.features.agent",
   remoteSession: "engines.features.remoteSession",
   remote: "engines.features.remoteSession",

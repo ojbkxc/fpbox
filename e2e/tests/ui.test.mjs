@@ -12453,3 +12453,73 @@ test("bulk edit keeps fingerprint fields off when a selected profile runs host C
     { extraEnv: CHROME_SEAM_ENV() },
   );
 });
+
+test("a launch that had to skip a Chrome profile's extensions says so once", async () => {
+  await withApp(
+    "ui-chrome-extension-notice",
+    async (app) => {
+      const profile = await app.invoke("create_browser_profile_new", {
+        name: "Chrome Extensions",
+        browserStr: "chrome",
+        version: "142.0.0.0",
+        releaseType: "stable",
+        proxyId: null,
+        vpnId: null,
+        wayfernConfig: null,
+        groupId: null,
+        ephemeral: false,
+        dnsBlocklist: null,
+        launchHook: null,
+      });
+      await app.waitForText(profile.name);
+      // The backend asks nothing here; the notice names the skipped extensions.
+      await app.invoke("plugin:event|emit", {
+        event: "launch-notice",
+        payload: {
+          profile_id: profile.id,
+          code: "CHROME_EXTENSIONS_UNSUPPORTED",
+        },
+      });
+      const title = en.launchNotice.chromeExtensionsUnsupported.replace(
+        "{{name}}",
+        "Chrome Extensions",
+      );
+      await app.waitFor(
+        async () =>
+          (await toastTexts(app)).some(
+            (text) =>
+              text.includes(title) &&
+              text.includes(en.launchNotice.chromeExtensionsUnsupportedHint),
+          ),
+        { description: "the Chrome extensions notice" },
+      );
+      // One notice per launch: a second one replaces the first, not doubles it.
+      await app.invoke("plugin:event|emit", {
+        event: "launch-notice",
+        payload: {
+          profile_id: profile.id,
+          code: "CHROME_EXTENSIONS_UNSUPPORTED",
+        },
+      });
+      await app.waitFor(
+        async () => {
+          const matching = (await toastTexts(app)).filter((text) =>
+            text.includes(title),
+          );
+          return matching.length === 1;
+        },
+        { description: "a single notice after the retry" },
+      );
+      // A notice this build does not know stays silent instead of blank.
+      await app.invoke("plugin:event|emit", {
+        event: "launch-notice",
+        payload: { profile_id: profile.id, code: "SOMETHING_ELSE" },
+      });
+      const afterUnknown = (await toastTexts(app)).filter((text) =>
+        text.includes(en.launchNotice.chromeExtensionsUnsupportedHint),
+      );
+      assert.equal(afterUnknown.length, 1);
+    },
+    { extraEnv: CHROME_SEAM_ENV() },
+  );
+});

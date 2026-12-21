@@ -5678,7 +5678,9 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} démarre sans ses modifications d'empreinte personnalisées",
-    "fingerprintEditsNeedPro": "Vos modifications sont conservées et s'appliquent de nouveau avec un forfait Pro actif."
+    "fingerprintEditsNeedPro": "Vos modifications sont conservées et s'appliquent de nouveau avec un forfait Pro actif.",
+    "chromeExtensionsUnsupported": "{{name}} démarre sans ses extensions",
+    "chromeExtensionsUnsupportedHint": "Google Chrome 137 et versions ultérieures ignorent les extensions chargées par fpbox. Utilisez Chromium ou Chrome for Testing, ou supprimez le groupe d'extensions de ce profil."
   },
   "ephemeralStorage": {
     "onDisk": "Sur cet ordinateur, les profils éphémères écrivent leurs données sur le disque. Donut les efface à la fermeture du navigateur. Installez WinFsp pour garder les données en mémoire.",
@@ -5924,7 +5926,8 @@
       "sync": "Synchronisation",
       "portable": "Archives de profil",
       "clone": "Clonage de profils",
-      "preLaunchGate": "Contrôles avant lancement"
+      "preLaunchGate": "Contrôles avant lancement",
+      "downloads": "Téléchargements de fichiers"
     },
     "options": {
       "wayfernConfig": "Configuration Wayfern",

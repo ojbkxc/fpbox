@@ -5622,7 +5622,9 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} khởi chạy mà không có các thay đổi vân tay tùy chỉnh",
-    "fingerprintEditsNeedPro": "Các thay đổi của bạn được giữ lại và sẽ áp dụng lại khi có gói Pro đang hoạt động."
+    "fingerprintEditsNeedPro": "Các thay đổi của bạn được giữ lại và sẽ áp dụng lại khi có gói Pro đang hoạt động.",
+    "chromeExtensionsUnsupported": "{{name}} khởi chạy mà không có tiện ích của nó",
+    "chromeExtensionsUnsupportedHint": "Google Chrome 137 trở lên bỏ qua tiện ích do fpbox tải. Hãy dùng Chromium hoặc Chrome for Testing, hoặc xóa nhóm tiện ích khỏi hồ sơ này."
   },
   "ephemeralStorage": {
     "onDisk": "Trên máy tính này, hồ sơ tạm thời ghi dữ liệu vào ổ đĩa. Donut xóa dữ liệu đó khi trình duyệt đóng. Hãy cài WinFsp để giữ dữ liệu trong bộ nhớ.",
@@ -5868,7 +5870,8 @@
       "sync": "Đồng bộ",
       "portable": "Kho lưu trữ hồ sơ",
       "clone": "Nhân bản hồ sơ",
-      "preLaunchGate": "Kiểm tra trước khi khởi chạy"
+      "preLaunchGate": "Kiểm tra trước khi khởi chạy",
+      "downloads": "Tải xuống tệp"
     },
     "options": {
       "wayfernConfig": "Cấu hình Wayfern",

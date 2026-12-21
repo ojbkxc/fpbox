@@ -5622,7 +5622,9 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} startet ohne die eigenen Fingerprint-Änderungen",
-    "fingerprintEditsNeedPro": "Deine Änderungen bleiben gespeichert und gelten wieder mit einem aktiven Pro-Abo."
+    "fingerprintEditsNeedPro": "Deine Änderungen bleiben gespeichert und gelten wieder mit einem aktiven Pro-Abo.",
+    "chromeExtensionsUnsupported": "{{name}} startet ohne seine Erweiterungen",
+    "chromeExtensionsUnsupportedHint": "Google Chrome 137 und neuer ignoriert Erweiterungen, die von fpbox geladen werden. Verwende Chromium oder Chrome for Testing oder entferne die Erweiterungsgruppe aus diesem Profil."
   },
   "ephemeralStorage": {
     "onDisk": "Auf diesem Computer schreiben flüchtige Profile ihre Daten auf den Datenträger. Donut löscht sie, wenn der Browser geschlossen wird. Installieren Sie WinFsp, um die Daten im Arbeitsspeicher zu halten.",
@@ -5868,7 +5870,8 @@
       "sync": "Synchronisierung",
       "portable": "Profilarchive",
       "clone": "Profil-Klonen",
-      "preLaunchGate": "Prüfungen vor dem Start"
+      "preLaunchGate": "Prüfungen vor dem Start",
+      "downloads": "Dateidownloads"
     },
     "options": {
       "wayfernConfig": "Wayfern-Konfiguration",

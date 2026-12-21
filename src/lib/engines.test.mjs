@@ -53,6 +53,14 @@ test("the capability matrix covers all eighteen features", () => {
   assert.equal(featureLabelKey(null), null);
 });
 
+test("backend feature ids outside the matrix map to the same labels", () => {
+  // The backend reports these shorter ids with ENGINE_FEATURE_UNSUPPORTED.
+  assert.equal(featureLabelKey("cookies"), "engines.features.cookieManage");
+  assert.equal(featureLabelKey("remote"), "engines.features.remoteSession");
+  assert.equal(featureLabelKey("download"), "engines.features.downloads");
+  assert.equal(featureLabelKey("downloads"), "engines.features.downloads");
+});
+
 test("Wayfern keeps every capability, the regression guardrail", () => {
   for (const feature of ENGINE_FEATURES) {
     assert.equal(supports("wayfern", feature), true, feature);

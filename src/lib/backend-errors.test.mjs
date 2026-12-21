@@ -442,4 +442,17 @@ test("engine errors name the engine, feature and version in the locale's words",
     }),
   );
   assert.ok(unknown.includes("firefox"), unknown);
+
+  // The downloader reports `download`, the MCP download tools `downloads`.
+  for (const feature of ["download", "downloads"]) {
+    const downloads = translateBackendError(
+      t,
+      JSON.stringify({
+        code: "ENGINE_FEATURE_UNSUPPORTED",
+        params: { feature, engine: "chrome" },
+      }),
+    );
+    assert.ok(downloads.includes("File downloads"), downloads);
+    assert.ok(!downloads.includes("This feature"), downloads);
+  }
 });

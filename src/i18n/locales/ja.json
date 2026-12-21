@@ -5622,7 +5622,9 @@
   },
   "launchNotice": {
     "fingerprintEditsNotApplied": "{{name}} はカスタムのフィンガープリント変更なしで起動します",
-    "fingerprintEditsNeedPro": "変更は保存されており、有効な Pro プランで再び適用されます。"
+    "fingerprintEditsNeedPro": "変更は保存されており、有効な Pro プランで再び適用されます。",
+    "chromeExtensionsUnsupported": "{{name}} は拡張機能なしで起動します",
+    "chromeExtensionsUnsupportedHint": "Google Chrome 137 以降は fpbox が読み込む拡張機能を無視します。Chromium または Chrome for Testing を使用するか、このプロファイルの拡張機能グループを削除してください。"
   },
   "ephemeralStorage": {
     "onDisk": "このコンピューターでは、一時的なプロファイルはデータをディスクに書き込みます。ブラウザを閉じると Donut がそのデータを消去します。データをメモリに保持するには WinFsp をインストールしてください。",
@@ -5868,7 +5870,8 @@
       "sync": "同期",
       "portable": "プロファイルアーカイブ",
       "clone": "プロファイルの複製",
-      "preLaunchGate": "起動前チェック"
+      "preLaunchGate": "起動前チェック",
+      "downloads": "ファイルのダウンロード"
     },
     "options": {
       "wayfernConfig": "Wayfern 設定",
