@@ -342,6 +342,11 @@ pub fn supports(browser: &str, feature: Feature) -> bool {
 // ---------------------------------------------------------------------------
 
 pub fn engine_unsupported(engine: &str) -> String {
+  // Camoufox was removed from Donut and keeps its dedicated, localized
+  // CAMOUFOX_REMOVED message instead of the generic unknown-engine one.
+  if engine == "camoufox" {
+    return serde_json::json!({ "code": "CAMOUFOX_REMOVED" }).to_string();
+  }
   crate::backend_error_with_params(
     "BROWSER_ENGINE_UNSUPPORTED",
     serde_json::json!({ "engine": engine }),
@@ -677,6 +682,21 @@ mod tests {
     assert!(require("chrome", Feature::Cookies).is_err());
     assert!(require("chrome", Feature::RemoteSession).is_err());
     assert!(require("chrome", Feature::CookieBotLocal).is_err());
+  }
+
+  #[test]
+  fn camoufox_keeps_its_dedicated_removed_code() {
+    let error = require_known("camoufox").unwrap_err();
+    let value: serde_json::Value = serde_json::from_str(&error).unwrap();
+    assert_eq!(value["code"], "CAMOUFOX_REMOVED");
+    assert!(value.get("params").is_none());
+    assert!(require("camoufox", Feature::Cdp).is_err());
+
+    // Any other unregistered id still reports the generic coded error.
+    let error = require_known("firefox").unwrap_err();
+    let value: serde_json::Value = serde_json::from_str(&error).unwrap();
+    assert_eq!(value["code"], "BROWSER_ENGINE_UNSUPPORTED");
+    assert_eq!(value["params"]["engine"], "firefox");
   }
 
   #[test]
