@@ -5534,3 +5534,175 @@ test("font packs report not installed and refuse slim and restore without Wayfer
     assert.equal(again.error?.code, "WAYFERN_FONT_PACKS_NOT_INSTALLED");
   });
 });
+
+const ENGINE_FEATURE_IDS = [
+  "fingerprint",
+  "fingerprintEdit",
+  "crossOs",
+  "launchArgs",
+  "screenSampler",
+  "cookieManage",
+  "cookieCopy",
+  "cookieBot",
+  "agent",
+  "remoteSession",
+  "remoteFleet",
+  "syncFollower",
+  "networkRequests",
+  "debugEndpoint",
+  "sync",
+  "portable",
+  "clone",
+  "preLaunchGate",
+];
+
+const CHROME_BLOCKED_FEATURES = {
+  fingerprint: ["engines.chrome.realFingerprint", "ENGINE_FEATURE_UNSUPPORTED"],
+  fingerprintEdit: [
+    "engines.chrome.realFingerprint",
+    "ENGINE_FEATURE_UNSUPPORTED",
+  ],
+  crossOs: ["engines.chrome.noCrossOs", "ENGINE_FEATURE_UNSUPPORTED"],
+  launchArgs: ["engines.chrome.realFingerprint", "ENGINE_FEATURE_UNSUPPORTED"],
+  screenSampler: [
+    "engines.chrome.realFingerprint",
+    "ENGINE_FEATURE_UNSUPPORTED",
+  ],
+  cookieManage: [
+    "engines.chrome.cookieUnsupported",
+    "ENGINE_FEATURE_UNSUPPORTED",
+  ],
+  cookieCopy: [
+    "engines.chrome.cookieUnsupported",
+    "ENGINE_FEATURE_UNSUPPORTED",
+  ],
+  cookieBot: ["cookieBot.requiresWayfern", "COOKIE_BOT_LOCAL_REQUIRES_WAYFERN"],
+  remoteSession: [
+    "engines.chrome.remoteUnsupported",
+    "ENGINE_FEATURE_UNSUPPORTED",
+  ],
+  remoteFleet: [
+    "engines.chrome.remoteUnsupported",
+    "ENGINE_FEATURE_UNSUPPORTED",
+  ],
+};
+
+test("local engines report Wayfern and a missing host Chrome", async () => {
+  await withApp(
+    "entities-local-engines-missing",
+    async (app) => {
+      const engines = await app.invoke("get_local_engines", { force: true });
+      assert.deepEqual(
+        engines.map((engine) => engine.id),
+        ["wayfern", "chrome"],
+      );
+      const [wayfern, chrome] = engines;
+
+      assert.equal(wayfern.source, "bundled");
+      assert.equal(wayfern.displayName, "Wayfern");
+      assert.equal(wayfern.available, false);
+      assert.equal(wayfern.error?.code, "BROWSER_NOT_DOWNLOADED");
+      for (const feature of ENGINE_FEATURE_IDS) {
+        assert.equal(wayfern.capabilities[feature].ok, true, feature);
+        assert.equal(
+          wayfern.capabilities[feature].reasonKey,
+          undefined,
+          feature,
+        );
+      }
+
+      assert.equal(chrome.source, "host");
+      assert.equal(chrome.displayName, "Google Chrome");
+      assert.equal(chrome.available, false);
+      assert.equal(chrome.version, null);
+      assert.equal(chrome.executable, null);
+      assert.equal(chrome.error?.code, "LOCAL_CHROME_NOT_INSTALLED");
+      for (const feature of ENGINE_FEATURE_IDS) {
+        const capability = chrome.capabilities[feature];
+        const blocked = CHROME_BLOCKED_FEATURES[feature];
+        if (blocked) {
+          assert.equal(capability.ok, false, feature);
+          assert.equal(capability.reasonKey, blocked[0], feature);
+          assert.equal(capability.errorCode, blocked[1], feature);
+        } else {
+          assert.equal(capability.ok, true, feature);
+          assert.equal(capability.reasonKey, undefined, feature);
+        }
+      }
+
+      const status = await app.invoke("get_local_chrome_status", {
+        force: true,
+      });
+      assert.equal(status.available, false);
+      assert.equal(status.name, "Google Chrome");
+      assert.equal(status.version, null);
+      assert.equal(status.executable, null);
+      assert.equal(status.channel, null);
+      assert.equal(status.minVersion, "112");
+      assert.equal(status.error?.code, "LOCAL_CHROME_NOT_INSTALLED");
+      assert.ok(status.checkedAt > 0);
+    },
+    { extraEnv: { DONUT_E2E_CHROME_PATH: "" } },
+  );
+});
+
+test("the e2e Chrome seam reports a detected host engine", async () => {
+  const executable = process.execPath;
+  await withApp(
+    "entities-local-engines-detected",
+    async (app) => {
+      const engines = await app.invoke("get_local_engines", { force: true });
+      const chrome = engines.find((engine) => engine.id === "chrome");
+      assert.equal(chrome.available, true);
+      assert.equal(chrome.displayName, "Google Chrome");
+      assert.equal(chrome.version, "143.0.2.0");
+      assert.equal(chrome.executable, executable);
+      assert.equal(chrome.error, null);
+      assert.equal(chrome.capabilities.fingerprint.ok, false);
+      assert.equal(chrome.capabilities.agent.ok, true);
+
+      const status = await app.invoke("get_local_chrome_status", {
+        force: true,
+      });
+      assert.equal(status.available, true);
+      assert.equal(status.name, "Chromium");
+      assert.equal(status.version, "143.0.2.0");
+      assert.equal(status.executable, executable);
+      assert.equal(status.channel, "chromium");
+      assert.equal(status.minVersion, "112");
+      assert.equal(status.error, null);
+    },
+    {
+      extraEnv: {
+        DONUT_E2E_CHROME_PATH: executable,
+        DONUT_E2E_CHROME_VERSION: "143.0.2.0",
+        DONUT_E2E_CHROME_CHANNEL: "chromium",
+      },
+    },
+  );
+});
+
+test("the e2e Chrome seam flags an unsupported version", async () => {
+  await withApp(
+    "entities-local-engines-old-chrome",
+    async (app) => {
+      const status = await app.invoke("get_local_chrome_status", {
+        force: true,
+      });
+      assert.equal(status.available, false);
+      assert.equal(status.version, "90.0.0.0");
+      assert.equal(status.error?.code, "LOCAL_CHROME_UNSUPPORTED_VERSION");
+      assert.match(status.error?.detail ?? "", /112/);
+      const engines = await app.invoke("get_local_engines", { force: true });
+      const chrome = engines.find((engine) => engine.id === "chrome");
+      assert.equal(chrome.available, false);
+      assert.equal(chrome.error?.code, "LOCAL_CHROME_UNSUPPORTED_VERSION");
+    },
+    {
+      extraEnv: {
+        DONUT_E2E_CHROME_PATH: process.execPath,
+        DONUT_E2E_CHROME_VERSION: "90.0.0.0",
+      },
+    },
+  );
+});

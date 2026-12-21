@@ -1215,6 +1215,10 @@
         "clientConfig": {
           "title": "クライアント設定",
           "description": "一覧にないクライアントの MCP 設定にこのエントリを追加します。"
+        },
+        "createProfile": {
+          "title": "Chrome プロファイルを作成",
+          "description": "このコンピューターにインストールされている Google Chrome を使用するプロファイルを作成します。browser には \"wayfern\" または \"chrome\" を指定します。Chrome プロファイルは実際の Chrome 指紋を使用し、ダウンロードは不要です。"
         }
       },
       "tryIt": "試す",
@@ -1840,7 +1844,8 @@
       "notSupported": "フィンガープリント編集は Wayfern プロファイルでのみ利用できます。",
       "lockedTitle": "フィンガープリントの表示と編集は Pro 機能です",
       "lockedDescription": "プロファイルのフィンガープリントを表示・編集するには、有効な有料プランが必要です。",
-      "customValuesKept": "カスタムのフィンガープリント値は保存されています。アカウントに有効な Pro プランがあるときに適用されます。"
+      "customValuesKept": "カスタムのフィンガープリント値は保存されています。アカウントに有効な Pro プランがあるときに適用されます。",
+      "chromeNotice": "Google Chrome プロファイルはこのコンピューターにインストールされている Chrome の実際の指紋を使用します。このエンジンでは指紋の編集は利用できません。"
     },
     "syncStatusValue": {
       "waiting": "待機中",
@@ -1873,7 +1878,8 @@
       "moreActions": "{{name}} のその他の操作",
       "close": "{{name}} の詳細を閉じる",
       "copyId": "{{name}} の ID をコピー",
-      "runRemoteLocal": "セルフホストのホストで {{name}} を実行"
+      "runRemoteLocal": "セルフホストのホストで {{name}} を実行",
+      "runRemoteUnavailable": "このエンジンではリモートセッションは利用できません。"
     },
     "runningBanner": "編集するにはプロファイルを停止してください。",
     "debug": {
@@ -2309,7 +2315,8 @@
     "cancelledSummary": "インポートをキャンセルしました。{{total}} 件中 {{imported}} 件をインポートしました。",
     "statusCancelled": "未インポート",
     "importRemaining": "残りをインポート",
-    "notifyTitle": "プロファイルのインポートが完了しました"
+    "notifyTitle": "プロファイルのインポートが完了しました",
+    "importedAsChrome": "Google Chrome としてインポート"
   },
   "syncTooltips": {
     "syncing": "同期中...",
@@ -2602,7 +2609,8 @@
       "openRun": "実行を開く",
       "loadingRoutines": "ルーティンを読み込み中…",
       "noRoutines": "ルーティンはまだありません"
-    }
+    },
+    "engineUnavailable": "起動できません: このコンピューターに Google Chrome がインストールされていません。"
   },
   "dataTableActionBar": {
     "selected": "{{count}} 件選択",
@@ -3167,7 +3175,12 @@
     "wayfernFontPacksNotInstalled": "Wayfern がインストールされていないため、管理するフォントパックはありません。",
     "wayfernFontPacksSlimBlocked": "現在 Wayfern フォントパックをスリム化できません。{{reason}}",
     "wayfernFontPacksSlimFailed": "Wayfern フォントパックをスリム化できませんでした。{{detail}}",
-    "wayfernFontPacksRestoreFailed": "Wayfern フォントパックを復元できませんでした。{{detail}}"
+    "wayfernFontPacksRestoreFailed": "Wayfern フォントパックを復元できませんでした。{{detail}}",
+    "localChromeNotInstalled": "このコンピューターに Google Chrome がインストールされていません。Google Chrome をインストールしてから再試行してください。",
+    "localChromeUnsupportedVersion": "Google Chrome {{version}} は古すぎます。バージョン {{min}} 以上が必要です。",
+    "localChromeLaunchFailed": "Google Chrome を起動できませんでした。{{detail}}",
+    "browserEngineUnsupported": "サポートされていないブラウザエンジンです: {{engine}}。",
+    "chromeExtensionsUnsupported": "Google Chrome 137 以降は fpbox が読み込む拡張機能を無視します。Chromium または Chrome for Testing を使用するか、このプロファイルの拡張機能グループを削除してください。"
   },
   "rail": {
     "profiles": "プロファイル",
@@ -3941,7 +3954,8 @@
       "dueSoon_other": "今後 24 時間で {{count}} 件のプロファイル",
       "nothingScheduled": "予定はありません",
       "blocked": "実行できるプロファイルがありません。下の一覧を確認してください。"
-    }
+    },
+    "requiresWayfern": "Cookie Bot は Wayfern プロファイルのみに対応しています（このエンジンは実際の Chrome 指紋を使用します）。"
   },
   "prelaunchGate": {
     "titleBlocked": "起動をブロックしました",
@@ -5808,5 +5822,57 @@
     "expired": "期限切れ",
     "accepted": "承認済み",
     "noPermission": "招待を管理できるのはチームのオーナーと管理者のみです。"
+  },
+  "engines": {
+    "label": "ブラウザエンジン",
+    "unknown": "不明なエンジン",
+    "unknownFeature": "この機能",
+    "wayfern": {
+      "name": "Wayfern",
+      "description": "指紋を設定できるアンチ検出 Chromium"
+    },
+    "chrome": {
+      "name": "Google Chrome",
+      "description": "このコンピューターにインストールされている Google Chrome を使用します",
+      "onThisComputer": "Google Chrome（このコンピューター）",
+      "detected": "検出済み: {{name}} {{version}}",
+      "notDetected": "このコンピューターに Google Chrome が見つかりません",
+      "install": "Google Chrome をインストール",
+      "recheck": "再検出",
+      "checking": "Google Chrome を検索中…",
+      "realFingerprint": "Google Chrome は実際の指紋を使用します。fpbox はこのエンジン向けにブラウザシグナルを偽装したり注入したりしません。",
+      "noCrossOs": "Google Chrome プロファイルはこのコンピューターのオペレーティングシステム上でのみ実行されます。",
+      "versionFollowsHost": "プロファイルはこのコンピューターにインストールされている Chrome のバージョンに従います。",
+      "createNeedsChrome": "Chrome プロファイルを作成するには、このコンピューターに Google Chrome をインストールしてください。",
+      "cookieUnsupported": "Google Chrome プロファイルでは Cookie 管理はまだ利用できません。",
+      "remoteUnsupported": "リモートセッションには Wayfern プロファイルが必要です。"
+    },
+    "featureUnavailable": "{{feature}} は {{engine}} プロファイルではまだ利用できません。",
+    "optionUnsupported": "{{feature}} はこのエンジンではサポートされていません。",
+    "features": {
+      "fingerprint": "指紋の編集",
+      "fingerprintEdit": "指紋の編集",
+      "crossOs": "クロス OS プロファイル",
+      "launchArgs": "起動引数",
+      "screenSampler": "画面サンプリング",
+      "cookieManage": "Cookie 管理",
+      "cookieCopy": "Cookie のコピー",
+      "cookieBot": "Cookie Bot",
+      "agent": "Agent",
+      "remoteSession": "リモートセッション",
+      "remoteFleet": "リモートフリート",
+      "syncFollower": "同期フォロワー",
+      "networkRequests": "ネットワークリクエスト",
+      "debugEndpoint": "デバッグエンドポイント",
+      "sync": "同期",
+      "portable": "プロファイルアーカイブ",
+      "clone": "プロファイルの複製",
+      "preLaunchGate": "起動前チェック"
+    },
+    "options": {
+      "wayfernConfig": "Wayfern 設定",
+      "version": "バージョン",
+      "engineSource": "エンジンソース"
+    }
   }
 }

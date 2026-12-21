@@ -1224,6 +1224,10 @@
         "clientConfig": {
           "title": "Configuración del cliente",
           "description": "Añade esta entrada a la configuración MCP de un cliente que no está en la lista."
+        },
+        "createProfile": {
+          "title": "Crear un perfil de Chrome",
+          "description": "Crea un perfil que usa el Google Chrome instalado en este equipo. Establece browser en \"wayfern\" o \"chrome\"; los perfiles de Chrome usan la huella real de Chrome y no necesitan descarga."
         }
       },
       "tryIt": "Probar",
@@ -1851,7 +1855,8 @@
       "notSupported": "La edición de huellas digitales solo está disponible para perfiles Wayfern.",
       "lockedTitle": "Ver y editar la huella digital es una función Pro",
       "lockedDescription": "Ver y editar la huella digital de un perfil requiere un plan de pago activo.",
-      "customValuesKept": "Tus valores de huella personalizados se conservan. Se aplican cuando la cuenta tiene un plan Pro activo."
+      "customValuesKept": "Tus valores de huella personalizados se conservan. Se aplican cuando la cuenta tiene un plan Pro activo.",
+      "chromeNotice": "Los perfiles de Google Chrome usan la huella real del Chrome instalado en este equipo. La edición de huella no está disponible para este motor."
     },
     "syncStatusValue": {
       "waiting": "Esperando",
@@ -1884,7 +1889,8 @@
       "moreActions": "Más acciones para {{name}}",
       "close": "Cerrar los detalles de {{name}}",
       "copyId": "Copiar el ID de {{name}}",
-      "runRemoteLocal": "Ejecutar {{name}} en tu host autoalojado"
+      "runRemoteLocal": "Ejecutar {{name}} en tu host autoalojado",
+      "runRemoteUnavailable": "Las sesiones remotas no están disponibles para este motor."
     },
     "runningBanner": "Detén el perfil para editarlo.",
     "debug": {
@@ -2325,7 +2331,8 @@
     "cancelledSummary": "Importación cancelada. {{imported}} de {{total}} importados.",
     "statusCancelled": "No importado",
     "importRemaining": "Importar el resto",
-    "notifyTitle": "Importación de perfiles terminada"
+    "notifyTitle": "Importación de perfiles terminada",
+    "importedAsChrome": "Importado como Google Chrome"
   },
   "syncTooltips": {
     "syncing": "Sincronizando...",
@@ -2621,7 +2628,8 @@
       "openRun": "Abrir ejecución",
       "loadingRoutines": "Cargando rutinas…",
       "noRoutines": "Aún no hay rutinas"
-    }
+    },
+    "engineUnavailable": "No se puede iniciar: Google Chrome no está instalado en este equipo."
   },
   "dataTableActionBar": {
     "selected": "{{count}} seleccionados",
@@ -3187,7 +3195,12 @@
     "wayfernFontPacksNotInstalled": "Wayfern no está instalado, así que no hay paquetes de fuentes que gestionar.",
     "wayfernFontPacksSlimBlocked": "No se pueden reducir los paquetes de fuentes de Wayfern en este momento. {{reason}}",
     "wayfernFontPacksSlimFailed": "No se pudieron reducir los paquetes de fuentes de Wayfern. {{detail}}",
-    "wayfernFontPacksRestoreFailed": "No se pudieron restaurar los paquetes de fuentes de Wayfern. {{detail}}"
+    "wayfernFontPacksRestoreFailed": "No se pudieron restaurar los paquetes de fuentes de Wayfern. {{detail}}",
+    "localChromeNotInstalled": "Google Chrome no está instalado en este equipo. Instala Google Chrome e inténtalo de nuevo.",
+    "localChromeUnsupportedVersion": "Google Chrome {{version}} es demasiado antiguo. Se requiere la versión {{min}} o posterior.",
+    "localChromeLaunchFailed": "No se pudo iniciar Google Chrome. {{detail}}",
+    "browserEngineUnsupported": "Motor del navegador no compatible: {{engine}}.",
+    "chromeExtensionsUnsupported": "Google Chrome 137 y versiones posteriores ignoran las extensiones cargadas por fpbox. Usa Chromium o Chrome for Testing, o quita el grupo de extensiones de este perfil."
   },
   "rail": {
     "profiles": "Perfiles",
@@ -3982,7 +3995,8 @@
       "dueSoon_many": "{{count}} perfiles en las próximas 24 h",
       "nothingScheduled": "Nada programado",
       "blocked": "Ningún perfil puede ejecutarse. Revisa la lista de abajo."
-    }
+    },
+    "requiresWayfern": "Cookie Bot solo admite perfiles de Wayfern (este motor usa la huella real de Chrome)."
   },
   "prelaunchGate": {
     "titleBlocked": "Inicio bloqueado",
@@ -5864,5 +5878,57 @@
     "expired": "caducada",
     "accepted": "aceptada",
     "noPermission": "Solo los propietarios y administradores del equipo pueden gestionar invitaciones."
+  },
+  "engines": {
+    "label": "Motor del navegador",
+    "unknown": "Motor desconocido",
+    "unknownFeature": "Esta función",
+    "wayfern": {
+      "name": "Wayfern",
+      "description": "Chromium antidetect con huella configurable"
+    },
+    "chrome": {
+      "name": "Google Chrome",
+      "description": "Usa el Google Chrome instalado en este equipo",
+      "onThisComputer": "Google Chrome (este equipo)",
+      "detected": "Detectado: {{name}} {{version}}",
+      "notDetected": "No se encontró Google Chrome en este equipo",
+      "install": "Instalar Google Chrome",
+      "recheck": "Volver a comprobar",
+      "checking": "Buscando Google Chrome…",
+      "realFingerprint": "Google Chrome usa su huella real. fpbox no suplanta ni inyecta señales del navegador para este motor.",
+      "noCrossOs": "Los perfiles de Google Chrome se ejecutan en el sistema operativo de este equipo.",
+      "versionFollowsHost": "Los perfiles siguen la versión de Chrome instalada en este equipo.",
+      "createNeedsChrome": "Instala Google Chrome en este equipo para crear un perfil de Chrome.",
+      "cookieUnsupported": "La gestión de cookies aún no está disponible para perfiles de Google Chrome.",
+      "remoteUnsupported": "Las sesiones remotas requieren un perfil de Wayfern."
+    },
+    "featureUnavailable": "{{feature}} aún no está disponible para perfiles de {{engine}}.",
+    "optionUnsupported": "{{feature}} no es compatible con este motor.",
+    "features": {
+      "fingerprint": "Edición de huella",
+      "fingerprintEdit": "Edición de huella",
+      "crossOs": "Perfiles entre sistemas operativos",
+      "launchArgs": "Argumentos de inicio",
+      "screenSampler": "Muestreo de pantalla",
+      "cookieManage": "Gestión de cookies",
+      "cookieCopy": "Copia de cookies",
+      "cookieBot": "Cookie Bot",
+      "agent": "Agente",
+      "remoteSession": "Sesiones remotas",
+      "remoteFleet": "Flota remota",
+      "syncFollower": "Seguidores sincronizados",
+      "networkRequests": "Solicitudes de red",
+      "debugEndpoint": "Punto de depuración",
+      "sync": "Sincronización",
+      "portable": "Archivos de perfil",
+      "clone": "Clonación de perfiles",
+      "preLaunchGate": "Comprobaciones previas al inicio"
+    },
+    "options": {
+      "wayfernConfig": "Configuración de Wayfern",
+      "version": "Versión",
+      "engineSource": "Origen del motor"
+    }
   }
 }

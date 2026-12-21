@@ -15,13 +15,15 @@ export interface BrowserProfile {
   name: string;
   browser: string;
   version: string;
+  /** Where a host engine's executable comes from ("host", future "cft"). */
+  engine_source?: string | null;
   proxy_id?: string; // Reference to stored proxy
   vpn_id?: string; // Reference to stored VPN config
   launch_hook?: string;
   process_id?: number;
   last_launch?: number;
   release_type: string;
-  wayfern_config?: WayfernConfig; // Wayfern configuration
+  wayfern_config?: WayfernConfig | null; // Wayfern configuration; null for host engines
   group_id?: string; // Reference to profile group
   tags?: string[];
   note?: string; // User note
@@ -407,6 +409,8 @@ export interface ProfileStatus {
  */
 export interface TemplateSettings {
   name_prefix?: string | null;
+  /** Browser engine the template creates ("wayfern" when unset). */
+  engine?: string | null;
   proxy_id?: string | null;
   vpn_id?: string | null;
   /** Proxies to spread new profiles across, one each in turn. */

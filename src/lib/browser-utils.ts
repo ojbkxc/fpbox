@@ -18,9 +18,9 @@ import {
   FaWindows,
 } from "react-icons/fa";
 import { LuLock } from "react-icons/lu";
-import { getCurrentOS } from "@/lib/platform";
+import { getCurrentOS } from "./platform.ts";
 
-export { getCurrentOS } from "@/lib/platform";
+export { getCurrentOS } from "./platform.ts";
 
 /**
  * Map internal browser names to display names
@@ -28,6 +28,7 @@ export { getCurrentOS } from "@/lib/platform";
 export function getBrowserDisplayName(browserType: string): string {
   const browserNames: Record<string, string> = {
     wayfern: "Wayfern",
+    chrome: "Google Chrome",
   };
 
   return browserNames[browserType] || browserType;
@@ -41,6 +42,7 @@ export function getBrowserDisplayName(browserType: string): string {
 export function getBrowserIcon(browserType: string) {
   switch (browserType) {
     case "wayfern":
+    case "chrome":
       return FaChrome;
     default:
       return FaExclamationTriangle;
@@ -110,7 +112,7 @@ export function getProfileNativeOs(profile: {
 export function isCrossOsProfile(profile: {
   browser: string;
   host_os?: string;
-  wayfern_config?: { os?: string };
+  wayfern_config?: { os?: string } | null;
 }): boolean {
   if (profile.browser === "wayfern") return false;
   const profileOs = profile.host_os || profile.wayfern_config?.os;

@@ -56,6 +56,14 @@ export const commandCoverage = {
       "font_packs::restore_wayfern_font_packs",
     ],
   },
+  localEngines: {
+    suite: "entities",
+    level: "integration",
+    commands: [
+      "engines::get_local_engines",
+      "local_chrome::get_local_chrome_status",
+    ],
+  },
   localCapabilities: {
     suite: "entities",
     level: "integration",

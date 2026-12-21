@@ -1215,6 +1215,10 @@
         "clientConfig": {
           "title": "Cấu hình client",
           "description": "Thêm mục này vào cấu hình MCP của một client không có trong danh sách."
+        },
+        "createProfile": {
+          "title": "Tạo hồ sơ Chrome",
+          "description": "Tạo hồ sơ dùng Google Chrome cài trên máy này. Đặt browser thành \"wayfern\" hoặc \"chrome\"; hồ sơ Chrome dùng dấu vân tay Chrome thật và không cần tải xuống."
         }
       },
       "tryIt": "Thử",
@@ -1840,7 +1844,8 @@
       "notSupported": "Chỉnh sửa vân tay chỉ khả dụng cho profile Wayfern.",
       "lockedTitle": "Xem và chỉnh sửa vân tay là tính năng Pro",
       "lockedDescription": "Việc xem và chỉnh sửa vân tay của profile yêu cầu gói trả phí đang hoạt động.",
-      "customValuesKept": "Các giá trị vân tay tùy chỉnh của bạn được giữ lại. Chúng áp dụng khi tài khoản có gói Pro đang hoạt động."
+      "customValuesKept": "Các giá trị vân tay tùy chỉnh của bạn được giữ lại. Chúng áp dụng khi tài khoản có gói Pro đang hoạt động.",
+      "chromeNotice": "Hồ sơ Google Chrome dùng dấu vân tay thật của Chrome cài trên máy này. Chỉnh sửa dấu vân tay không khả dụng cho nhân này."
     },
     "syncStatusValue": {
       "waiting": "Đang chờ",
@@ -1873,7 +1878,8 @@
       "moreActions": "Thao tác khác cho {{name}}",
       "close": "Đóng chi tiết của {{name}}",
       "copyId": "Sao chép ID của {{name}}",
-      "runRemoteLocal": "Chạy {{name}} trên máy chủ tự lưu trữ của bạn"
+      "runRemoteLocal": "Chạy {{name}} trên máy chủ tự lưu trữ của bạn",
+      "runRemoteUnavailable": "Phiên từ xa không khả dụng cho nhân này."
     },
     "runningBanner": "Dừng hồ sơ để chỉnh sửa.",
     "debug": {
@@ -2309,7 +2315,8 @@
     "cancelledSummary": "Đã hủy nhập. Đã nhập {{imported}}/{{total}}.",
     "statusCancelled": "Chưa nhập",
     "importRemaining": "Nhập phần còn lại",
-    "notifyTitle": "Đã nhập xong hồ sơ"
+    "notifyTitle": "Đã nhập xong hồ sơ",
+    "importedAsChrome": "Đã nhập dưới dạng Google Chrome"
   },
   "syncTooltips": {
     "syncing": "Đang đồng bộ...",
@@ -2602,7 +2609,8 @@
       "openRun": "Mở lượt chạy",
       "loadingRoutines": "Đang tải quy trình…",
       "noRoutines": "Chưa có quy trình"
-    }
+    },
+    "engineUnavailable": "Không thể khởi chạy: Google Chrome chưa được cài trên máy này."
   },
   "dataTableActionBar": {
     "selected": "Đã chọn {{count}}",
@@ -3167,7 +3175,12 @@
     "wayfernFontPacksNotInstalled": "Wayfern chưa được cài đặt nên không có gói phông chữ để quản lý.",
     "wayfernFontPacksSlimBlocked": "Hiện không thể thu gọn gói phông chữ Wayfern. {{reason}}",
     "wayfernFontPacksSlimFailed": "Không thể thu gọn gói phông chữ Wayfern. {{detail}}",
-    "wayfernFontPacksRestoreFailed": "Không thể khôi phục gói phông chữ Wayfern. {{detail}}"
+    "wayfernFontPacksRestoreFailed": "Không thể khôi phục gói phông chữ Wayfern. {{detail}}",
+    "localChromeNotInstalled": "Google Chrome chưa được cài trên máy này. Hãy cài Google Chrome rồi thử lại.",
+    "localChromeUnsupportedVersion": "Google Chrome {{version}} quá cũ. Cần phiên bản {{min}} trở lên.",
+    "localChromeLaunchFailed": "Không thể khởi chạy Google Chrome. {{detail}}",
+    "browserEngineUnsupported": "Nhân trình duyệt không được hỗ trợ: {{engine}}.",
+    "chromeExtensionsUnsupported": "Google Chrome 137 trở lên bỏ qua tiện ích do fpbox tải. Hãy dùng Chromium hoặc Chrome for Testing, hoặc xóa nhóm tiện ích khỏi hồ sơ này."
   },
   "rail": {
     "profiles": "Profile",
@@ -3941,7 +3954,8 @@
       "dueSoon_other": "{{count}} hồ sơ trong 24 giờ tới",
       "nothingScheduled": "Chưa lên lịch gì",
       "blocked": "Chưa có hồ sơ nào chạy được. Xem danh sách bên dưới."
-    }
+    },
+    "requiresWayfern": "Cookie Bot chỉ hỗ trợ hồ sơ Wayfern (nhân này dùng dấu vân tay Chrome thật)."
   },
   "prelaunchGate": {
     "titleBlocked": "Đã chặn khởi chạy",
@@ -5808,5 +5822,57 @@
     "expired": "đã hết hạn",
     "accepted": "đã chấp nhận",
     "noPermission": "Chỉ chủ nhóm và quản trị viên mới có thể quản lý lời mời."
+  },
+  "engines": {
+    "label": "Nhân trình duyệt",
+    "unknown": "Nhân không xác định",
+    "unknownFeature": "Tính năng này",
+    "wayfern": {
+      "name": "Wayfern",
+      "description": "Chromium chống phát hiện với dấu vân tay có thể cấu hình"
+    },
+    "chrome": {
+      "name": "Google Chrome",
+      "description": "Sử dụng Google Chrome đã cài trên máy này",
+      "onThisComputer": "Google Chrome (máy này)",
+      "detected": "Đã phát hiện {{name}} {{version}}",
+      "notDetected": "Không tìm thấy Google Chrome trên máy này",
+      "install": "Cài đặt Google Chrome",
+      "recheck": "Kiểm tra lại",
+      "checking": "Đang tìm Google Chrome…",
+      "realFingerprint": "Google Chrome sử dụng dấu vân tay thật của nó. fpbox không giả mạo hay chèn tín hiệu trình duyệt cho nhân này.",
+      "noCrossOs": "Hồ sơ Google Chrome chạy trên hệ điều hành của máy này.",
+      "versionFollowsHost": "Hồ sơ theo phiên bản Chrome được cài trên máy này.",
+      "createNeedsChrome": "Hãy cài Google Chrome trên máy này để tạo hồ sơ Chrome.",
+      "cookieUnsupported": "Quản lý cookie chưa khả dụng cho hồ sơ Google Chrome.",
+      "remoteUnsupported": "Phiên từ xa yêu cầu hồ sơ Wayfern."
+    },
+    "featureUnavailable": "{{feature}} chưa khả dụng cho hồ sơ {{engine}}.",
+    "optionUnsupported": "{{feature}} không được nhân này hỗ trợ.",
+    "features": {
+      "fingerprint": "Chỉnh sửa dấu vân tay",
+      "fingerprintEdit": "Chỉnh sửa dấu vân tay",
+      "crossOs": "Hồ sơ đa hệ điều hành",
+      "launchArgs": "Đối số khởi chạy",
+      "screenSampler": "Lấy mẫu màn hình",
+      "cookieManage": "Quản lý cookie",
+      "cookieCopy": "Sao chép cookie",
+      "cookieBot": "Cookie Bot",
+      "agent": "Tác nhân",
+      "remoteSession": "Phiên từ xa",
+      "remoteFleet": "Đội máy từ xa",
+      "syncFollower": "Trình theo dõi đồng bộ",
+      "networkRequests": "Yêu cầu mạng",
+      "debugEndpoint": "Điểm gỡ lỗi",
+      "sync": "Đồng bộ",
+      "portable": "Kho lưu trữ hồ sơ",
+      "clone": "Nhân bản hồ sơ",
+      "preLaunchGate": "Kiểm tra trước khi khởi chạy"
+    },
+    "options": {
+      "wayfernConfig": "Cấu hình Wayfern",
+      "version": "Phiên bản",
+      "engineSource": "Nguồn nhân"
+    }
   }
 }

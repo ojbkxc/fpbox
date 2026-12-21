@@ -1,4 +1,10 @@
 import type { TFunction } from "i18next";
+import {
+  CHROME_MIN_VERSION,
+  engineNameKey,
+  featureLabelKey,
+  optionLabelKey,
+} from "./engines.ts";
 import { slimBlockedReasonKey } from "./wayfern-font-packs.ts";
 
 /**
@@ -512,6 +518,16 @@ export type BackendErrorCode =
   | "PROXY_UPSTREAM_TIMEOUT"
   | "PROXY_AUTH_FAILED"
   | "VPN_UNREACHABLE"
+  // Local browser engines, from the engines and local_chrome modules. The
+  // unsupported-option and unsupported-feature codes carry `feature` (and
+  // `engine`); the Chrome version error carries `version` and `min`.
+  | "LOCAL_CHROME_NOT_INSTALLED"
+  | "LOCAL_CHROME_UNSUPPORTED_VERSION"
+  | "LOCAL_CHROME_LAUNCH_FAILED"
+  | "BROWSER_ENGINE_UNSUPPORTED"
+  | "ENGINE_OPTION_UNSUPPORTED"
+  | "ENGINE_FEATURE_UNSUPPORTED"
+  | "CHROME_EXTENSIONS_UNSUPPORTED"
   | "INTERNAL_ERROR";
 
 export interface BackendError {
@@ -580,6 +596,29 @@ function remoteOsLabel(platform: string): string {
     default:
       return platform;
   }
+}
+
+/** A browser engine id as a person reads it; unknown ids stay verbatim. */
+function engineLabel(t: TFunction, engine: string | undefined): string {
+  const key = engineNameKey(engine);
+  if (key) return t(key);
+  return engine && engine.trim() !== "" ? engine : t("engines.unknown");
+}
+
+/** A feature id from `ENGINE_FEATURE_UNSUPPORTED` as a person reads it. */
+function featureLabel(t: TFunction, feature: string | undefined): string {
+  const key = featureLabelKey(feature);
+  if (key) return t(key);
+  return feature && feature.trim() !== ""
+    ? feature
+    : t("engines.unknownFeature");
+}
+
+/** An option name from `ENGINE_OPTION_UNSUPPORTED` as a person reads it. */
+function optionLabel(t: TFunction, option: string | undefined): string {
+  const key = optionLabelKey(option);
+  if (key) return t(key);
+  return option && option.trim() !== "" ? option : t("engines.unknownFeature");
 }
 
 export function translateBackendError(t: TFunction, err: unknown): string {
@@ -1679,6 +1718,32 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.proxyAuthFailed");
     case "VPN_UNREACHABLE":
       return t("backendErrors.vpnUnreachable");
+    case "LOCAL_CHROME_NOT_INSTALLED":
+      return t("backendErrors.localChromeNotInstalled");
+    case "LOCAL_CHROME_UNSUPPORTED_VERSION":
+      return t("backendErrors.localChromeUnsupportedVersion", {
+        version: parsed.params?.version ?? "",
+        min: parsed.params?.min ?? CHROME_MIN_VERSION,
+      });
+    case "LOCAL_CHROME_LAUNCH_FAILED":
+      return t("backendErrors.localChromeLaunchFailed", {
+        detail: parsed.params?.detail ?? "",
+      });
+    case "BROWSER_ENGINE_UNSUPPORTED":
+      return t("backendErrors.browserEngineUnsupported", {
+        engine: engineLabel(t, parsed.params?.engine),
+      });
+    case "ENGINE_OPTION_UNSUPPORTED":
+      return t("engines.optionUnsupported", {
+        feature: optionLabel(t, parsed.params?.feature),
+      });
+    case "ENGINE_FEATURE_UNSUPPORTED":
+      return t("engines.featureUnavailable", {
+        feature: featureLabel(t, parsed.params?.feature),
+        engine: engineLabel(t, parsed.params?.engine),
+      });
+    case "CHROME_EXTENSIONS_UNSUPPORTED":
+      return t("backendErrors.chromeExtensionsUnsupported");
     case "INTERNAL_ERROR":
       return t("backendErrors.internal", {
         detail: parsed.params?.detail ?? "",

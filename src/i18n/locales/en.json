@@ -1215,6 +1215,10 @@
         "clientConfig": {
           "title": "Client configuration",
           "description": "Add this entry to the MCP configuration of a client that is not in the list."
+        },
+        "createProfile": {
+          "title": "Create a Chrome profile",
+          "description": "Creates a profile that runs the Google Chrome installed on this computer. Set browser to \"wayfern\" or \"chrome\"; Chrome profiles use the real Chrome fingerprint and need no download."
         }
       },
       "tryIt": "Try it",
@@ -1840,7 +1844,8 @@
       "notSupported": "Fingerprint editing is only available for Wayfern profiles.",
       "lockedTitle": "Viewing & editing the fingerprint is a Pro feature",
       "lockedDescription": "Viewing and editing a profile's fingerprint requires an active paid plan.",
-      "customValuesKept": "Your custom fingerprint values are kept. They apply when the account has an active Pro plan."
+      "customValuesKept": "Your custom fingerprint values are kept. They apply when the account has an active Pro plan.",
+      "chromeNotice": "Google Chrome profiles use the real fingerprint of the Chrome installed on this computer. Fingerprint editing is not available for this engine."
     },
     "syncStatusValue": {
       "waiting": "Waiting",
@@ -1873,7 +1878,8 @@
       "moreActions": "More actions for {{name}}",
       "close": "Close details of {{name}}",
       "copyId": "Copy ID of {{name}}",
-      "runRemoteLocal": "Run {{name}} on your self-hosted host"
+      "runRemoteLocal": "Run {{name}} on your self-hosted host",
+      "runRemoteUnavailable": "Remote sessions are not available for this engine."
     },
     "runningBanner": "Stop the profile to edit it.",
     "debug": {
@@ -2309,7 +2315,8 @@
     "cancelledSummary": "Import cancelled. {{imported}} of {{total}} imported.",
     "statusCancelled": "Not imported",
     "importRemaining": "Import the rest",
-    "notifyTitle": "Profile import finished"
+    "notifyTitle": "Profile import finished",
+    "importedAsChrome": "Imported as Google Chrome"
   },
   "syncTooltips": {
     "syncing": "Syncing...",
@@ -2602,7 +2609,8 @@
       "openRun": "Open run",
       "loadingRoutines": "Loading routines…",
       "noRoutines": "No routines yet"
-    }
+    },
+    "engineUnavailable": "Unable to launch: Google Chrome is not installed on this computer."
   },
   "dataTableActionBar": {
     "selected": "{{count}} selected",
@@ -3167,7 +3175,12 @@
     "wayfernFontPacksNotInstalled": "Wayfern is not installed, so there are no font packs to manage.",
     "wayfernFontPacksSlimBlocked": "Wayfern font packs cannot be slimmed right now. {{reason}}",
     "wayfernFontPacksSlimFailed": "Could not slim the Wayfern font packs. {{detail}}",
-    "wayfernFontPacksRestoreFailed": "Could not restore the Wayfern font packs. {{detail}}"
+    "wayfernFontPacksRestoreFailed": "Could not restore the Wayfern font packs. {{detail}}",
+    "localChromeNotInstalled": "Google Chrome is not installed on this computer. Install Google Chrome, then try again.",
+    "localChromeUnsupportedVersion": "Google Chrome {{version}} is too old. Version {{min}} or newer is required.",
+    "localChromeLaunchFailed": "Google Chrome could not be started. {{detail}}",
+    "browserEngineUnsupported": "Unsupported browser engine: {{engine}}.",
+    "chromeExtensionsUnsupported": "Google Chrome 137 and later ignore extensions loaded by fpbox. Use Chromium or Chrome for Testing, or remove the extension group from this profile."
   },
   "rail": {
     "profiles": "Profiles",
@@ -3941,7 +3954,8 @@
       "dueSoon_other": "{{count}} profiles in the next 24 h",
       "nothingScheduled": "Nothing scheduled",
       "blocked": "No profile can run. See the list below."
-    }
+    },
+    "requiresWayfern": "Cookie Bot supports Wayfern profiles only (this engine uses the real Chrome fingerprint)."
   },
   "prelaunchGate": {
     "titleBlocked": "Launch blocked",
@@ -5808,5 +5822,57 @@
     "expired": "expired",
     "accepted": "accepted",
     "noPermission": "Only team owners and admins can manage invitations."
+  },
+  "engines": {
+    "label": "Browser engine",
+    "unknown": "Unknown engine",
+    "unknownFeature": "This feature",
+    "wayfern": {
+      "name": "Wayfern",
+      "description": "Anti-detect Chromium with a configurable fingerprint"
+    },
+    "chrome": {
+      "name": "Google Chrome",
+      "description": "Uses the Google Chrome installed on this computer",
+      "onThisComputer": "Google Chrome (this computer)",
+      "detected": "Detected {{name}} {{version}}",
+      "notDetected": "Google Chrome not found on this computer",
+      "install": "Install Google Chrome",
+      "recheck": "Recheck",
+      "checking": "Looking for Google Chrome…",
+      "realFingerprint": "Google Chrome uses its real fingerprint. fpbox does not spoof or inject browser signals for this engine.",
+      "noCrossOs": "Google Chrome profiles run on the operating system of this computer.",
+      "versionFollowsHost": "Profiles follow the version of Chrome installed on this computer.",
+      "createNeedsChrome": "Install Google Chrome on this computer to create a Chrome profile.",
+      "cookieUnsupported": "Cookie management is not available for Google Chrome profiles yet.",
+      "remoteUnsupported": "Remote sessions require a Wayfern profile."
+    },
+    "featureUnavailable": "{{feature}} is not available for {{engine}} profiles yet.",
+    "optionUnsupported": "{{feature}} is not supported for this engine.",
+    "features": {
+      "fingerprint": "Fingerprint editing",
+      "fingerprintEdit": "Fingerprint editing",
+      "crossOs": "Cross-OS profiles",
+      "launchArgs": "Launch arguments",
+      "screenSampler": "Screen sampling",
+      "cookieManage": "Cookie management",
+      "cookieCopy": "Cookie copying",
+      "cookieBot": "Cookie Bot",
+      "agent": "Agent",
+      "remoteSession": "Remote sessions",
+      "remoteFleet": "Remote fleet",
+      "syncFollower": "Synced followers",
+      "networkRequests": "Network requests",
+      "debugEndpoint": "Debug endpoint",
+      "sync": "Sync",
+      "portable": "Profile archives",
+      "clone": "Profile cloning",
+      "preLaunchGate": "Pre-launch checks"
+    },
+    "options": {
+      "wayfernConfig": "Wayfern configuration",
+      "version": "Version",
+      "engineSource": "Engine source"
+    }
   }
 }

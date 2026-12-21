@@ -1233,6 +1233,10 @@
         "clientConfig": {
           "title": "Настройка клиента",
           "description": "Добавьте эту запись в MCP-конфигурацию клиента, которого нет в списке."
+        },
+        "createProfile": {
+          "title": "Создать профиль Chrome",
+          "description": "Создаёт профиль, использующий Google Chrome, установленный на этом компьютере. Укажите browser \"wayfern\" или \"chrome\"; профили Chrome используют настоящий отпечаток Chrome и не требуют загрузки."
         }
       },
       "tryIt": "Попробовать",
@@ -1862,7 +1866,8 @@
       "notSupported": "Редактирование отпечатков доступно только для профилей Wayfern.",
       "lockedTitle": "Просмотр и редактирование отпечатка доступны в Pro",
       "lockedDescription": "Для просмотра и редактирования отпечатка профиля требуется активный платный план.",
-      "customValuesKept": "Ваши значения отпечатка сохранены. Они применяются, когда у аккаунта есть активный план Pro."
+      "customValuesKept": "Ваши значения отпечатка сохранены. Они применяются, когда у аккаунта есть активный план Pro.",
+      "chromeNotice": "Профили Google Chrome используют настоящий отпечаток Chrome, установленного на этом компьютере. Редактирование отпечатка для этого движка недоступно."
     },
     "syncStatusValue": {
       "waiting": "Ожидание",
@@ -1895,7 +1900,8 @@
       "moreActions": "Другие действия для {{name}}",
       "close": "Закрыть сведения о {{name}}",
       "copyId": "Скопировать ID {{name}}",
-      "runRemoteLocal": "Запустить {{name}} на вашем хосте"
+      "runRemoteLocal": "Запустить {{name}} на вашем хосте",
+      "runRemoteUnavailable": "Удалённые сессии недоступны для этого движка."
     },
     "runningBanner": "Остановите профиль, чтобы изменить его.",
     "debug": {
@@ -2341,7 +2347,8 @@
     "cancelledSummary": "Импорт отменён. Импортировано {{imported}} из {{total}}.",
     "statusCancelled": "Не импортирован",
     "importRemaining": "Импортировать остальные",
-    "notifyTitle": "Импорт профилей завершён"
+    "notifyTitle": "Импорт профилей завершён",
+    "importedAsChrome": "Импортировано как Google Chrome"
   },
   "syncTooltips": {
     "syncing": "Синхронизация...",
@@ -2640,7 +2647,8 @@
       "openRun": "Открыть запуск",
       "loadingRoutines": "Загрузка сценариев…",
       "noRoutines": "Сценариев пока нет"
-    }
+    },
+    "engineUnavailable": "Не удалось запустить: Google Chrome не установлен на этом компьютере."
   },
   "dataTableActionBar": {
     "selected": "Выбрано: {{count}}",
@@ -3207,7 +3215,12 @@
     "wayfernFontPacksNotInstalled": "Wayfern не установлен, поэтому нет пакетов шрифтов для управления.",
     "wayfernFontPacksSlimBlocked": "Сейчас нельзя облегчить пакеты шрифтов Wayfern. {{reason}}",
     "wayfernFontPacksSlimFailed": "Не удалось облегчить пакеты шрифтов Wayfern. {{detail}}",
-    "wayfernFontPacksRestoreFailed": "Не удалось восстановить пакеты шрифтов Wayfern. {{detail}}"
+    "wayfernFontPacksRestoreFailed": "Не удалось восстановить пакеты шрифтов Wayfern. {{detail}}",
+    "localChromeNotInstalled": "Google Chrome не установлен на этом компьютере. Установите Google Chrome и повторите попытку.",
+    "localChromeUnsupportedVersion": "Google Chrome {{version}} слишком старый. Требуется версия {{min}} или новее.",
+    "localChromeLaunchFailed": "Не удалось запустить Google Chrome. {{detail}}",
+    "browserEngineUnsupported": "Неподдерживаемый движок браузера: {{engine}}.",
+    "chromeExtensionsUnsupported": "Google Chrome 137 и новее игнорирует расширения, загружаемые fpbox. Используйте Chromium или Chrome for Testing либо удалите группу расширений из этого профиля."
   },
   "rail": {
     "profiles": "Профили",
@@ -4025,7 +4038,8 @@
       "dueSoon_few": "{{count}} профиля в ближайшие 24 ч",
       "nothingScheduled": "Ничего не запланировано",
       "blocked": "Ни один профиль не может запуститься. Смотрите список ниже."
-    }
+    },
+    "requiresWayfern": "Cookie Bot поддерживает только профили Wayfern (этот движок использует настоящий отпечаток Chrome)."
   },
   "prelaunchGate": {
     "titleBlocked": "Запуск заблокирован",
@@ -5930,5 +5944,57 @@
     "expired": "истекло",
     "accepted": "принято",
     "noPermission": "Управлять приглашениями могут только владельцы и администраторы команды."
+  },
+  "engines": {
+    "label": "Движок браузера",
+    "unknown": "Неизвестный движок",
+    "unknownFeature": "Эта функция",
+    "wayfern": {
+      "name": "Wayfern",
+      "description": "Антидетект Chromium с настраиваемым отпечатком"
+    },
+    "chrome": {
+      "name": "Google Chrome",
+      "description": "Использует Google Chrome, установленный на этом компьютере",
+      "onThisComputer": "Google Chrome (этот компьютер)",
+      "detected": "Обнаружено: {{name}} {{version}}",
+      "notDetected": "Google Chrome не найден на этом компьютере",
+      "install": "Установить Google Chrome",
+      "recheck": "Проверить снова",
+      "checking": "Поиск Google Chrome…",
+      "realFingerprint": "Google Chrome использует свой настоящий отпечаток. fpbox не подменяет и не внедряет браузерные сигналы для этого движка.",
+      "noCrossOs": "Профили Google Chrome работают только в операционной системе этого компьютера.",
+      "versionFollowsHost": "Профили следуют версии Chrome, установленной на этом компьютере.",
+      "createNeedsChrome": "Установите Google Chrome на этом компьютере, чтобы создать профиль Chrome.",
+      "cookieUnsupported": "Управление cookie пока недоступно для профилей Google Chrome.",
+      "remoteUnsupported": "Для удалённых сессий нужен профиль Wayfern."
+    },
+    "featureUnavailable": "{{feature}} пока недоступна для профилей {{engine}}.",
+    "optionUnsupported": "{{feature}} не поддерживается этим движком.",
+    "features": {
+      "fingerprint": "Редактирование отпечатка",
+      "fingerprintEdit": "Редактирование отпечатка",
+      "crossOs": "Профили для разных ОС",
+      "launchArgs": "Аргументы запуска",
+      "screenSampler": "Сэмплирование экрана",
+      "cookieManage": "Управление cookie",
+      "cookieCopy": "Копирование cookie",
+      "cookieBot": "Cookie Bot",
+      "agent": "Агент",
+      "remoteSession": "Удалённые сессии",
+      "remoteFleet": "Удалённый флот",
+      "syncFollower": "Синхронизируемые последователи",
+      "networkRequests": "Сетевые запросы",
+      "debugEndpoint": "Отладочная точка",
+      "sync": "Синхронизация",
+      "portable": "Архивы профилей",
+      "clone": "Клонирование профилей",
+      "preLaunchGate": "Проверки перед запуском"
+    },
+    "options": {
+      "wayfernConfig": "Конфигурация Wayfern",
+      "version": "Версия",
+      "engineSource": "Источник движка"
+    }
   }
 }

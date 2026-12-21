@@ -47,6 +47,10 @@ import { StepTransition } from "@/components/ui/step-transition";
 import licenses from "@/generated/licenses.json";
 import xraySource from "@/generated/xray-source.json";
 import type { AppUpdateState } from "@/hooks/use-app-update-notifications";
+import {
+  type LocalChromeStatus,
+  normalizeLocalChromeStatus,
+} from "@/lib/engines";
 import { MOTION_EASE_OUT } from "@/lib/motion";
 import { showErrorToast } from "@/lib/toast-utils";
 import { playUiSound } from "@/lib/ui-sounds";
@@ -119,6 +123,10 @@ export function AboutDialog({
   const reducedMotion = useReducedMotion();
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [wayfernVersions, setWayfernVersions] = useState<string[] | null>(null);
+  const [chromeStatus, setChromeStatus] = useState<LocalChromeStatus | null>(
+    null,
+  );
+  const [chromeChecking, setChromeChecking] = useState(false);
   const [view, setView] = useState<AboutView>("about");
   const [licenseQuery, setLicenseQuery] = useState("");
   const [check, setCheck] = useState<CheckState>("idle");
@@ -145,6 +153,18 @@ export function AboutDialog({
   );
   const { checkForAppUpdatesManual } = update;
 
+  const loadChrome = useCallback(async (force: boolean) => {
+    setChromeChecking(true);
+    try {
+      const raw = await invoke<unknown>("get_local_chrome_status", { force });
+      setChromeStatus(normalizeLocalChromeStatus(raw));
+    } catch {
+      setChromeStatus(normalizeLocalChromeStatus(null));
+    } finally {
+      setChromeChecking(false);
+    }
+  }, []);
+
   useEffect(() => {
     if (!isOpen) return;
     invoke<SystemInfo>("get_system_info")
@@ -159,7 +179,8 @@ export function AboutDialog({
       .catch(() => {
         setWayfernVersions([]);
       });
-  }, [isOpen]);
+    void loadChrome(false);
+  }, [isOpen, loadChrome]);
 
   const runCheck = useCallback(async () => {
     setCheck("checking");
@@ -194,15 +215,21 @@ export function AboutDialog({
 
   const details = useMemo(() => {
     if (!systemInfo || !build) return "";
+    // The path is left out on purpose: a copied block for a bug report must
+    // not carry a user folder, so only the detected version is named.
+    const chrome = chromeStatus?.available
+      ? (chromeStatus.version ?? "yes")
+      : "none";
     return [
       `fpbox ${systemInfo.app_version}`,
       `Channel: ${build.channel}`,
       `System: ${systemInfo.os} ${systemInfo.arch}`,
       `Wayfern: ${wayfernVersions?.length ? wayfernVersions.join(", ") : "none"}`,
+      `Chrome: ${chrome}`,
       `Portable: ${systemInfo.portable ? "yes" : "no"}`,
       `Language: ${i18n.language}`,
     ].join("\n");
-  }, [systemInfo, build, wayfernVersions, i18n.language]);
+  }, [systemInfo, build, wayfernVersions, chromeStatus, i18n.language]);
 
   const copyDetails = useCallback(async () => {
     try {
@@ -412,6 +439,38 @@ export function AboutDialog({
                           ? wayfernVersions.join(", ")
                           : t("about.diagnostics.notInstalled"))}
                     </DiagnosticRow>
+                    <DiagnosticRow
+                      label="Google Chrome"
+                      title={chromeStatus?.executable ?? undefined}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        {chromeStatus === null
+                          ? t("engines.chrome.checking")
+                          : chromeStatus.available
+                            ? (chromeStatus.version ??
+                              t("about.diagnostics.yes"))
+                            : t("about.diagnostics.notInstalled")}
+                        <button
+                          type="button"
+                          data-slot="about-recheck-chrome"
+                          disabled={chromeChecking}
+                          onClick={() => void loadChrome(true)}
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-sm text-[11px] text-muted-foreground underline-offset-2 transition-colors hover:text-foreground hover:underline disabled:opacity-50",
+                            FOCUS_RING,
+                          )}
+                        >
+                          <LuRefreshCw
+                            aria-hidden="true"
+                            className={cn(
+                              "size-3",
+                              chromeChecking && "animate-spin",
+                            )}
+                          />
+                          {t("engines.chrome.recheck")}
+                        </button>
+                      </span>
+                    </DiagnosticRow>
                     <DiagnosticRow label={t("about.portable")}>
                       {systemInfo &&
                         (systemInfo.portable
@@ -618,9 +677,11 @@ function SectionLabel({
 
 function DiagnosticRow({
   label,
+  title,
   children,
 }: {
   label: string;
+  title?: string;
   children: ReactNode;
 }) {
   return (
@@ -628,7 +689,7 @@ function DiagnosticRow({
       <dt className="text-muted-foreground">{label}</dt>
       <dd
         className="min-h-4 truncate font-mono text-foreground"
-        title={typeof children === "string" ? children : undefined}
+        title={title ?? (typeof children === "string" ? children : undefined)}
       >
         {children}
       </dd>

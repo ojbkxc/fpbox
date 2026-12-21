@@ -1215,6 +1215,10 @@
         "clientConfig": {
           "title": "Client-Konfiguration",
           "description": "Füge diesen Eintrag der MCP-Konfiguration eines Clients hinzu, der nicht in der Liste steht."
+        },
+        "createProfile": {
+          "title": "Chrome-Profil erstellen",
+          "description": "Erstellt ein Profil, das das auf diesem Computer installierte Google Chrome verwendet. Setze browser auf \"wayfern\" oder \"chrome\"; Chrome-Profile verwenden den echten Chrome-Fingerprint und müssen nicht heruntergeladen werden."
         }
       },
       "tryIt": "Ausprobieren",
@@ -1840,7 +1844,8 @@
       "notSupported": "Die Bearbeitung des Fingerprints ist nur für Wayfern-Profile verfügbar.",
       "lockedTitle": "Das Anzeigen und Bearbeiten des Fingerprints ist eine Pro-Funktion",
       "lockedDescription": "Zum Anzeigen und Bearbeiten des Fingerprints eines Profils ist ein aktiver kostenpflichtiger Tarif erforderlich.",
-      "customValuesKept": "Ihre eigenen Fingerprint-Werte bleiben gespeichert. Sie gelten, sobald das Konto einen aktiven Pro-Plan hat."
+      "customValuesKept": "Ihre eigenen Fingerprint-Werte bleiben gespeichert. Sie gelten, sobald das Konto einen aktiven Pro-Plan hat.",
+      "chromeNotice": "Google-Chrome-Profile verwenden den echten Fingerprint des auf diesem Computer installierten Chrome. Die Fingerprint-Bearbeitung ist für diese Engine nicht verfügbar."
     },
     "syncStatusValue": {
       "waiting": "Wartet",
@@ -1873,7 +1878,8 @@
       "moreActions": "Weitere Aktionen für {{name}}",
       "close": "Details von {{name}} schließen",
       "copyId": "ID von {{name}} kopieren",
-      "runRemoteLocal": "{{name}} auf Ihrem selbst gehosteten Host ausführen"
+      "runRemoteLocal": "{{name}} auf Ihrem selbst gehosteten Host ausführen",
+      "runRemoteUnavailable": "Remote-Sitzungen sind für diese Engine nicht verfügbar."
     },
     "runningBanner": "Stoppen Sie das Profil, um es zu bearbeiten.",
     "debug": {
@@ -2309,7 +2315,8 @@
     "cancelledSummary": "Import abgebrochen. {{imported}} von {{total}} importiert.",
     "statusCancelled": "Nicht importiert",
     "importRemaining": "Rest importieren",
-    "notifyTitle": "Profilimport abgeschlossen"
+    "notifyTitle": "Profilimport abgeschlossen",
+    "importedAsChrome": "Als Google Chrome importiert"
   },
   "syncTooltips": {
     "syncing": "Wird synchronisiert...",
@@ -2602,7 +2609,8 @@
       "openRun": "Lauf öffnen",
       "loadingRoutines": "Routinen werden geladen…",
       "noRoutines": "Noch keine Routinen"
-    }
+    },
+    "engineUnavailable": "Start nicht möglich: Google Chrome ist auf diesem Computer nicht installiert."
   },
   "dataTableActionBar": {
     "selected": "{{count}} ausgewählt",
@@ -3167,7 +3175,12 @@
     "wayfernFontPacksNotInstalled": "Wayfern ist nicht installiert, daher gibt es keine Schriftpakete zu verwalten.",
     "wayfernFontPacksSlimBlocked": "Die Wayfern-Schriftpakete können derzeit nicht verschlankt werden. {{reason}}",
     "wayfernFontPacksSlimFailed": "Die Wayfern-Schriftpakete konnten nicht verschlankt werden. {{detail}}",
-    "wayfernFontPacksRestoreFailed": "Die Wayfern-Schriftpakete konnten nicht wiederhergestellt werden. {{detail}}"
+    "wayfernFontPacksRestoreFailed": "Die Wayfern-Schriftpakete konnten nicht wiederhergestellt werden. {{detail}}",
+    "localChromeNotInstalled": "Google Chrome ist auf diesem Computer nicht installiert. Installiere Google Chrome und versuche es erneut.",
+    "localChromeUnsupportedVersion": "Google Chrome {{version}} ist zu alt. Version {{min}} oder neuer ist erforderlich.",
+    "localChromeLaunchFailed": "Google Chrome konnte nicht gestartet werden. {{detail}}",
+    "browserEngineUnsupported": "Nicht unterstützte Browser-Engine: {{engine}}.",
+    "chromeExtensionsUnsupported": "Google Chrome 137 und neuer ignoriert Erweiterungen, die von fpbox geladen werden. Verwende Chromium oder Chrome for Testing oder entferne die Erweiterungsgruppe aus diesem Profil."
   },
   "rail": {
     "profiles": "Profile",
@@ -3941,7 +3954,8 @@
       "dueSoon_other": "{{count}} Profile in den nächsten 24 h",
       "nothingScheduled": "Nichts geplant",
       "blocked": "Kein Profil kann laufen. Siehe die Liste unten."
-    }
+    },
+    "requiresWayfern": "Cookie Bot unterstützt nur Wayfern-Profile (diese Engine verwendet den echten Chrome-Fingerprint)."
   },
   "prelaunchGate": {
     "titleBlocked": "Start blockiert",
@@ -5808,5 +5822,57 @@
     "expired": "abgelaufen",
     "accepted": "angenommen",
     "noPermission": "Nur Team-Owner und Admins können Einladungen verwalten."
+  },
+  "engines": {
+    "label": "Browser-Engine",
+    "unknown": "Unbekannte Engine",
+    "unknownFeature": "Diese Funktion",
+    "wayfern": {
+      "name": "Wayfern",
+      "description": "Anti-Detect-Chromium mit konfigurierbarem Fingerprint"
+    },
+    "chrome": {
+      "name": "Google Chrome",
+      "description": "Verwendet das auf diesem Computer installierte Google Chrome",
+      "onThisComputer": "Google Chrome (dieser Computer)",
+      "detected": "Erkannt: {{name}} {{version}}",
+      "notDetected": "Google Chrome wurde auf diesem Computer nicht gefunden",
+      "install": "Google Chrome installieren",
+      "recheck": "Erneut prüfen",
+      "checking": "Suche nach Google Chrome…",
+      "realFingerprint": "Google Chrome verwendet seinen echten Fingerprint. fpbox fälscht oder injiziert für diese Engine keine Browsersignale.",
+      "noCrossOs": "Google-Chrome-Profile laufen nur auf dem Betriebssystem dieses Computers.",
+      "versionFollowsHost": "Profile folgen der auf diesem Computer installierten Chrome-Version.",
+      "createNeedsChrome": "Installiere Google Chrome auf diesem Computer, um ein Chrome-Profil zu erstellen.",
+      "cookieUnsupported": "Die Cookie-Verwaltung ist für Google-Chrome-Profile noch nicht verfügbar.",
+      "remoteUnsupported": "Remote-Sitzungen erfordern ein Wayfern-Profil."
+    },
+    "featureUnavailable": "{{feature}} ist für {{engine}}-Profile noch nicht verfügbar.",
+    "optionUnsupported": "{{feature}} wird von dieser Engine nicht unterstützt.",
+    "features": {
+      "fingerprint": "Fingerprint-Bearbeitung",
+      "fingerprintEdit": "Fingerprint-Bearbeitung",
+      "crossOs": "Betriebssystemübergreifende Profile",
+      "launchArgs": "Startargumente",
+      "screenSampler": "Bildschirmabtastung",
+      "cookieManage": "Cookie-Verwaltung",
+      "cookieCopy": "Cookie-Kopieren",
+      "cookieBot": "Cookie Bot",
+      "agent": "Agent",
+      "remoteSession": "Remote-Sitzungen",
+      "remoteFleet": "Remote-Flotte",
+      "syncFollower": "Synchronisierte Follower",
+      "networkRequests": "Netzwerkanfragen",
+      "debugEndpoint": "Debug-Endpunkt",
+      "sync": "Synchronisierung",
+      "portable": "Profilarchive",
+      "clone": "Profil-Klonen",
+      "preLaunchGate": "Prüfungen vor dem Start"
+    },
+    "options": {
+      "wayfernConfig": "Wayfern-Konfiguration",
+      "version": "Version",
+      "engineSource": "Engine-Quelle"
+    }
   }
 }

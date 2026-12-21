@@ -339,3 +339,107 @@ test("a blocked slim reason is explained in the locale's own words", () => {
     rendered,
   );
 });
+
+test("every local engine error code resolves with its params in every locale", () => {
+  const cases = [
+    { code: "LOCAL_CHROME_NOT_INSTALLED", params: {} },
+    {
+      code: "LOCAL_CHROME_UNSUPPORTED_VERSION",
+      params: { version: "90.0.0.0", min: "112" },
+    },
+    { code: "LOCAL_CHROME_LAUNCH_FAILED", params: { detail: "exit code 1" } },
+    { code: "BROWSER_ENGINE_UNSUPPORTED", params: { engine: "firefox" } },
+    {
+      code: "ENGINE_OPTION_UNSUPPORTED",
+      params: { feature: "wayfern_config" },
+    },
+    {
+      code: "ENGINE_FEATURE_UNSUPPORTED",
+      params: { feature: "fingerprint", engine: "chrome" },
+    },
+    {
+      code: "ENGINE_FEATURE_UNSUPPORTED",
+      params: { feature: "cookies", engine: "chrome" },
+    },
+    {
+      code: "ENGINE_FEATURE_UNSUPPORTED",
+      params: { feature: "remote", engine: "chrome" },
+    },
+    { code: "CHROME_EXTENSIONS_UNSUPPORTED", params: {} },
+  ];
+  for (const [locale, bundle] of localeFiles()) {
+    const t = translatorFor(bundle, locale);
+    for (const { code, params } of cases) {
+      const rendered = translateBackendError(
+        t,
+        JSON.stringify({ code, params }),
+      );
+      assert.ok(
+        rendered.length > 0,
+        `${locale}/${code} rendered an empty string`,
+      );
+      assert.ok(
+        !rendered.includes(code),
+        `${locale}/${code} fell through to the raw envelope: ${rendered}`,
+      );
+      assert.ok(!rendered.startsWith("{"), `${locale}/${code} rendered JSON`);
+      assert.ok(
+        !rendered.includes("{{"),
+        `${locale}/${code} left a placeholder unfilled: ${rendered}`,
+      );
+    }
+  }
+});
+
+test("engine errors name the engine, feature and version in the locale's words", () => {
+  const en = localeFiles().find(([code]) => code === "en")[1];
+  const t = translatorFor(en, "en");
+  const fingerprint = translateBackendError(
+    t,
+    JSON.stringify({
+      code: "ENGINE_FEATURE_UNSUPPORTED",
+      params: { feature: "fingerprint", engine: "chrome" },
+    }),
+  );
+  assert.ok(fingerprint.includes("Fingerprint editing"), fingerprint);
+  assert.ok(fingerprint.includes("Google Chrome"), fingerprint);
+
+  // The backend's shorter feature ids map to the same labels.
+  const cookies = translateBackendError(
+    t,
+    JSON.stringify({
+      code: "ENGINE_FEATURE_UNSUPPORTED",
+      params: { feature: "cookies", engine: "chrome" },
+    }),
+  );
+  assert.ok(cookies.includes("Cookie management"), cookies);
+
+  const option = translateBackendError(
+    t,
+    JSON.stringify({
+      code: "ENGINE_OPTION_UNSUPPORTED",
+      params: { feature: "wayfern_config" },
+    }),
+  );
+  assert.ok(option.includes("Wayfern configuration"), option);
+
+  const version = translateBackendError(
+    t,
+    JSON.stringify({
+      code: "LOCAL_CHROME_UNSUPPORTED_VERSION",
+      params: { version: "90.0.0.0", min: "112" },
+    }),
+  );
+  assert.ok(version.includes("90.0.0.0"), version);
+  assert.ok(version.includes("112"), version);
+
+  // An engine this build does not know is still named, not swallowed.
+  const unknown = translateBackendError(
+    t,
+    JSON.stringify({
+      code: "BROWSER_ENGINE_UNSUPPORTED",
+      params: { engine: "firefox" },
+    }),
+  );
+  assert.ok(unknown.includes("firefox"), unknown);
+});

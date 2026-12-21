@@ -1215,6 +1215,10 @@
         "clientConfig": {
           "title": "İstemci yapılandırması",
           "description": "Bu girdiyi listede olmayan bir istemcinin MCP yapılandırmasına ekleyin."
+        },
+        "createProfile": {
+          "title": "Chrome profili oluştur",
+          "description": "Bu bilgisayarda yüklü Google Chrome'u kullanan bir profil oluşturur. browser değerini \"wayfern\" veya \"chrome\" olarak ayarlayın; Chrome profilleri gerçek Chrome parmak izini kullanır ve indirme gerektirmez."
         }
       },
       "tryIt": "Dene",
@@ -1840,7 +1844,8 @@
       "notSupported": "Parmak izi düzenleme yalnızca Wayfern profillerinde kullanılabilir.",
       "lockedTitle": "Parmak izini görüntülemek ve düzenlemek bir Pro özelliğidir",
       "lockedDescription": "Bir profilin parmak izini görüntülemek ve düzenlemek etkin bir ücretli plan gerektirir.",
-      "customValuesKept": "Özel parmak izi değerleriniz saklanır. Hesapta etkin bir Pro planı olduğunda uygulanır."
+      "customValuesKept": "Özel parmak izi değerleriniz saklanır. Hesapta etkin bir Pro planı olduğunda uygulanır.",
+      "chromeNotice": "Google Chrome profilleri bu bilgisayarda yüklü Chrome'un gerçek parmak izini kullanır. Parmak izi düzenleme bu motor için kullanılamıyor."
     },
     "syncStatusValue": {
       "waiting": "Bekliyor",
@@ -1873,7 +1878,8 @@
       "moreActions": "{{name}} için diğer işlemler",
       "close": "{{name}} ayrıntılarını kapat",
       "copyId": "{{name}} kimliğini kopyala",
-      "runRemoteLocal": "{{name}} profilini kendi ana makinenizde çalıştır"
+      "runRemoteLocal": "{{name}} profilini kendi ana makinenizde çalıştır",
+      "runRemoteUnavailable": "Uzak oturumlar bu motor için kullanılamıyor."
     },
     "runningBanner": "Düzenlemek için profili durdurun.",
     "debug": {
@@ -2309,7 +2315,8 @@
     "cancelledSummary": "İçe aktarma iptal edildi. {{total}} profilden {{imported}} tanesi içe aktarıldı.",
     "statusCancelled": "İçe aktarılmadı",
     "importRemaining": "Kalanları içe aktar",
-    "notifyTitle": "Profil içe aktarma tamamlandı"
+    "notifyTitle": "Profil içe aktarma tamamlandı",
+    "importedAsChrome": "Google Chrome olarak içe aktarıldı"
   },
   "syncTooltips": {
     "syncing": "Eşitleniyor...",
@@ -2602,7 +2609,8 @@
       "openRun": "Çalıştırmayı aç",
       "loadingRoutines": "Rutinler yükleniyor…",
       "noRoutines": "Henüz rutin yok"
-    }
+    },
+    "engineUnavailable": "Başlatılamıyor: Bu bilgisayarda Google Chrome yüklü değil."
   },
   "dataTableActionBar": {
     "selected": "{{count}} seçildi",
@@ -3167,7 +3175,12 @@
     "wayfernFontPacksNotInstalled": "Wayfern kurulu değil, bu yüzden yönetilecek yazı tipi paketi yok.",
     "wayfernFontPacksSlimBlocked": "Wayfern yazı tipi paketleri şu anda hafifletilemiyor. {{reason}}",
     "wayfernFontPacksSlimFailed": "Wayfern yazı tipi paketleri hafifletilemedi. {{detail}}",
-    "wayfernFontPacksRestoreFailed": "Wayfern yazı tipi paketleri geri yüklenemedi. {{detail}}"
+    "wayfernFontPacksRestoreFailed": "Wayfern yazı tipi paketleri geri yüklenemedi. {{detail}}",
+    "localChromeNotInstalled": "Bu bilgisayarda Google Chrome yüklü değil. Google Chrome'u yükleyip yeniden deneyin.",
+    "localChromeUnsupportedVersion": "Google Chrome {{version}} çok eski. {{min}} veya daha yeni bir sürüm gerekir.",
+    "localChromeLaunchFailed": "Google Chrome başlatılamadı. {{detail}}",
+    "browserEngineUnsupported": "Desteklenmeyen tarayıcı motoru: {{engine}}.",
+    "chromeExtensionsUnsupported": "Google Chrome 137 ve üzeri, fpbox tarafından yüklenen uzantıları yok sayar. Chromium veya Chrome for Testing kullanın ya da bu profilin uzantı grubunu kaldırın."
   },
   "rail": {
     "profiles": "Profiller",
@@ -3941,7 +3954,8 @@
       "dueSoon_other": "Önümüzdeki 24 saatte {{count}} profil",
       "nothingScheduled": "Zamanlanmış bir şey yok",
       "blocked": "Hiçbir profil çalışamıyor. Aşağıdaki listeye bakın."
-    }
+    },
+    "requiresWayfern": "Cookie Bot yalnızca Wayfern profillerini destekler (bu motor gerçek Chrome parmak izini kullanır)."
   },
   "prelaunchGate": {
     "titleBlocked": "Başlatma engellendi",
@@ -5808,5 +5822,57 @@
     "expired": "süresi doldu",
     "accepted": "kabul edildi",
     "noPermission": "Davetleri yalnızca takım sahipleri ve yöneticileri yönetebilir."
+  },
+  "engines": {
+    "label": "Tarayıcı motoru",
+    "unknown": "Bilinmeyen motor",
+    "unknownFeature": "Bu özellik",
+    "wayfern": {
+      "name": "Wayfern",
+      "description": "Yapılandırılabilir parmak izine sahip anti-algılama Chromium"
+    },
+    "chrome": {
+      "name": "Google Chrome",
+      "description": "Bu bilgisayarda yüklü Google Chrome'u kullanır",
+      "onThisComputer": "Google Chrome (bu bilgisayar)",
+      "detected": "Algılandı: {{name}} {{version}}",
+      "notDetected": "Bu bilgisayarda Google Chrome bulunamadı",
+      "install": "Google Chrome'u yükle",
+      "recheck": "Yeniden denetle",
+      "checking": "Google Chrome aranıyor…",
+      "realFingerprint": "Google Chrome gerçek parmak izini kullanır. fpbox bu motor için tarayıcı sinyallerini taklit etmez veya enjekte etmez.",
+      "noCrossOs": "Google Chrome profilleri bu bilgisayarın işletim sisteminde çalışır.",
+      "versionFollowsHost": "Profiller bu bilgisayarda yüklü Chrome sürümünü izler.",
+      "createNeedsChrome": "Bir Chrome profili oluşturmak için bu bilgisayara Google Chrome yükleyin.",
+      "cookieUnsupported": "Google Chrome profilleri için çerez yönetimi henüz kullanılamıyor.",
+      "remoteUnsupported": "Uzak oturumlar için bir Wayfern profili gerekir."
+    },
+    "featureUnavailable": "{{feature}} henüz {{engine}} profilleri için kullanılamıyor.",
+    "optionUnsupported": "{{feature}} bu motor tarafından desteklenmiyor.",
+    "features": {
+      "fingerprint": "Parmak izi düzenleme",
+      "fingerprintEdit": "Parmak izi düzenleme",
+      "crossOs": "İşletim sistemleri arası profiller",
+      "launchArgs": "Başlatma bağımsız değişkenleri",
+      "screenSampler": "Ekran örnekleme",
+      "cookieManage": "Çerez yönetimi",
+      "cookieCopy": "Çerez kopyalama",
+      "cookieBot": "Cookie Bot",
+      "agent": "Ajan",
+      "remoteSession": "Uzak oturumlar",
+      "remoteFleet": "Uzak filo",
+      "syncFollower": "Eşitlenen izleyiciler",
+      "networkRequests": "Ağ istekleri",
+      "debugEndpoint": "Hata ayıklama uç noktası",
+      "sync": "Eşitleme",
+      "portable": "Profil arşivleri",
+      "clone": "Profil kopyalama",
+      "preLaunchGate": "Başlatma öncesi denetimler"
+    },
+    "options": {
+      "wayfernConfig": "Wayfern yapılandırması",
+      "version": "Sürüm",
+      "engineSource": "Motor kaynağı"
+    }
   }
 }

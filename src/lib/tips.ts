@@ -112,7 +112,7 @@ export type TipProfile = Pick<
   | "host_os"
   | "vpn_id"
   | "status_id"
-> & { wayfern_config?: { os?: string } };
+> & { wayfern_config?: { os?: string } | null };
 
 /**
  * What this install already does, as far as the tips care. The first group

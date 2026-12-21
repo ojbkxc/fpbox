@@ -188,6 +188,7 @@ export function maskToken(token: string | null | undefined): string {
 
 export type LocalApiExampleId =
   | "listProfiles"
+  | "createProfile"
   | "runProfile"
   | "openUrl"
   | "killProfile"
@@ -217,8 +218,36 @@ export const LOCAL_API_EXAMPLES: readonly ApiExample<LocalApiExampleId>[] = [
             tags: ["eu"],
             is_running: false,
           },
+          {
+            id: "8a2d…",
+            name: "Local shop",
+            browser: "chrome",
+            version: "142.0.0.0",
+            proxy_id: null,
+            is_running: false,
+          },
         ],
-        total: 1,
+        total: 2,
+      },
+      null,
+      2,
+    ),
+  },
+  {
+    id: "createProfile",
+    request: {
+      method: "POST",
+      path: "/v1/profiles",
+      body: { name: "Shopping", browser: "chrome" },
+    },
+    response: JSON.stringify(
+      {
+        id: "6f1c…",
+        name: "Shopping",
+        browser: "chrome",
+        version: "142.0.0.0",
+        proxy_id: null,
+        is_running: false,
       },
       null,
       2,
@@ -332,7 +361,7 @@ export const REMOTE_MCP_EXAMPLES: readonly ApiExample<
           tools: [
             {
               name: "list_profiles",
-              description: "List all Wayfern browser profiles",
+              description: "List all browser profiles",
             },
           ],
         },
