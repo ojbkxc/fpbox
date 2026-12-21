@@ -1,6 +1,28 @@
 # Changelog
 
 
+## v0.38.2 (2026-12-21)
+
+### Features
+
+- run profiles in the Google Chrome installed on this computer next to the bundled Wayfern engine: a single engine registry (Wayfern bundled, Chrome from the host) is detected on Windows, macOS and Linux, and creation, import, templates, portable archives, cloning, REST and MCP accept `wayfern` or `chrome`; unknown engines fail with `BROWSER_ENGINE_UNSUPPORTED`
+- host Chrome profiles launch, stop and open URLs: their own `--user-data-dir` and DevTools port, the local proxy worker through a percent-encoded data: PAC (traffic recording, Xray/VPN routes and DNS blocklist reused), ephemeral, password-protected, clear-on-close, launch hooks, start URLs and the route gate inherited; the fingerprint gate is skipped because Chrome runs its real fingerprint
+- host Chrome instances are tracked per profile (adopted from the process table after an app restart), reported by `check_browser_status`, stopped through CDP with a process-tree kill fallback, and reachable for open-url, tabs, the debug endpoint, the agent runtime and CDP target resolution; a Chrome profile can act as a sync follower
+- extensions load on Chromium and Chrome for Testing; brand Chrome 137+ skips `--load-extension` and the app raises a `CHROME_EXTENSIONS_UNSUPPORTED` notice instead
+- Chrome-only limits are called out everywhere: cookies, fingerprint endpoints, remote sessions, launch args and the Wayfern CDP agent domain answer `ENGINE_FEATURE_UNSUPPORTED`; the engine picker, profile inspector, table, bulk edit, cookie copy, Cookie Bot and sync views follow the capability matrix, About diagnostics reports the detected Chrome, and all 11 locales explain the limits
+- Wayfern font pack slimming: on a verified Windows install the font packs can be slimmed to the Windows 11 subset from Settings -> Wayfern, with restore re-downloading the full packs; slimming is refused while Wayfern runs, on unverified builds, hosts or OS usage; a missing required pack blocks creation, config edits and launch with `WAYFERN_FONT_PACK_MISSING`
+
+### Bug Fixes
+
+- creating a profile for camoufox keeps its dedicated `CAMOUFOX_REMOVED` message instead of the generic unknown-engine error now that only registered engines are accepted
+- the launch notice for Chrome extensions and the download feature ids translate to readable text in every locale instead of the raw notice or feature id
+
+### Maintenance
+
+- engine registry, Chrome launch path and camoufox coverage in unit tests; e2e coverage for the engine picker, degraded capabilities, font pack settings and the new launch notice
+
+## v0.38.1 (2026-12-21)
+
 ## v0.38.1 (2026-12-21)
 
 ### Features
