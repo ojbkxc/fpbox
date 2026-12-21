@@ -23,8 +23,6 @@
 
 ## v0.38.1 (2026-12-21)
 
-## v0.38.1 (2026-12-21)
-
 ### Features
 
 - community mode checks app updates only from the fpbox GitHub Releases (`ojbkxc/fpbox`), leaving Donut's release API and the upstream repository untouched; official mode is unchanged
