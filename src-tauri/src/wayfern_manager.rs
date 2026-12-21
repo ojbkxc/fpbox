@@ -3293,6 +3293,31 @@ impl WayfernManager {
       .get_browser_executable_path(profile)
       .map_err(|e| format!("Failed to get Wayfern executable path: {e}"))?;
 
+    // A slim font pack install has dropped the packs of OSes it cannot serve.
+    // Wayfern silently renders no text or another OS's fonts when its expected
+    // pack is missing, so refuse the launch here instead.
+    let font_os = config
+      .os
+      .as_deref()
+      .map(str::trim)
+      .filter(|os| !os.is_empty())
+      .map(str::to_string)
+      .unwrap_or_else(|| profile.native_os());
+    if let Err(error) = crate::font_packs::ensure_packs_for_os(
+      &profile.version,
+      &font_os,
+      &executable_path,
+      Some(&profile.id.to_string()),
+    ) {
+      log::warn!(
+        "Launch refused profile={} missing Wayfern font packs os={} err=\"{}\"",
+        profile.id,
+        crate::log_redaction::Plain(&font_os),
+        error
+      );
+      return Err(error.into());
+    }
+
     let port = match remote_debugging_port {
       Some(p) => p,
       None => Self::find_free_port().await?,

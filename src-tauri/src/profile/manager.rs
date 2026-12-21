@@ -418,6 +418,33 @@ impl ProfileManager {
       version.to_string()
     };
     let version = chosen.as_str();
+
+    // A slim Wayfern install has dropped the packs of OSes it cannot serve.
+    // Refuse a profile that would claim an OS with no packs on disk, with a
+    // coded error, rather than letting the browser fall back silently. Checked
+    // before any directory or fingerprint generation runs.
+    if browser == "wayfern" {
+      let os = wayfern_config
+        .as_ref()
+        .and_then(|config| config.os.as_deref())
+        .map(str::trim)
+        .filter(|os| !os.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(get_host_os);
+      if let Err(error) = crate::font_packs::ensure_packs_for_os_without_executable(
+        &chosen,
+        &os,
+        Some(&profile_id.to_string()),
+      ) {
+        log::warn!(
+          "Profile creation refused profile={profile_id} missing Wayfern font packs os={} err=\"{}\"",
+          crate::log_redaction::Plain(&os),
+          error
+        );
+        return Err(error.into());
+      }
+    }
+
     let profiles_dir = self.get_profiles_dir();
     let profile_uuid_dir = profiles_dir.join(profile_id.to_string());
     let profile_data_dir = profile_uuid_dir.join("profile");
@@ -2020,6 +2047,30 @@ impl ProfileManager {
         .await
     {
       return Err(crate::backend_error("FINGERPRINT_REQUIRES_PRO").into());
+    }
+
+    // Claiming an OS whose font packs a slim install no longer carries is
+    // refused with a coded error instead of letting Wayfern fall back silently.
+    if profile.browser == "wayfern" {
+      let new_os = config
+        .os
+        .as_deref()
+        .map(str::trim)
+        .filter(|os| !os.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| profile.native_os());
+      crate::font_packs::ensure_packs_for_os_without_executable(
+        &profile.version,
+        &new_os,
+        Some(profile_id),
+      )
+      .map_err(|error| -> Box<dyn std::error::Error + Send + Sync> {
+        log::warn!(
+          "Wayfern config update refused profile={profile_id} missing font packs os={} err=\"{error}\"",
+          crate::log_redaction::Plain(&new_os)
+        );
+        error.into()
+      })?;
     }
 
     // Update the Wayfern configuration

@@ -340,32 +340,11 @@ impl BrowserFactory {
 pub const INSTALLING_MARKER: &str = ".donut-installing";
 
 /// Whether Wayfern's font packs are beside `executable`, or in the framework
-/// Resources of its macOS app bundle, and the folder is not empty.
+/// Resources of its macOS app bundle, and the folder is not empty. A slim
+/// install keeps its host pack and the slim marker, so it still counts.
 fn has_font_packs(executable: &Path) -> bool {
-  let not_empty =
-    |dir: &Path| std::fs::read_dir(dir).is_ok_and(|mut entries| entries.next().is_some());
-  let Some(dir) = executable.parent() else {
-    return false;
-  };
-  if cfg!(target_os = "macos") {
-    // Wayfern.app/Contents/MacOS/Wayfern ->
-    // Wayfern.app/Contents/Frameworks/*.framework/Versions/*/Resources/wayfern_fonts
-    let Some(contents) = dir.parent() else {
-      return false;
-    };
-    let Ok(frameworks) = std::fs::read_dir(contents.join("Frameworks")) else {
-      return false;
-    };
-    frameworks.flatten().any(|framework| {
-      std::fs::read_dir(framework.path().join("Versions")).is_ok_and(|versions| {
-        versions
-          .flatten()
-          .any(|version| not_empty(&version.path().join("Resources").join("wayfern_fonts")))
-      })
-    })
-  } else {
-    not_empty(&dir.join("wayfern_fonts"))
-  }
+  crate::font_packs::find_fonts_dir(executable)
+    .is_some_and(|dir| crate::font_packs::fonts_dir_usable(&dir))
 }
 
 /// Whether the directory holding `exe_path` also contains at least one `.dll`.

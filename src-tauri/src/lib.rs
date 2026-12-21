@@ -195,6 +195,7 @@ mod extraction;
 mod feedback;
 mod file_stamp;
 mod fingerprint_consistency;
+mod font_packs;
 mod fs_secure;
 mod geoip_downloader;
 mod geolocation;
@@ -3655,6 +3656,9 @@ pub fn run_with_builder(
       fetch_browser_versions_cached_first,
       fetch_browser_versions_with_count_cached_first,
       get_downloaded_browser_versions,
+      font_packs::get_wayfern_font_packs,
+      font_packs::slim_wayfern_font_packs,
+      font_packs::restore_wayfern_font_packs,
       get_all_tags,
       get_browser_release_types,
       update_profile_proxy,
@@ -4297,6 +4301,12 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
+      // Wayfern font pack management, consumed by the font pack settings UI
+      // and its E2E suites; kept listed so the unused-command check does not
+      // depend on when that UI lands.
+      "get_wayfern_font_packs",
+      "slim_wayfern_font_packs",
+      "restore_wayfern_font_packs",
     ];
 
     // Extract command names from the generate_handler! macro in this file
