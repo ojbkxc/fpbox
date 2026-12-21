@@ -2034,6 +2034,11 @@ async fn launch_browser_profile_tracked(
 
 #[tauri::command]
 pub fn check_browser_exists(browser_str: String, version: String) -> bool {
+  // Google Chrome is installed on this computer rather than downloaded; its
+  // availability is the probe result.
+  if browser_str == "chrome" {
+    return crate::local_chrome::detect(false).available;
+  }
   // This is an alias for is_browser_downloaded to provide clearer semantics for auto-updates
   let runner = BrowserRunner::instance();
   runner

@@ -144,12 +144,15 @@ pub struct ApiProfileFingerprintResponse {
 #[derive(Debug, Serialize, Deserialize, ToSchema)]
 pub struct CreateProfileRequest {
   pub name: String,
-  /// Browser engine. Must be `"wayfern"` (anti-detect Chromium). Any other
-  /// value (e.g. `"chromium"`) is rejected with 400.
+  /// Browser engine: `"wayfern"` (bundled anti-detect Chromium) or `"chrome"`
+  /// (the Google Chrome installed on this computer). Any other value is
+  /// rejected with 400 `BROWSER_ENGINE_UNSUPPORTED`.
   pub browser: String,
-  /// Optional. Omit (or pass `"latest"`) to use the newest already-downloaded
-  /// version of the chosen browser. A concrete version must already be
-  /// downloaded; the create path does not fetch new versions.
+  /// Optional. Wayfern: omit (or pass `"latest"`) to use the newest
+  /// already-downloaded version; a concrete version must already be
+  /// downloaded; the create path does not fetch new versions. Chrome: omit,
+  /// pass `"latest"`, `"host"` or the version installed on this computer; the
+  /// profile records the installed version and follows it.
   #[serde(default)]
   pub version: Option<String>,
   /// Optional stored-proxy id. Omit it, send `null`, or send an empty string
@@ -163,7 +166,8 @@ pub struct CreateProfileRequest {
   /// Wayfern fingerprint/config. Send only when `browser` is `"wayfern"`.
   /// Omit it, or pass an empty object `{}`, to have a fresh fingerprint
   /// generated automatically at creation. Provide a `fingerprint` field to
-  /// pin a specific one.
+  /// pin a specific one. Chrome profiles have no Wayfern configuration: a
+  /// non-empty object is rejected with 400 `ENGINE_OPTION_UNSUPPORTED`.
   #[schema(value_type = Option<Object>)]
   pub wayfern_config: Option<serde_json::Value>,
   pub group_id: Option<String>,
@@ -1828,41 +1832,36 @@ async fn create_profile(
 ) -> Result<Json<ApiProfileResponse>, (StatusCode, String)> {
   let profile_manager = ProfileManager::instance();
 
-  // Only Wayfern profiles are launchable; the rest of the system
-  // (fingerprint generation, launch, run) supports nothing else. Reject anything
-  // else up front — otherwise the profile is created with no fingerprint and an
-  // unrecognized browser, then crashes with a 500 on /run. Mirrors the MCP
-  // create_profile validation.
-  if request.browser != "wayfern" {
-    return Err((
-      StatusCode::BAD_REQUEST,
-      format!(
-        "Invalid browser \"{}\". Must be \"wayfern\" (anti-detect Chromium).",
-        request.browser
-      ),
-    ));
-  }
+  // The registered engines are the only ones a profile can be made for.
+  crate::engines::require_known(&request.browser).map_err(manager_error_response)?;
+  let is_chrome = request.browser == "chrome";
 
-  // Resolve the version. Omitted, empty, or "latest" means "newest version
-  // already downloaded for this browser". 400 if none is downloaded.
-  let version = match request.version.as_deref() {
-    Some(v) if !v.is_empty() && v != "latest" => v.to_string(),
-    _ => {
-      let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
-      let mut versions = registry.get_downloaded_versions(&request.browser);
-      // browsers is a HashMap, so keys are unordered — sort newest-first by
-      // semver before taking the latest.
-      versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
-      match versions.into_iter().next() {
-        Some(v) => v,
-        None => {
-          return Err((
-            StatusCode::BAD_REQUEST,
-            format!(
-              "No downloaded version of \"{}\" is available. Download the browser in Donut Browser first — this endpoint does not download browsers.",
-              request.browser
-            ),
-          ));
+  // Resolve the version. Wayfern: omitted, empty, or "latest" means "newest
+  // version already downloaded". Chrome: the manager resolves omitted, empty,
+  // "latest", "host" or the installed version and records that installed
+  // version.
+  let version = if is_chrome {
+    request.version.clone().unwrap_or_default()
+  } else {
+    match request.version.as_deref() {
+      Some(v) if !v.is_empty() && v != "latest" => v.to_string(),
+      _ => {
+        let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
+        let mut versions = registry.get_downloaded_versions(&request.browser);
+        // browsers is a HashMap, so keys are unordered — sort newest-first by
+        // semver before taking the latest.
+        versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
+        match versions.into_iter().next() {
+          Some(v) => v,
+          None => {
+            return Err((
+              StatusCode::BAD_REQUEST,
+              format!(
+                "No downloaded version of \"{}\" is available. Download the browser in Donut Browser first — this endpoint does not download browsers.",
+                request.browser
+              ),
+            ));
+          }
         }
       }
     }
@@ -1871,21 +1870,36 @@ async fn create_profile(
   // Parse wayfern config if provided. A malformed config is a 400, never a
   // silent fallback: swallowing it here produced a host-OS profile from a
   // request that explicitly asked for another OS, with a 200 and no diagnostic.
-  let wayfern_config: Option<crate::wayfern_manager::WayfernConfig> = match &request.wayfern_config
-  {
-    Some(config) => Some(serde_json::from_value(config.clone()).map_err(|e| {
-      (
-        StatusCode::BAD_REQUEST,
-        format!("Invalid wayfern_config: {e}"),
-      )
-    })?),
-    None => None,
+  // A Chrome profile has no Wayfern configuration: omitted, `null` or `{}` is
+  // fine, anything else is refused rather than dropped.
+  let wayfern_config: Option<crate::wayfern_manager::WayfernConfig> = if is_chrome {
+    match &request.wayfern_config {
+      None | Some(serde_json::Value::Null) => None,
+      Some(serde_json::Value::Object(map)) if map.is_empty() => None,
+      Some(_) => {
+        return Err(manager_error_response(crate::engines::option_unsupported(
+          "wayfern_config",
+        )))
+      }
+    }
+  } else {
+    match &request.wayfern_config {
+      Some(config) => Some(serde_json::from_value(config.clone()).map_err(|e| {
+        (
+          StatusCode::BAD_REQUEST,
+          format!("Invalid wayfern_config: {e}"),
+        )
+      })?),
+      None => None,
+    }
   };
 
-  // Refuse a fingerprint OS the plan does not include.
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(wayfern_config.as_ref().and_then(|c| c.os.as_deref()))
-    .await
+  // Refuse a fingerprint OS the plan does not include. Chrome has no
+  // fingerprint OS to gate.
+  if !is_chrome
+    && !crate::cloud_auth::CLOUD_AUTH
+      .is_fingerprint_os_allowed(wayfern_config.as_ref().and_then(|c| c.os.as_deref()))
+      .await
   {
     return Err((
       StatusCode::PAYMENT_REQUIRED,
@@ -2062,6 +2076,13 @@ async fn update_profile(
       .map_err(manager_error_response)?;
   }
   if let Some(launch_args) = &request.launch_args {
+    // Launch arguments belong to Wayfern's fingerprint layer; a Chrome profile
+    // has none.
+    let profile = profile_manager
+      .find_profile(&id)
+      .map_err(manager_error_response)?;
+    crate::engines::require(&profile.browser, crate::engines::Feature::LaunchArgs)
+      .map_err(manager_error_response)?;
     crate::wayfern_manager::checked_launch_args(launch_args)
       .await
       .map_err(manager_error_response)?;

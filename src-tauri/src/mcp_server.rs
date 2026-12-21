@@ -5211,8 +5211,8 @@ impl McpServer {
             },
             "browser": {
               "type": "string",
-              "enum": ["wayfern"],
-              "description": "Browser engine to use"
+              "enum": crate::engines::supported_ids(),
+              "description": "Browser engine to use: 'wayfern' (bundled anti-detect Chromium) or 'chrome' (the Google Chrome installed on this computer; real fingerprint, no Wayfern config)"
             },
             "proxy_id": {
               "type": "string",
@@ -8425,12 +8425,16 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
+    // Only a registered engine can be described; an unknown browser id is
+    // refused with its code rather than the generic Wayfern-only message.
+    if !crate::engines::is_known(&profile.browser) {
       return Err(McpError {
         code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
-        data: None,
+        message: format!("Unsupported browser engine: {}", profile.browser),
+        data: serde_json::from_str::<serde_json::Value>(&crate::engines::engine_unsupported(
+          &profile.browser,
+        ))
+        .ok(),
       });
     }
 
@@ -8859,11 +8863,11 @@ impl McpServer {
         data: None,
       })?;
 
-    if browser != "wayfern" {
+    if let Err(error) = crate::engines::require_known(browser) {
       return Err(McpError {
         code: -32602,
-        message: "browser must be 'wayfern'".to_string(),
-        data: None,
+        message: format!("Invalid browser: {browser}"),
+        data: serde_json::from_str::<serde_json::Value>(&error).ok(),
       });
     }
 
@@ -8885,15 +8889,20 @@ impl McpServer {
       })
     });
 
-    // Pick the latest downloaded version for this browser
-    let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
-    let mut versions = registry.get_downloaded_versions(browser);
-    versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
-    let version = versions.first().ok_or_else(|| McpError {
-      code: -32000,
-      message: format!("No downloaded version found for {browser}. Download it first."),
-      data: None,
-    })?;
+    // Pick the latest downloaded version for Wayfern. A Chrome profile records
+    // the browser installed on this computer; the profile manager resolves it.
+    let version = if browser == "chrome" {
+      String::new()
+    } else {
+      let registry = crate::downloaded_browsers_registry::DownloadedBrowsersRegistry::instance();
+      let mut versions = registry.get_downloaded_versions(browser);
+      versions.sort_by(|a, b| crate::api_client::compare_versions(b, a));
+      versions.first().cloned().ok_or_else(|| McpError {
+        code: -32000,
+        message: format!("No downloaded version found for {browser}. Download it first."),
+        data: None,
+      })?
+    };
 
     // The guard is dropped before the await below. Binding `app_handle` as a
     // REFERENCE out of `inner` keeps the engine's single global mutex locked
@@ -8961,7 +8970,7 @@ impl McpServer {
         &app_handle,
         name,
         browser,
-        version,
+        &version,
         "stable",
         proxy_id,
         vpn_id,
@@ -8982,10 +8991,15 @@ impl McpServer {
           let _ = crate::events::emit_empty("profile-generation-limit-reached");
         }
         log::warn!("MCP profile create failed err=\"{message}\"");
+        // A coded refusal keeps its {code, params} so a client can translate
+        // it instead of parsing prose.
+        let data = serde_json::from_str::<serde_json::Value>(&message)
+          .ok()
+          .filter(|value| value.get("code").is_some());
         McpError {
           code: -32000,
           message: format!("Failed to create profile: {message}"),
-          data: None,
+          data,
         }
       })?;
 

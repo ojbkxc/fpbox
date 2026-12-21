@@ -360,6 +360,31 @@ impl ProfileManager {
 
     let launch_hook = Self::normalize_launch_hook(launch_hook)?;
 
+    if browser == "camoufox" {
+      return Err(
+        serde_json::json!({ "code": "CAMOUFOX_REMOVED" })
+          .to_string()
+          .into(),
+      );
+    }
+
+    // The registered engines are the only ones a profile can be made for.
+    // Everything below branches on the engine id only after this check.
+    if !crate::engines::is_known(browser) {
+      return Err(crate::engines::engine_unsupported(browser).into());
+    }
+    // Google Chrome runs the installed browser unchanged: it has no Wayfern
+    // configuration, so a non-empty one is refused instead of being dropped.
+    if browser == "chrome" {
+      if wayfern_config
+        .as_ref()
+        .is_some_and(|config| !crate::wayfern_manager::wayfern_config_is_empty(config))
+      {
+        return Err(crate::engines::option_unsupported("wayfern_config").into());
+      }
+      wayfern_config = None;
+    }
+
     if let Some(config) = wayfern_config.as_mut() {
       config.launch_args = crate::wayfern_manager::checked_launch_args(&config.launch_args).await?;
     }
@@ -370,14 +395,6 @@ impl ProfileManager {
         log::debug!("Syncing cloud proxy credentials before profile creation proxy={pid}");
         CLOUD_AUTH.sync_cloud_proxy().await;
       }
-    }
-
-    if browser == "camoufox" {
-      return Err(
-        serde_json::json!({ "code": "CAMOUFOX_REMOVED" })
-          .to_string()
-          .into(),
-      );
     }
 
     // Check if a profile with this name already exists (case insensitive)
@@ -414,6 +431,11 @@ impl ProfileManager {
           );
           crate::wayfern_manager::update_required()
         })?
+    } else if browser == "chrome" {
+      // A Chrome profile records the version installed on this computer; the
+      // requested value may only name that version (or be omitted).
+      crate::local_chrome::resolve_create_version(version)
+        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?
     } else {
       version.to_string()
     };
@@ -1260,7 +1282,18 @@ impl ProfileManager {
       );
     }
 
-    // Verify the new version is downloaded
+    // Verify the new version is downloaded (Wayfern) or names the Chrome
+    // installed on this computer (a Chrome profile always follows it).
+    if profile.browser == "chrome" {
+      profile.version = crate::local_chrome::resolve_create_version(version)
+        .map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+      profile.release_type = "stable".to_string();
+      self.save_profile(&profile)?;
+      if let Err(e) = events::emit_empty("profiles-changed") {
+        log::warn!("Event emit failed event=profiles-changed err=\"{e}\"");
+      }
+      return Ok(profile);
+    }
     let browser_type = BrowserType::from_str(&profile.browser)
       .map_err(|_| format!("Invalid browser type: {}", profile.browser))?;
     let browser = create_browser(browser_type.clone());
@@ -3392,13 +3425,17 @@ pub async fn create_browser_profile_new(
 ) -> Result<BrowserProfile, String> {
   // Checked before anything is created, so a bad page leaves nothing behind.
   let start_urls = start_urls.map(checked_start_urls).transpose()?;
-  let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
-
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(fingerprint_os)
-    .await
-  {
-    return Err(serde_json::json!({ "code": "FINGERPRINT_REQUIRES_PRO" }).to_string());
+  crate::engines::require_known(&browser_str)?;
+  // Only Wayfern fingerprints carry an OS claim to gate; Chrome runs the real
+  // browser on this computer's OS.
+  if crate::engines::supports(&browser_str, crate::engines::Feature::Fingerprint) {
+    let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
+    if !crate::cloud_auth::CLOUD_AUTH
+      .is_fingerprint_os_allowed(fingerprint_os)
+      .await
+    {
+      return Err(serde_json::json!({ "code": "FINGERPRINT_REQUIRES_PRO" }).to_string());
+    }
   }
 
   // A dead/unreachable proxy or VPN (or a 402 from an expired proxy

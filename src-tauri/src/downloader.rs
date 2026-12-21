@@ -271,6 +271,14 @@ impl Downloader {
     download_info: &DownloadInfo,
   ) -> Result<String, Box<dyn std::error::Error + Send + Sync>> {
     match browser_type {
+      BrowserType::Chrome => Err(
+        serde_json::json!({
+          "code": "ENGINE_FEATURE_UNSUPPORTED",
+          "params": { "feature": "download", "engine": "chrome" }
+        })
+        .to_string()
+        .into(),
+      ),
       BrowserType::Wayfern => {
         // For Wayfern, get the download URL from version.json
         let version_info = self
@@ -756,6 +764,11 @@ impl Downloader {
     // request can't leave state behind.
     let browser_type =
       BrowserType::from_str(&browser_str).map_err(|e| format!("Invalid browser type: {e}"))?;
+    // Google Chrome is the browser installed on this computer: there is
+    // nothing to download for it.
+    if browser_type == BrowserType::Chrome {
+      return Err(crate::engines::feature_unsupported("download", "chrome").into());
+    }
     let browser = create_browser(browser_type.clone());
 
     // For Wayfern, only the currently published version can be fetched.

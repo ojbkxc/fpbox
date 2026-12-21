@@ -112,6 +112,19 @@ pub struct WayfernConfig {
   pub location: Option<String>,
 }
 
+/// Whether a deserialized config carries no setting at all: what an empty
+/// object `{}` deserializes to. Callers accept `{}` as "no wayfern_config".
+pub fn wayfern_config_is_empty(config: &WayfernConfig) -> bool {
+  serde_json::to_value(config)
+    .ok()
+    .is_some_and(|value| match value {
+      serde_json::Value::Object(map) => map
+        .values()
+        .all(|field| field.is_null() || field.as_array().is_some_and(Vec::is_empty)),
+      _ => false,
+    })
+}
+
 /// A claimed screen in CSS pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct ScreenSize {

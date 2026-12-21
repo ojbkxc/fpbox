@@ -18,12 +18,14 @@ pub struct ProxySettings {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum BrowserType {
   Wayfern,
+  Chrome,
 }
 
 impl BrowserType {
   pub fn as_str(&self) -> &'static str {
     match self {
       BrowserType::Wayfern => "wayfern",
+      BrowserType::Chrome => "chrome",
     }
   }
 
@@ -32,12 +34,14 @@ impl BrowserType {
   pub fn display_name(&self) -> &'static str {
     match self {
       BrowserType::Wayfern => "Wayfern",
+      BrowserType::Chrome => "Google Chrome",
     }
   }
 
   pub fn from_str(s: &str) -> Result<Self, String> {
     match s {
       "wayfern" => Ok(BrowserType::Wayfern),
+      "chrome" => Ok(BrowserType::Chrome),
       _ => Err(format!("Unknown browser type: {s}")),
     }
   }
@@ -330,7 +334,38 @@ impl BrowserFactory {
   pub fn create_browser(&self, browser_type: BrowserType) -> Box<dyn Browser> {
     match browser_type {
       BrowserType::Wayfern => Box::new(WayfernBrowser::new()),
+      BrowserType::Chrome => Box::new(LocalChromeBrowser::new()),
     }
+  }
+}
+
+/// The Google Chrome installed on this computer. It has no download folder:
+/// the executable comes from local detection, and "downloaded" means this
+/// computer has a supported Chrome.
+pub struct LocalChromeBrowser;
+
+impl LocalChromeBrowser {
+  pub fn new() -> Self {
+    Self
+  }
+}
+
+impl Browser for LocalChromeBrowser {
+  fn get_executable_path(
+    &self,
+    _install_dir: &Path,
+  ) -> Result<PathBuf, Box<dyn std::error::Error>> {
+    crate::local_chrome::executable_for_launch()
+      .map(|resolved| resolved.executable)
+      .map_err(|error| error.into())
+  }
+
+  fn is_version_downloaded(&self, _version: &str, _binaries_dir: &Path) -> bool {
+    crate::local_chrome::detect(false).available
+  }
+
+  fn prepare_executable(&self, _executable_path: &Path) -> Result<(), Box<dyn std::error::Error>> {
+    Ok(())
   }
 }
 
@@ -459,6 +494,16 @@ static BROWSER_FACTORY: std::sync::LazyLock<BrowserFactory> =
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  fn browser_types_round_trip_for_registered_engines() {
+    for (id, display) in [("wayfern", "Wayfern"), ("chrome", "Google Chrome")] {
+      let parsed = BrowserType::from_str(id).unwrap();
+      assert_eq!(parsed.as_str(), id);
+      assert_eq!(parsed.display_name(), display);
+    }
+    assert!(BrowserType::from_str("firefox").is_err());
+  }
 
   #[cfg(target_os = "macos")]
   #[test]

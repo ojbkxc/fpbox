@@ -152,6 +152,7 @@ fn summary(profile: &BrowserProfile, names: &Names) -> Value {
   json!({
     "id": id,
     "name": profile.name,
+    "browser": profile.browser,
     "group": named(&names.groups, &profile.group_id),
     "tags": profile.tags,
     "status": profile.status_id.as_ref().and_then(|s| names.statuses.get(s)),
@@ -205,13 +206,17 @@ fn matches(profile: &BrowserProfile, names: &Names, query: &ProfileQuery) -> boo
   true
 }
 
-/// The `list_profiles` answer. Only Wayfern profiles can be driven over MCP;
-/// the others are counted, so an agent knows they exist.
+/// The `list_profiles` answer. Registered engines (Wayfern and the host's
+/// Google Chrome) are listed; any other browser id is counted, so an agent
+/// knows it exists.
 pub fn list_profiles(profiles: &[BrowserProfile], names: &Names, query: &ProfileQuery) -> Value {
-  let hidden = profiles.iter().filter(|p| p.browser != "wayfern").count();
+  let hidden = profiles
+    .iter()
+    .filter(|p| !crate::engines::is_known(&p.browser))
+    .count();
   let mut found: Vec<&BrowserProfile> = profiles
     .iter()
-    .filter(|p| p.browser == "wayfern" && matches(p, names, query))
+    .filter(|p| crate::engines::is_known(&p.browser) && matches(p, names, query))
     .collect();
   found.sort_by(|a, b| {
     a.name
@@ -235,7 +240,7 @@ pub fn list_profiles(profiles: &[BrowserProfile], names: &Names, query: &Profile
   if hidden > 0 {
     answer["hidden"] = json!({
       "count": hidden,
-      "reason": "Not Wayfern profiles: they can not be driven over MCP.",
+      "reason": "Unsupported browser engines: they can not be driven over MCP.",
     });
   }
   answer
@@ -453,6 +458,28 @@ mod tests {
       "device internals are a separate tool"
     );
     assert!(detail.contains("\"has_launch_hook\":true"));
+  }
+
+  #[test]
+  fn list_profiles_shows_every_registered_engine_and_hides_unknown_ones() {
+    let mut chrome = profile("Chrome");
+    chrome.browser = "chrome".to_string();
+    let mut unknown = profile("Other");
+    unknown.browser = "firefox".to_string();
+    let answer = list_profiles(
+      &[profile("Wayfern"), chrome, unknown],
+      &Names::default(),
+      &query(json!({})),
+    );
+    assert_eq!(answer["total"], 2);
+    let browsers: Vec<&str> = answer["profiles"]
+      .as_array()
+      .unwrap()
+      .iter()
+      .map(|row| row["browser"].as_str().unwrap())
+      .collect();
+    assert!(browsers.contains(&"wayfern") && browsers.contains(&"chrome"));
+    assert_eq!(answer["hidden"]["count"], 1);
   }
 
   #[test]

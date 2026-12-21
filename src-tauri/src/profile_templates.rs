@@ -19,6 +19,11 @@ pub struct TemplateSettings {
   /// What the profiles made from the template are named after.
   #[serde(default)]
   pub name_prefix: Option<String>,
+  /// Browser engine: `"wayfern"` (the default when omitted, so templates made
+  /// before engines existed keep working) or `"chrome"` (the Google Chrome
+  /// installed on this computer).
+  #[serde(default)]
+  pub engine: Option<String>,
   #[serde(default)]
   pub proxy_id: Option<String>,
   #[serde(default)]
@@ -161,13 +166,33 @@ impl TemplateSettings {
     }
     .validated()?;
 
+    let engine = match trimmed(self.engine) {
+      Some(engine) => {
+        if !crate::engines::is_known(&engine) {
+          return Err(crate::engines::engine_unsupported(&engine));
+        }
+        engine
+      }
+      None => "wayfern".to_string(),
+    };
+
     let mut wayfern_config = self.wayfern_config.map(portable);
+    if engine == "chrome" {
+      if wayfern_config
+        .as_ref()
+        .is_some_and(|config| !crate::wayfern_manager::wayfern_config_is_empty(config))
+      {
+        return Err(crate::engines::option_unsupported("wayfern_config"));
+      }
+      wayfern_config = None;
+    }
     if let Some(config) = wayfern_config.as_mut() {
       config.launch_args = crate::wayfern_manager::checked_launch_args(&config.launch_args).await?;
     }
 
     Ok(Self {
       name_prefix,
+      engine: Some(engine),
       proxy_id,
       vpn_id,
       proxy_ids,
@@ -208,6 +233,7 @@ impl TemplateSettings {
   fn from_profile(profile: &BrowserProfile) -> Self {
     Self {
       name_prefix: None,
+      engine: Some(profile.browser.clone()),
       proxy_id: profile.proxy_id.clone(),
       vpn_id: profile.vpn_id.clone(),
       proxy_ids: Vec::new(),
@@ -440,19 +466,31 @@ pub async fn create_profiles(
 
   let settings = settings.checked().await?;
   let after = settings.after_creation().validated()?;
-  let version = latest_wayfern_version().ok_or_else(|| {
-    serde_json::json!({ "code": "BROWSER_NOT_DOWNLOADED", "params": { "browser": "Wayfern" } })
-      .to_string()
-  })?;
-  let os = settings
-    .wayfern_config
-    .as_ref()
-    .and_then(|c| c.os.as_deref());
-  if !crate::cloud_auth::CLOUD_AUTH
-    .is_fingerprint_os_allowed(os)
-    .await
-  {
-    return Err(code("FINGERPRINT_REQUIRES_PRO"));
+  let engine = settings
+    .engine
+    .clone()
+    .unwrap_or_else(|| "wayfern".to_string());
+  let version = if engine == "chrome" {
+    // A Chrome profile records the Chrome installed on this computer.
+    crate::local_chrome::resolve_create_version("")?
+  } else {
+    latest_wayfern_version().ok_or_else(|| {
+      serde_json::json!({ "code": "BROWSER_NOT_DOWNLOADED", "params": { "browser": "Wayfern" } })
+        .to_string()
+    })?
+  };
+  // Only Wayfern fingerprints carry an OS claim to gate.
+  if engine == "wayfern" {
+    let os = settings
+      .wayfern_config
+      .as_ref()
+      .and_then(|c| c.os.as_deref());
+    if !crate::cloud_auth::CLOUD_AUTH
+      .is_fingerprint_os_allowed(os)
+      .await
+    {
+      return Err(code("FINGERPRINT_REQUIRES_PRO"));
+    }
   }
   let routes: Vec<Option<String>> = if settings.proxy_ids.is_empty() {
     vec![settings.proxy_id.clone()]
@@ -485,12 +523,16 @@ pub async fn create_profiles(
       .create_profile_with_group(
         app_handle,
         name,
-        "wayfern",
+        &engine,
         &version,
         "stable",
         routes[index % routes.len()].clone(),
         settings.vpn_id.clone(),
-        Some(settings.wayfern_config.clone().unwrap_or_default()),
+        if engine == "wayfern" {
+          Some(settings.wayfern_config.clone().unwrap_or_default())
+        } else {
+          None
+        },
         settings.group_id.clone(),
         settings.ephemeral,
         settings.dns_blocklist.clone(),
@@ -610,6 +652,55 @@ pub fn cancel_bulk_create_profiles() {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[tokio::test]
+  async fn the_engine_defaults_to_wayfern_and_chrome_refuses_wayfern_config() {
+    let defaulted = TemplateSettings::default().checked().await.unwrap();
+    assert_eq!(defaulted.engine.as_deref(), Some("wayfern"));
+
+    let chrome = TemplateSettings {
+      engine: Some("chrome".to_string()),
+      ..Default::default()
+    }
+    .checked()
+    .await
+    .unwrap();
+    assert_eq!(chrome.engine.as_deref(), Some("chrome"));
+    assert!(chrome.wayfern_config.is_none());
+
+    // An empty config (`{}`) is "no wayfern_config", as for profile creation.
+    let empty = TemplateSettings {
+      engine: Some("chrome".to_string()),
+      wayfern_config: Some(WayfernConfig::default()),
+      ..Default::default()
+    }
+    .checked()
+    .await
+    .unwrap();
+    assert!(empty.wayfern_config.is_none());
+
+    let refused = TemplateSettings {
+      engine: Some("chrome".to_string()),
+      wayfern_config: Some(WayfernConfig {
+        os: Some("macos".to_string()),
+        ..Default::default()
+      }),
+      ..Default::default()
+    }
+    .checked()
+    .await
+    .unwrap_err();
+    assert!(refused.contains("ENGINE_OPTION_UNSUPPORTED"), "{refused}");
+
+    let unknown = TemplateSettings {
+      engine: Some("firefox".to_string()),
+      ..Default::default()
+    }
+    .checked()
+    .await
+    .unwrap_err();
+    assert!(unknown.contains("BROWSER_ENGINE_UNSUPPORTED"), "{unknown}");
+  }
 
   #[test]
   fn names_continue_after_the_highest_number_in_use() {

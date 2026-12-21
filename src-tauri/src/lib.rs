@@ -23,6 +23,12 @@ pub(crate) fn backend_error_with_detail(code: &str, detail: impl std::fmt::Displ
   serde_json::json!({ "code": code, "params": { "detail": detail.to_string() } }).to_string()
 }
 
+/// A structured error with arbitrary params, the shape the frontend's
+/// `translateBackendError` reads.
+pub(crate) fn backend_error_with_params(code: &str, params: serde_json::Value) -> String {
+  serde_json::json!({ "code": code, "params": params }).to_string()
+}
+
 /// A share link Donut cannot use, carrying which part is unsupported so the UI
 /// can say so instead of implying a typo. The code keeps its VLESS name because
 /// REST clients already match on it.
@@ -186,6 +192,7 @@ mod dialer;
 pub mod dns_blocklist;
 mod downloaded_browsers_registry;
 mod downloader;
+mod engines;
 mod entity_trash;
 mod ephemeral_dirs;
 mod extension_fetch;
@@ -211,6 +218,7 @@ mod legacy_autostart;
 mod live_view;
 mod local_agent;
 mod local_capabilities;
+mod local_chrome;
 mod local_cookie_bot;
 mod local_relay;
 mod log_redaction;
@@ -3659,6 +3667,8 @@ pub fn run_with_builder(
       font_packs::get_wayfern_font_packs,
       font_packs::slim_wayfern_font_packs,
       font_packs::restore_wayfern_font_packs,
+      engines::get_local_engines,
+      local_chrome::get_local_chrome_status,
       get_all_tags,
       get_browser_release_types,
       update_profile_proxy,
@@ -4301,6 +4311,10 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
+      // W8 engine status commands, read by the engine picker and About
+      // screen; listed until that UI references them.
+      "get_local_engines",
+      "get_local_chrome_status",
     ];
 
     // Extract command names from the generate_handler! macro in this file
