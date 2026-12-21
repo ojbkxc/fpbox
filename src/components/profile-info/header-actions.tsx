@@ -33,6 +33,7 @@ import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { useSyncPasswordSet } from "@/hooks/use-sync-password";
 import { translateBackendError } from "@/lib/backend-errors";
+import { supports } from "@/lib/engines";
 import { getEntitlements } from "@/lib/entitlements";
 import { MOTION_SPRING } from "@/lib/motion";
 import {
@@ -115,7 +116,7 @@ export function useCanRunRemote(
   return (
     ((Boolean(user) && entitlements.active && entitlements.remoteInteractive) ||
       localRemoteSession) &&
-    profile.browser === "wayfern" &&
+    supports(profile.browser, "remoteSession") &&
     profile.ephemeral !== true &&
     profile.sync_mode === "Regular" &&
     !syncPasswordSet &&
@@ -124,16 +125,27 @@ export function useCanRunRemote(
   );
 }
 
-export function RunInCloudButton({ profile }: { profile: BrowserProfile }) {
+export function RunInCloudButton({
+  profile,
+  disabledReason,
+}: {
+  profile: BrowserProfile;
+  /** When set, the button stays visible but disabled and explains why. */
+  disabledReason?: string;
+}) {
   const { t } = useTranslation();
   const [starting, setStarting] = React.useState(false);
   // The same gate that opened the button: when the session plane is this
   // install's relay, the action says so instead of promising Donut cloud.
   const local = useLocalCapabilityReady("remoteSession");
-  const label = t(
-    local ? "profileInfo.aria.runRemoteLocal" : "profileInfo.aria.runRemote",
-    { name: profile.name },
-  );
+  const label = disabledReason
+    ? disabledReason
+    : t(
+        local
+          ? "profileInfo.aria.runRemoteLocal"
+          : "profileInfo.aria.runRemote",
+        { name: profile.name },
+      );
 
   const start = async () => {
     setStarting(true);
@@ -156,8 +168,10 @@ export function RunInCloudButton({ profile }: { profile: BrowserProfile }) {
           data-slot="profile-info-run-remote"
           aria-label={label}
           className="size-7"
-          disabled={starting}
-          onClick={() => void start()}
+          disabled={starting || Boolean(disabledReason)}
+          onClick={() => {
+            if (!disabledReason) void start();
+          }}
         >
           {starting ? (
             <LuLoaderCircle className="size-3.5 animate-spin" />
@@ -167,11 +181,12 @@ export function RunInCloudButton({ profile }: { profile: BrowserProfile }) {
         </Button>
       </TooltipTrigger>
       <TooltipContent>
-        {t(
-          local
-            ? "profileTable.menu.runRemoteLocal"
-            : "profileTable.menu.runRemote",
-        )}
+        {disabledReason ??
+          t(
+            local
+              ? "profileTable.menu.runRemoteLocal"
+              : "profileTable.menu.runRemote",
+          )}
       </TooltipContent>
     </Tooltip>
   );

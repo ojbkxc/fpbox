@@ -2150,7 +2150,8 @@
     "apply_other": "Aplicar a {{count}} perfis",
     "applied_one": "{{count}} perfil alterado",
     "applied_many": "{{count}} perfis alterados",
-    "applied_other": "{{count}} perfis alterados"
+    "applied_other": "{{count}} perfis alterados",
+    "fingerprintWayfernOnly": "As opções de impressão digital estão disponíveis apenas para perfis Wayfern."
   },
   "templates": {
     "label": "Modelo",

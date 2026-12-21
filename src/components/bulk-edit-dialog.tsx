@@ -49,6 +49,16 @@ type Field =
 
 const NONE = "__none__";
 
+/** Options that configure a Wayfern fingerprint; host engines ignore them. */
+const FINGERPRINT_FIELDS: Field[] = [
+  "webrtc",
+  "blockImages",
+  "blockWebgl",
+  "randomize",
+  "restoreSession",
+  "newDevice",
+];
+
 function tagsFrom(text: string): string[] {
   return text
     .split(",")
@@ -60,25 +70,30 @@ function Row({
   field,
   label,
   enabled,
+  disabled = false,
   onToggle,
   children,
 }: {
   field: Field;
   label: string;
   enabled: boolean;
+  /** A Wayfern-only option a selected host profile cannot use. */
+  disabled?: boolean;
   onToggle: (field: Field, on: boolean) => void;
   children?: React.ReactNode;
 }) {
   const id = `bulk-edit-${field}`;
   return (
     <div
-      className="flex items-start gap-3 py-1.5"
+      className={cn("flex items-start gap-3 py-1.5", disabled && "opacity-50")}
       data-slot="bulk-edit-row"
       data-field={field}
+      data-disabled={disabled || undefined}
     >
       <Checkbox
         id={id}
-        checked={enabled}
+        checked={disabled ? false : enabled}
+        disabled={disabled}
         onCheckedChange={(checked) => onToggle(field, checked === true)}
         className="mt-0.5"
       />
@@ -113,13 +128,17 @@ export function BulkEditDialog({
   onClose,
   profileIds,
   statuses,
+  hasNonWayfern = false,
 }: {
   isOpen: boolean;
   onClose: () => void;
   profileIds: string[];
   statuses: ProfileStatus[];
+  /** A selected profile runs a host engine, so fingerprint options do not apply. */
+  hasNonWayfern?: boolean;
 }) {
   const { t } = useTranslation();
+  const fingerprintDisabled = hasNonWayfern;
   const [enabled, setEnabled] = React.useState<Set<Field>>(new Set());
   const [statusId, setStatusId] = React.useState<string>(NONE);
   const [tagsAdd, setTagsAdd] = React.useState("");
@@ -158,6 +177,9 @@ export function BulkEditDialog({
   }, [isOpen]);
 
   const toggle = (field: Field, on: boolean) => {
+    if (fingerprintDisabled && FINGERPRINT_FIELDS.includes(field)) {
+      return;
+    }
     setEnabled((current) => {
       const next = new Set(current);
       if (on) next.add(field);
@@ -354,10 +376,19 @@ export function BulkEditDialog({
           >
             <OnOff value={clearOnClose} onChange={setClearOnClose} />
           </Row>
+          {fingerprintDisabled && (
+            <p
+              data-slot="bulk-edit-fingerprint-note"
+              className="py-2 text-xs text-muted-foreground"
+            >
+              {t("bulkEdit.fingerprintWayfernOnly")}
+            </p>
+          )}
           <Row
             field="webrtc"
             label={t("fingerprint.webrtcModeLabel")}
             enabled={has("webrtc")}
+            disabled={fingerprintDisabled}
             onToggle={toggle}
           >
             <Select value={webrtc} onValueChange={setWebrtc}>
@@ -377,6 +408,7 @@ export function BulkEditDialog({
             field="blockImages"
             label={t("fingerprint.blockImages")}
             enabled={has("blockImages")}
+            disabled={fingerprintDisabled}
             onToggle={toggle}
           >
             <OnOff value={blockImages} onChange={setBlockImages} />
@@ -385,6 +417,7 @@ export function BulkEditDialog({
             field="blockWebgl"
             label={t("fingerprint.blockWebGL")}
             enabled={has("blockWebgl")}
+            disabled={fingerprintDisabled}
             onToggle={toggle}
           >
             <OnOff value={blockWebgl} onChange={setBlockWebgl} />
@@ -393,6 +426,7 @@ export function BulkEditDialog({
             field="randomize"
             label={t("fingerprint.generateRandomOnLaunch")}
             enabled={has("randomize")}
+            disabled={fingerprintDisabled}
             onToggle={toggle}
           >
             <OnOff value={randomize} onChange={setRandomize} />
@@ -401,6 +435,7 @@ export function BulkEditDialog({
             field="restoreSession"
             label={t("fingerprint.restoreSession")}
             enabled={has("restoreSession")}
+            disabled={fingerprintDisabled}
             onToggle={toggle}
           >
             <OnOff value={restoreSession} onChange={setRestoreSession} />
@@ -409,6 +444,7 @@ export function BulkEditDialog({
             field="newDevice"
             label={t("bulkEdit.newDevice")}
             enabled={has("newDevice")}
+            disabled={fingerprintDisabled}
             onToggle={toggle}
           >
             <p className="text-xs text-muted-foreground">

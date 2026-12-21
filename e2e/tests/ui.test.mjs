@@ -11922,3 +11922,534 @@ test("creating a profile without its font packs shows the missing-pack guidance"
     assert.deepEqual(await app.invoke("list_browser_profiles"), []);
   });
 });
+
+const CHROME_SEAM_ENV = (version = "142.0.0.0") => ({
+  DONUT_E2E_CHROME_PATH: process.execPath,
+  DONUT_E2E_CHROME_VERSION: version,
+  DONUT_E2E_CHROME_CHANNEL: "google-chrome",
+});
+
+test("a Chrome profile is created from the engine picker without Wayfern settings", async () => {
+  await withApp(
+    "ui-chrome-create",
+    async (app) => {
+      await stubCommand(app, "is_geoip_database_available", true);
+      await stubCommand(app, "get_browser_release_types", {
+        stable: TEST_BROWSER_VERSION,
+      });
+      await stubCommand(app, "get_downloaded_browser_versions", []);
+      await app.session.command("POST", "/window/rect", {
+        width: 1280,
+        height: 900,
+      });
+      await openProfileCreation(app);
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return document.querySelector('[data-slot="chrome-engine-status"]')?.dataset.state === "detected";`,
+          ),
+        { description: "the Chrome probe to answer" },
+      );
+      const pickerView = () =>
+        app.execute(`
+          const q = (slot) => document.querySelector('[data-slot="' + slot + '"]');
+          const dialog = document.querySelector('#profile-name').closest('[role="dialog"]');
+          return {
+            wayfern: q("engine-option-wayfern")?.getAttribute("aria-checked"),
+            chrome: q("engine-option-chrome")?.getAttribute("aria-checked"),
+            status: q("chrome-engine-status")?.textContent.trim(),
+            statusState: q("chrome-engine-status")?.dataset.state,
+            osLocked: Boolean(q("profile-os-locked")),
+            osRole: document.querySelector("#profile-os")?.getAttribute("role"),
+            realFingerprint: q("chrome-real-fingerprint")?.textContent.trim() ?? null,
+            needsInstall: Boolean(q("chrome-engine-needs-install")),
+            height: Math.round(dialog.getBoundingClientRect().height),
+            fields: [...dialog.querySelectorAll('input:not([type="hidden"])')].map((input) => input.id),
+          };
+        `);
+      const detected = await pickerView();
+      assert.equal(detected.wayfern, "false");
+      assert.equal(
+        detected.chrome,
+        "true",
+        "the detected host Chrome is the default engine",
+      );
+      assert.equal(detected.statusState, "detected");
+      assert.equal(
+        detected.status,
+        en.engines.chrome.detected
+          .replace("{{name}}", "Google Chrome")
+          .replace("{{version}}", "142.0.0.0"),
+      );
+      assert.equal(detected.osLocked, true);
+      assert.equal(detected.osRole, null, "the OS is locked, not a picker");
+      assert.equal(detected.realFingerprint, en.engines.chrome.realFingerprint);
+      assert.equal(detected.needsInstall, false);
+      assert.deepEqual(detected.fields, ["profile-name", "profile-count"]);
+      assert.ok(
+        detected.height < 450,
+        `the dialog stays compact: ${detected.height}`,
+      );
+
+      // Switching engines swaps the OS control back and forth.
+      await app.clickSelector('[data-slot="engine-option-wayfern"]');
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return document.querySelector("#profile-os")?.getAttribute("role") === "combobox" && !document.querySelector('[data-slot="chrome-real-fingerprint"]');`,
+          ),
+        { description: "Wayfern's OS picker" },
+      );
+      await app.clickSelector('[data-slot="engine-option-chrome"]');
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return document.querySelector("#profile-os")?.getAttribute("role") === null && Boolean(document.querySelector('[data-slot="chrome-real-fingerprint"]'));`,
+          ),
+        { description: "Chrome's locked OS" },
+      );
+
+      // Advanced options hold no Wayfern-only fields for Chrome.
+      await app.clickText(en.createProfile.advancedOptions, {
+        roles: ["button"],
+      });
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return Boolean(document.querySelector("#launch-hook-url"));`,
+          ),
+        { description: "the advanced options" },
+      );
+      assert.equal(
+        await app.execute(
+          `return document.querySelector("#restore-session") === null;`,
+        ),
+        true,
+        "no Wayfern fingerprint fields on a Chrome profile",
+      );
+      await app.clickText(en.createProfile.advancedOptions, {
+        roles: ["button"],
+      });
+
+      await app.fillSelector("#profile-name", "Chrome local");
+      const created = await submitProfileCreation(
+        app,
+        "Chrome local",
+        (profile) => profile.browser === "chrome",
+      );
+      assert.equal(created.browser, "chrome");
+      assert.equal(created.version, "142.0.0.0");
+      assert.equal(created.wayfern_config ?? null, null);
+    },
+    { extraEnv: CHROME_SEAM_ENV() },
+  );
+});
+
+test("a missing Chrome guides the install, opens the download page and rechecks", async () => {
+  await withApp("ui-chrome-missing", async (app) => {
+    await stubCommand(app, "is_geoip_database_available", true);
+    await stubCommand(app, "get_browser_release_types", {
+      stable: TEST_BROWSER_VERSION,
+    });
+    await stubCommand(app, "get_downloaded_browser_versions", []);
+    await stubCommand(app, "plugin:opener|open_url", null);
+    await app.session.command("POST", "/window/rect", {
+      width: 1280,
+      height: 900,
+    });
+    await openProfileCreation(app);
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return document.querySelector('[data-slot="chrome-engine-status"]')?.dataset.state === "missing";`,
+        ),
+      { description: "the Chrome probe to answer" },
+    );
+    // Without a downloaded Wayfern and without Chrome, the default stays Wayfern.
+    assert.equal(
+      await app.execute(
+        `return document.querySelector('[data-slot="engine-option-wayfern"]')?.getAttribute("aria-checked");`,
+      ),
+      "true",
+    );
+    await app.clickSelector('[data-slot="engine-option-chrome"]');
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return document.querySelector('[data-slot="engine-option-chrome"]')?.getAttribute("aria-checked") === "true";`,
+        ),
+      { description: "Chrome chosen" },
+    );
+    const missing = await app.execute(`
+      const q = (slot) => document.querySelector('[data-slot="' + slot + '"]');
+      return {
+        status: q("chrome-engine-status")?.textContent.trim(),
+        state: q("chrome-engine-status")?.dataset.state,
+        install: q("chrome-engine-install")?.textContent.trim() ?? null,
+        recheck: q("chrome-engine-recheck")?.textContent.trim() ?? null,
+        needsInstall: q("chrome-engine-needs-install")?.textContent.trim() ?? null,
+        realFingerprint: q("chrome-real-fingerprint")?.textContent.trim() ?? null,
+      };
+    `);
+    assert.equal(missing.state, "missing");
+    assert.equal(missing.status, en.engines.chrome.notDetected);
+    assert.equal(missing.install, en.engines.chrome.install);
+    assert.equal(missing.recheck, en.engines.chrome.recheck);
+    assert.equal(missing.needsInstall, en.engines.chrome.createNeedsChrome);
+    assert.equal(missing.realFingerprint, en.engines.chrome.realFingerprint);
+
+    await app.fillSelector("#profile-name", "No Chrome yet");
+    const submitDisabled = () =>
+      app.execute(
+        `return document.querySelector('[data-slot="profile-create-submit"]')?.disabled ?? null;`,
+      );
+    assert.equal(
+      await submitDisabled(),
+      true,
+      "a Chrome profile cannot be made without Chrome",
+    );
+
+    // Install opens Chrome's download page in the default browser.
+    await app.clickSelector('[data-slot="chrome-engine-install"]');
+    const opened = await app.waitFor(
+      async () => {
+        const calls = await app.execute(
+          `return window.__donutStubbedCalls ?? [];`,
+        );
+        const call = calls.find(
+          (entry) => entry.command === "plugin:opener|open_url",
+        );
+        return call ? call.payload : null;
+      },
+      { description: "the Chrome download page to open" },
+    );
+    assert.equal(opened.url, "https://www.google.com/chrome/");
+
+    // Recheck asks the backend again; once Chrome is found, Create is enabled.
+    await stubCommand(app, "get_local_chrome_status", {
+      available: true,
+      name: "Google Chrome",
+      version: "142.0.0.0",
+      executable: process.execPath,
+      channel: "google-chrome",
+      minVersion: "112",
+      error: null,
+      checkedAt: 2,
+    });
+    await stubCommand(app, "get_local_engines", [
+      {
+        id: "wayfern",
+        source: "bundled",
+        displayName: "Wayfern",
+        version: null,
+        executable: null,
+        available: false,
+        error: {
+          code: "BROWSER_NOT_DOWNLOADED",
+          detail: "No supported Wayfern build is downloaded",
+        },
+        capabilities: {},
+      },
+      {
+        id: "chrome",
+        source: "host",
+        displayName: "Google Chrome",
+        version: "142.0.0.0",
+        executable: process.execPath,
+        available: true,
+        error: null,
+        capabilities: {},
+      },
+    ]);
+    await app.clickSelector('[data-slot="chrome-engine-recheck"]');
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return document.querySelector('[data-slot="chrome-engine-status"]')?.dataset.state === "detected";`,
+        ),
+      { description: "the rechecked Chrome" },
+    );
+    assert.equal(
+      await app.execute(
+        `return document.querySelector('[data-slot="chrome-engine-status"]')?.textContent.trim();`,
+      ),
+      en.engines.chrome.detected
+        .replace("{{name}}", "Google Chrome")
+        .replace("{{version}}", "142.0.0.0"),
+    );
+    assert.equal(
+      await submitDisabled(),
+      false,
+      "Create works once Chrome is found",
+    );
+    assert.equal(
+      await app.execute(
+        `return document.querySelector('[data-slot="chrome-engine-needs-install"]') === null;`,
+      ),
+      true,
+    );
+  });
+});
+
+test("a Chrome profile shows its engine and read-only limits in the inspector", async () => {
+  await withApp(
+    "ui-chrome-profile-info",
+    async (app) => {
+      const profile = await app.invoke("create_browser_profile_new", {
+        name: "Chrome Info",
+        browserStr: "chrome",
+        version: "142.0.0.0",
+        releaseType: "stable",
+        proxyId: null,
+        vpnId: null,
+        wayfernConfig: null,
+        groupId: null,
+        ephemeral: false,
+        dnsBlocklist: null,
+        launchHook: null,
+      });
+      await app.waitForText(profile.name);
+      await app.clickSelector(
+        `[data-slot="profile-inspect-trigger"][data-profile-id="${profile.id}"]`,
+      );
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return Boolean(document.querySelector('[data-slot="profile-info-content"]'));`,
+          ),
+        { description: "the profile inspector" },
+      );
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return document.querySelector('[data-slot="profile-engine-badge"]')?.textContent.trim() === arguments[0];`,
+            [en.engines.chrome.onThisComputer],
+          ),
+        { description: "the Chrome engine badge" },
+      );
+      // Remote sessions stay visible but disabled, with the reason.
+      const remote = await app.execute(`
+        const button = document.querySelector('[data-slot="profile-info-run-remote"]');
+        return button ? { disabled: button.disabled, label: button.getAttribute("aria-label") } : null;
+      `);
+      assert.deepEqual(remote, {
+        disabled: true,
+        label: en.profileInfo.aria.runRemoteUnavailable,
+      });
+
+      // Fingerprint is a read-only explanation, with no editing controls.
+      await app.clickSelector(
+        '[data-slot="profile-info-section"][data-section="fingerprint"]',
+      );
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return Boolean(document.querySelector('[data-slot="fingerprint-chrome-notice"]'));`,
+          ),
+        { description: "the Chrome fingerprint notice" },
+      );
+      const fingerprint = await app.execute(`
+        const notice = document.querySelector('[data-slot="fingerprint-chrome-notice"]');
+        const content = document.querySelector('[data-slot="profile-info-content"]');
+        return {
+          text: notice.textContent.trim(),
+          controls: content.querySelectorAll('input, textarea, select, [role="switch"], [role="combobox"], [role="checkbox"]').length,
+        };
+      `);
+      assert.equal(fingerprint.text, en.profileInfo.fingerprint.chromeNotice);
+      assert.equal(
+        fingerprint.controls,
+        0,
+        "no fingerprint editing controls on Chrome",
+      );
+
+      // Cookies keep their section and explain why they cannot be managed.
+      await app.clickSelector(
+        '[data-slot="profile-info-section"][data-section="data"]',
+      );
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return Boolean(document.querySelector('[data-slot="cookies-engine-notice"]'));`,
+          ),
+        { description: "the cookies notice" },
+      );
+      assert.ok(
+        await app.execute(
+          `return document.querySelector('[data-slot="cookies-engine-notice"]').textContent.includes(arguments[0]);`,
+          [en.engines.chrome.cookieUnsupported],
+        ),
+        "the cookies notice explains the engine limit",
+      );
+      // Sync and export stay available.
+      assert.ok(
+        await app.execute(
+          `return document.querySelector('[data-slot="profile-info-content"]').textContent.includes(arguments[0]);`,
+          [en.profileInfo.sections.sync],
+        ),
+        "sync stays listed",
+      );
+      await app.clickSelector('[data-slot="profile-info-close"]');
+    },
+    { extraEnv: CHROME_SEAM_ENV() },
+  );
+});
+
+test("About diagnostics name the detected Chrome and copy it without a path", async () => {
+  await withApp(
+    "ui-chrome-about",
+    async (app) => {
+      await app.clickSelector('[aria-label="More"]');
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return Boolean(document.querySelector("[role='menu']"));`,
+          ),
+        { description: "More menu" },
+      );
+      await app.clickText(en.rail.more.about, {
+        exact: false,
+        roles: ["menuitem"],
+      });
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return Boolean(document.querySelector("[role='dialog'] [data-slot='about-diagnostics']"));`,
+          ),
+        { description: "About diagnostics" },
+      );
+      const chromeRow = () =>
+        app.execute(`
+          const diagnostics = document.querySelector('[data-slot="about-diagnostics"]');
+          if (!diagnostics) return null;
+          const term = [...diagnostics.querySelectorAll("dt")].find(
+            (node) => node.textContent.trim() === "Google Chrome",
+          );
+          return term?.nextElementSibling?.textContent?.trim() ?? null;
+        `);
+      await app.waitFor(
+        async () => (await chromeRow())?.includes("142.0.0.0"),
+        { description: "the detected Chrome version" },
+      );
+      assert.equal(
+        await app.execute(
+          `return document.querySelector('[data-slot="about-recheck-chrome"]')?.textContent.trim();`,
+        ),
+        en.engines.chrome.recheck,
+      );
+
+      await app.execute(`
+        window.__copied = [];
+        navigator.clipboard.writeText = async (text) => { window.__copied.push(text); };
+      `);
+      await app.clickSelector('[data-slot="about-copy-details"]');
+      const [details] = await app.waitFor(
+        async () => {
+          const copied = await app.execute("return window.__copied;");
+          return copied.length === 1 ? copied : null;
+        },
+        { description: "copied details" },
+      );
+      assert.ok(details.includes("Chrome: 142.0.0.0"), details);
+      assert.doesNotMatch(details, /@|\/Users\/|\/home\/|\\Users\\/);
+
+      // Recheck re-probes: an uninstalled Chrome reads as not installed, then back.
+      await stubCommand(app, "get_local_chrome_status", {
+        available: false,
+        name: "Google Chrome",
+        version: null,
+        executable: null,
+        channel: null,
+        minVersion: "112",
+        error: {
+          code: "LOCAL_CHROME_NOT_INSTALLED",
+          detail: "Google Chrome was not found on this computer",
+        },
+        checkedAt: 3,
+      });
+      await app.clickSelector('[data-slot="about-recheck-chrome"]');
+      await app.waitFor(
+        async () =>
+          (await chromeRow())?.includes(en.about.diagnostics.notInstalled),
+        { description: "Chrome reported missing after recheck" },
+      );
+      await stubCommand(app, "get_local_chrome_status", {
+        available: true,
+        name: "Google Chrome",
+        version: "142.0.0.0",
+        executable: process.execPath,
+        channel: "google-chrome",
+        minVersion: "112",
+        error: null,
+        checkedAt: 4,
+      });
+      await app.clickSelector('[data-slot="about-recheck-chrome"]');
+      await app.waitFor(
+        async () => (await chromeRow())?.includes("142.0.0.0"),
+        { description: "Chrome reported again after recheck" },
+      );
+    },
+    { extraEnv: CHROME_SEAM_ENV() },
+  );
+});
+
+test("bulk edit keeps fingerprint fields off when a selected profile runs host Chrome", async () => {
+  await withApp(
+    "ui-chrome-bulk-edit",
+    async (app) => {
+      for (const name of ["Chrome One", "Chrome Two"]) {
+        await app.invoke("create_browser_profile_new", {
+          name,
+          browserStr: "chrome",
+          version: "142.0.0.0",
+          releaseType: "stable",
+          proxyId: null,
+          vpnId: null,
+          wayfernConfig: null,
+          groupId: null,
+          ephemeral: false,
+          dnsBlocklist: null,
+          launchHook: null,
+        });
+      }
+      await app.waitForText("Chrome Two");
+      await app.clickSelector(`[aria-label="${en.common.aria.selectAll}"]`);
+      await app.clickSelector(`[aria-label="${en.bulkEdit.action}"]`);
+      await app.waitForText(en.bulkEdit.title);
+      const rows = await app.execute(`
+        const q = (selector) => document.querySelector(selector);
+        const row = q('[data-field="webrtc"]');
+        return {
+          note: q('[data-slot="bulk-edit-fingerprint-note"]')?.textContent.trim() ?? null,
+          webrtcDisabled: q("#bulk-edit-webrtc")?.disabled ?? null,
+          webrtcRowDisabled: row?.dataset.disabled ?? null,
+          blockImagesDisabled: q("#bulk-edit-blockImages")?.disabled ?? null,
+          randomizeDisabled: q("#bulk-edit-randomize")?.disabled ?? null,
+          restoreDisabled: q("#bulk-edit-restoreSession")?.disabled ?? null,
+          newDeviceDisabled: q("#bulk-edit-newDevice")?.disabled ?? null,
+          tagsDisabled: q("#bulk-edit-tagsAdd")?.disabled ?? null,
+        };
+      `);
+      assert.equal(rows.note, en.bulkEdit.fingerprintWayfernOnly);
+      assert.equal(rows.webrtcDisabled, true);
+      assert.equal(rows.webrtcRowDisabled, "true");
+      assert.equal(rows.blockImagesDisabled, true);
+      assert.equal(rows.randomizeDisabled, true);
+      assert.equal(rows.restoreDisabled, true);
+      assert.equal(rows.newDeviceDisabled, true);
+      assert.equal(rows.tagsDisabled, false);
+
+      await app.clickSelector("#bulk-edit-tagsAdd");
+      await app.fillSelector('[data-field="tagsAdd"] input', "chrome-bulk");
+      await app.clickSelector('[data-slot="bulk-edit-apply"]');
+      await app.waitFor(
+        async () =>
+          (await app.invoke("list_browser_profiles")).every((profile) =>
+            profile.tags?.includes("chrome-bulk"),
+          ),
+        { description: "tags applied to the Chrome profiles" },
+      );
+    },
+    { extraEnv: CHROME_SEAM_ENV() },
+  );
+});

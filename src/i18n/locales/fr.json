@@ -2150,7 +2150,8 @@
     "apply_other": "Appliquer à {{count}} profils",
     "applied_one": "{{count}} profil modifié",
     "applied_many": "{{count}} profils modifiés",
-    "applied_other": "{{count}} profils modifiés"
+    "applied_other": "{{count}} profils modifiés",
+    "fingerprintWayfernOnly": "Les options d'empreinte ne sont disponibles que pour les profils Wayfern."
   },
   "templates": {
     "label": "Modèle",

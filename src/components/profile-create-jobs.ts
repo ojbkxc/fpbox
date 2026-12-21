@@ -7,6 +7,7 @@ import { trashIsOff } from "@/hooks/use-trash-events";
 import i18n from "@/i18n";
 import { translateBackendError } from "@/lib/backend-errors";
 import { type CreateKind, setCreateDraft } from "@/lib/create-drafts";
+import type { EngineId } from "@/lib/engines";
 import { notifySystem } from "@/lib/system-notify";
 import {
   dismissToast,
@@ -25,6 +26,8 @@ import type {
 /** One profile as the create form describes it; the version comes later. */
 export interface NewProfileInput {
   name: string;
+  /** Which engine runs the profile; Wayfern when unset. */
+  engine?: EngineId;
   proxyId?: string;
   vpnId?: string;
   wayfernConfig?: WayfernConfig;
@@ -51,6 +54,8 @@ export type ProfileCreateRequest =
 export interface ProfileCreateJob {
   /** The name the toasts show. */
   label: string;
+  /** Which engine the job makes; Wayfern when unset. */
+  engine?: EngineId;
   request: ProfileCreateRequest;
   /** The browser version to use; absent while none is ready. */
   version?: string;
@@ -260,7 +265,9 @@ export function useProfileCreateJobs(onReopen: (kind: CreateKind) => void) {
   };
 
   const runOne = async (job: LiveJob, input: NewProfileInput) => {
-    const version = await pickVersion(job);
+    const engine = input.engine ?? job.engine ?? "wayfern";
+    const version =
+      engine === "chrome" ? (job.version ?? "latest") : await pickVersion(job);
     if (!version) {
       showErrorToast(t("create.job.downloadFailed", { name: job.label }), {
         id: job.id,
@@ -273,12 +280,12 @@ export function useProfileCreateJobs(onReopen: (kind: CreateKind) => void) {
       () =>
         invoke<BrowserProfile>("create_browser_profile_new", {
           name: input.name,
-          browserStr: "wayfern",
+          browserStr: engine,
           version,
           releaseType: "stable",
           proxyId: input.proxyId,
           vpnId: input.vpnId,
-          wayfernConfig: input.wayfernConfig,
+          wayfernConfig: engine === "wayfern" ? input.wayfernConfig : undefined,
           groupId: input.groupId,
           ephemeral: input.ephemeral,
           dnsBlocklist: input.dnsBlocklist,
@@ -467,7 +474,8 @@ export function useProfileCreateJobs(onReopen: (kind: CreateKind) => void) {
       },
     };
     if (request.latestVersion) latestRef.current = request.latestVersion;
-    if (request.version) {
+    // A host Chrome needs no download; it runs with the version just probed.
+    if (request.engine === "chrome" || request.version) {
       enqueue(job);
       return;
     }

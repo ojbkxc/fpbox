@@ -35,6 +35,7 @@ import {
 } from "react-icons/lu";
 import { nextProfileName } from "@/components/create-profile-wait";
 import { DnsServerField } from "@/components/dns-server-field";
+import { EnginePicker } from "@/components/engine-picker";
 import { EphemeralStorageNotice } from "@/components/ephemeral-storage-notice";
 import type { ProfileCreateJob } from "@/components/profile-create-jobs";
 import { ProxyFormDialog } from "@/components/proxy-form-dialog";
@@ -80,6 +81,7 @@ import {
 import { WayfernConfigForm } from "@/components/wayfern-config-form";
 import { useBrowserDownload } from "@/hooks/use-browser-download";
 import { useGroupEvents } from "@/hooks/use-group-events";
+import { useLocalEngines } from "@/hooks/use-local-engines";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { useProfileTemplates } from "@/hooks/use-profile-templates";
 import { useProxyEvents } from "@/hooks/use-proxy-events";
@@ -89,6 +91,11 @@ import { translateBackendError } from "@/lib/backend-errors";
 import { getOSDisplayName, getOSIcon } from "@/lib/browser-utils";
 import { clearCreateDraft, useCreateDraft } from "@/lib/create-drafts";
 import { DNS_BLOCKLIST_LEVELS } from "@/lib/dns-blocklist-levels";
+import {
+  type EngineId,
+  resolveDraftEngine,
+  templateEngine,
+} from "@/lib/engines";
 import { linesFromText } from "@/lib/lines";
 import { MOTION_DURATION, MOTION_EASE_OUT, MOTION_SPRING } from "@/lib/motion";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
@@ -133,6 +140,8 @@ interface ProfileDraft {
   profileName: string;
   /** The "Profile N" the name started as; while unchanged it follows the list. */
   prefilledName: string;
+  /** The engine the person picked; undefined follows the default rules. */
+  engine?: EngineId;
   advancedOpen: boolean;
   selectedProxyId?: string;
   /** `undefined`: the group the list shows; `null`: no group. */
@@ -240,6 +249,7 @@ export function CreateProfileForm({
         });
     return {
       profileName: field("profileName"),
+      engine: field("engine"),
       advancedOpen: field("advancedOpen"),
       selectedProxyId: field("selectedProxyId"),
       destinationGroupId: field("destinationGroupId"),
@@ -260,6 +270,7 @@ export function CreateProfileForm({
   const profileName =
     draft.profileName === draft.prefilledName ? freshName : draft.profileName;
   const setProfileName = set.profileName;
+  const setEngine = set.engine;
   const nameInputRef = useRef<HTMLInputElement>(null);
   const advancedOpen = draft.advancedOpen;
   const setAdvancedOpen = set.advancedOpen;
@@ -363,6 +374,7 @@ export function CreateProfileForm({
   const [releaseTypes, setReleaseTypes] = useState<BrowserReleaseTypes>({});
   const [isLoadingReleaseTypes, setIsLoadingReleaseTypes] = useState(false);
   const [releaseTypesError, setReleaseTypesError] = useState(false);
+  const [chromeChecking, setChromeChecking] = useState(false);
   const versionRequestRef = useRef(0);
   const { storedProxies } = useProxyEvents();
   const { vpnConfigs } = useVpnEvents();
@@ -373,6 +385,20 @@ export function CreateProfileForm({
     loadDownloadedVersions,
     downloadedVersionsMap,
   } = useBrowserDownload();
+  const {
+    engines,
+    chrome,
+    loaded: enginesLoaded,
+    recheck: recheckChrome,
+  } = useLocalEngines();
+  const handleRecheckChrome = useCallback(async () => {
+    setChromeChecking(true);
+    try {
+      await recheckChrome();
+    } finally {
+      setChromeChecking(false);
+    }
+  }, [recheckChrome]);
 
   const loadReleaseTypes = useCallback(async () => {
     const request = ++versionRequestRef.current;
@@ -433,6 +459,11 @@ export function CreateProfileForm({
       ? latestVersion
       : downloadedVersions[0];
   const downloading = isBrowserDownloading("wayfern");
+  const engine = resolveDraftEngine(draft.engine, {
+    wayfernReady: Boolean(creatableVersion),
+    chromeAvailable: chrome.available,
+  });
+  const isChrome = engine === "chrome";
   // Several profiles, or one from a template, go to one batch, which never
   // goes past what is left.
   const batchRefused =
@@ -442,7 +473,9 @@ export function CreateProfileForm({
   const browserReady = Boolean(creatableVersion) && !downloading;
   const isCreateDisabled =
     !profileName.trim() ||
-    (!creatableVersion && !latestVersion && !downloading) ||
+    (isChrome
+      ? !chrome.available
+      : !creatableVersion && !latestVersion && !downloading) ||
     hourlyCapReached ||
     batchRefused ||
     !dnsServerValid;
@@ -486,6 +519,7 @@ export function CreateProfileForm({
     return {
       ...base,
       name_prefix: profileName.trim() || null,
+      engine,
       proxy_id: proxyId,
       vpn_id: isVpn ? (selectedProxyId?.slice(4) ?? null) : null,
       // A template that spreads its profiles over several proxies keeps
@@ -498,7 +532,7 @@ export function CreateProfileForm({
       start_urls: linesFromText(startPages),
       launch_hook: launchHook.trim() || null,
       ephemeral,
-      wayfern_config: wayfernConfig,
+      wayfern_config: isChrome ? null : wayfernConfig,
     };
   };
 
@@ -506,15 +540,19 @@ export function CreateProfileForm({
     setAppliedTemplate(template);
     if (!template) return;
     const settings = template.settings;
+    const templateEngineId = templateEngine(settings.engine);
+    setEngine(templateEngineId);
     setSelectedProxyId(
       settings.vpn_id
         ? `vpn-${settings.vpn_id}`
         : (settings.proxy_ids?.[0] ?? settings.proxy_id ?? undefined),
     );
-    setWayfernConfig({
-      ...defaultWayfernConfig(),
-      ...(settings.wayfern_config ?? {}),
-    });
+    if (templateEngineId === "wayfern") {
+      setWayfernConfig({
+        ...defaultWayfernConfig(),
+        ...(settings.wayfern_config ?? {}),
+      });
+    }
     setDnsBlocklist(settings.dns_blocklist ?? "");
     setDnsServer(settings.dns_server ?? "");
     setStartPages((settings.start_urls ?? []).join("\n"));
@@ -597,6 +635,7 @@ export function CreateProfileForm({
     const isVpnSelection = selectedProxyId?.startsWith("vpn-") ?? false;
     onSubmit({
       label: name,
+      engine,
       // Several profiles, or one from a template: one backend run for both.
       request:
         many || appliedTemplate
@@ -611,9 +650,10 @@ export function CreateProfileForm({
               kind: "one",
               profile: {
                 name,
+                engine,
                 proxyId: isVpnSelection ? undefined : selectedProxyId,
                 vpnId: isVpnSelection ? selectedProxyId?.slice(4) : undefined,
-                wayfernConfig,
+                wayfernConfig: isChrome ? undefined : wayfernConfig,
                 groupId: groupIdForCreate ?? undefined,
                 extensionGroupId: selectedExtensionGroupId,
                 ephemeral,
@@ -624,8 +664,12 @@ export function CreateProfileForm({
                 password: withPassword ? password : undefined,
               },
             },
-      version: browserReady ? creatableVersion : undefined,
-      latestVersion,
+      version: isChrome
+        ? (chrome.version ?? undefined)
+        : browserReady
+          ? creatableVersion
+          : undefined,
+      latestVersion: isChrome ? undefined : latestVersion,
       draft: { ...draft, profileName, destinationGroupId },
     });
     clearCreateDraft("profile");
@@ -772,89 +816,134 @@ export function CreateProfileForm({
           <span id={osLabelId} className="sr-only">
             {t("fingerprint.osLabel")}
           </span>
-          <Popover open={osPopoverOpen} onOpenChange={setOsPopoverOpen}>
-            <PopoverTrigger asChild>
-              <button
-                id="profile-os"
-                type="button"
-                role="combobox"
-                aria-expanded={osPopoverOpen}
-                aria-controls={osListboxId}
-                aria-labelledby={`${osLabelId} ${osValueId}`}
-                className={cn(optionPill(crossOs), "shrink-0")}
-              >
-                <PillIcon on={crossOs} animate={animateEntry}>
-                  <SelectedOsIcon />
-                </PillIcon>
-                <PillLabel
-                  id={osValueId}
-                  label={getOSDisplayName(selectedOs)}
-                  animate={animateEntry}
-                />
-                <LuChevronDown
-                  className={cn(
-                    "-mr-0.5 opacity-60 transition-transform duration-200 motion-reduce:transition-none",
-                    osPopoverOpen && "rotate-180",
-                  )}
-                  aria-hidden="true"
-                />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-52 p-0" align="end" sideOffset={6}>
-              <Command>
-                <CommandList id={osListboxId}>
-                  <CommandGroup>
-                    {OS_OPTIONS.map((os) => {
-                      const locked = os !== hostOs && !crossOsUnlocked;
-                      const Icon = getOSIcon(os);
-                      return (
-                        <CommandItem
-                          key={os}
-                          value={os}
-                          disabled={locked}
-                          onSelect={() => {
-                            setWayfernConfig((previous) => ({
-                              ...previous,
-                              os,
-                              screen:
-                                previous.os === os
-                                  ? previous.screen
-                                  : undefined,
-                            }));
-                            setOsPopoverOpen(false);
-                          }}
-                        >
-                          <LuCheck
-                            className={cn(
-                              "size-4 shrink-0",
-                              selectedOs === os ? "opacity-100" : "opacity-0",
-                            )}
-                            aria-hidden="true"
-                          />
-                          <Icon
-                            className="size-3.5 shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="truncate">
-                            {getOSDisplayName(os)}
-                          </span>
-                          {locked && <ProBadge className="ml-auto" />}
-                        </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
-          {creatableVersion && SCREEN_CHOICE_OS.includes(selectedOs) && (
-            <ScreenPicker
-              version={creatableVersion}
-              os={selectedOs}
-              screen={wayfernConfig.screen}
-              onChange={chooseScreen}
-              animate={animateEntry}
-            />
+          {isChrome ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span
+                  id="profile-os"
+                  data-slot="profile-os-locked"
+                  title={t("engines.chrome.noCrossOs")}
+                  className={cn(optionPill(false), "shrink-0 cursor-default")}
+                >
+                  <PillIcon on={false} animate={animateEntry}>
+                    <LuLock />
+                  </PillIcon>
+                  <PillLabel
+                    id={osValueId}
+                    label={getOSDisplayName(hostOs)}
+                    animate={animateEntry}
+                  />
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{t("engines.chrome.noCrossOs")}</TooltipContent>
+            </Tooltip>
+          ) : (
+            <Popover open={osPopoverOpen} onOpenChange={setOsPopoverOpen}>
+              <PopoverTrigger asChild>
+                <button
+                  id="profile-os"
+                  type="button"
+                  role="combobox"
+                  aria-expanded={osPopoverOpen}
+                  aria-controls={osListboxId}
+                  aria-labelledby={`${osLabelId} ${osValueId}`}
+                  className={cn(optionPill(crossOs), "shrink-0")}
+                >
+                  <PillIcon on={crossOs} animate={animateEntry}>
+                    <SelectedOsIcon />
+                  </PillIcon>
+                  <PillLabel
+                    id={osValueId}
+                    label={getOSDisplayName(selectedOs)}
+                    animate={animateEntry}
+                  />
+                  <LuChevronDown
+                    className={cn(
+                      "-mr-0.5 opacity-60 transition-transform duration-200 motion-reduce:transition-none",
+                      osPopoverOpen && "rotate-180",
+                    )}
+                    aria-hidden="true"
+                  />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-52 p-0" align="end" sideOffset={6}>
+                <Command>
+                  <CommandList id={osListboxId}>
+                    <CommandGroup>
+                      {OS_OPTIONS.map((os) => {
+                        const locked = os !== hostOs && !crossOsUnlocked;
+                        const Icon = getOSIcon(os);
+                        return (
+                          <CommandItem
+                            key={os}
+                            value={os}
+                            disabled={locked}
+                            onSelect={() => {
+                              setWayfernConfig((previous) => ({
+                                ...previous,
+                                os,
+                                screen:
+                                  previous.os === os
+                                    ? previous.screen
+                                    : undefined,
+                              }));
+                              setOsPopoverOpen(false);
+                            }}
+                          >
+                            <LuCheck
+                              className={cn(
+                                "size-4 shrink-0",
+                                selectedOs === os ? "opacity-100" : "opacity-0",
+                              )}
+                              aria-hidden="true"
+                            />
+                            <Icon
+                              className="size-3.5 shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              {getOSDisplayName(os)}
+                            </span>
+                            {locked && <ProBadge className="ml-auto" />}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </CommandList>
+                </Command>
+              </PopoverContent>
+            </Popover>
+          )}
+          {!isChrome &&
+            creatableVersion &&
+            SCREEN_CHOICE_OS.includes(selectedOs) && (
+              <ScreenPicker
+                version={creatableVersion}
+                os={selectedOs}
+                screen={wayfernConfig.screen}
+                onChange={chooseScreen}
+                animate={animateEntry}
+              />
+            )}
+        </motion.div>
+
+        <motion.div data-slot="profile-engine-field" {...rise(0.02)}>
+          <EnginePicker
+            value={engine}
+            onChange={(next) => setEngine(next)}
+            engines={engines}
+            chrome={chrome}
+            chromeLoaded={enginesLoaded}
+            chromeChecking={chromeChecking}
+            onRecheck={handleRecheckChrome}
+          />
+          {isChrome && (
+            <p
+              data-slot="chrome-real-fingerprint"
+              className="mt-1.5 px-1 text-xs text-muted-foreground"
+            >
+              {t("engines.chrome.realFingerprint")}
+            </p>
           )}
         </motion.div>
 
@@ -1198,70 +1287,84 @@ export function CreateProfileForm({
           </motion.div>
         )}
 
-        {downloading ? (
-          <motion.p role="status" className={STATUS_CLASS} {...reveal}>
-            <LuLoaderCircle
-              className="size-3.5 shrink-0 animate-spin"
-              aria-hidden="true"
-            />
-            {t("createProfile.version.createWhenReady", {
-              browser: "Wayfern",
-            })}
-          </motion.p>
-        ) : (
-          !creatableVersion &&
-          (isLoadingReleaseTypes ? (
+        {!isChrome &&
+          (downloading ? (
             <motion.p role="status" className={STATUS_CLASS} {...reveal}>
               <LuLoaderCircle
                 className="size-3.5 shrink-0 animate-spin"
                 aria-hidden="true"
               />
-              {t("createProfile.version.fetching")}
-            </motion.p>
-          ) : releaseTypesError ? (
-            <motion.div
-              role="alert"
-              className={cn(STATUS_CLASS, "bg-destructive/10 py-1.5 pr-1.5")}
-              {...reveal}
-            >
-              <p className="flex-1 text-destructive-text">
-                {t("createProfile.version.fetchError")}
-              </p>
-              <Button
-                onClick={() => void loadReleaseTypes()}
-                size="sm"
-                variant="soft"
-                className="h-7 rounded-md text-xs"
-              >
-                {t("common.buttons.retry")}
-              </Button>
-            </motion.div>
-          ) : latestVersion ? (
-            <motion.div
-              className={cn(STATUS_CLASS, "py-1.5 pr-1.5")}
-              {...reveal}
-            >
-              <p className="flex-1">
-                {t("createProfile.version.needsDownload", {
-                  browser: "Wayfern",
-                  version: latestVersion,
-                })}
-              </p>
-              <Button
-                onClick={() => void handleDownload()}
-                size="sm"
-                className="h-7 rounded-md text-xs"
-              >
-                {t("common.buttons.download")}
-              </Button>
-            </motion.div>
-          ) : (
-            <p role="status" className={cn(STATUS_CLASS, "text-warning-text")}>
-              {t("createProfile.platformUnavailable", {
+              {t("createProfile.version.createWhenReady", {
                 browser: "Wayfern",
               })}
-            </p>
-          ))
+            </motion.p>
+          ) : (
+            !creatableVersion &&
+            (isLoadingReleaseTypes ? (
+              <motion.p role="status" className={STATUS_CLASS} {...reveal}>
+                <LuLoaderCircle
+                  className="size-3.5 shrink-0 animate-spin"
+                  aria-hidden="true"
+                />
+                {t("createProfile.version.fetching")}
+              </motion.p>
+            ) : releaseTypesError ? (
+              <motion.div
+                role="alert"
+                className={cn(STATUS_CLASS, "bg-destructive/10 py-1.5 pr-1.5")}
+                {...reveal}
+              >
+                <p className="flex-1 text-destructive-text">
+                  {t("createProfile.version.fetchError")}
+                </p>
+                <Button
+                  onClick={() => void loadReleaseTypes()}
+                  size="sm"
+                  variant="soft"
+                  className="h-7 rounded-md text-xs"
+                >
+                  {t("common.buttons.retry")}
+                </Button>
+              </motion.div>
+            ) : latestVersion ? (
+              <motion.div
+                className={cn(STATUS_CLASS, "py-1.5 pr-1.5")}
+                {...reveal}
+              >
+                <p className="flex-1">
+                  {t("createProfile.version.needsDownload", {
+                    browser: "Wayfern",
+                    version: latestVersion,
+                  })}
+                </p>
+                <Button
+                  onClick={() => void handleDownload()}
+                  size="sm"
+                  className="h-7 rounded-md text-xs"
+                >
+                  {t("common.buttons.download")}
+                </Button>
+              </motion.div>
+            ) : (
+              <p
+                role="status"
+                className={cn(STATUS_CLASS, "text-warning-text")}
+              >
+                {t("createProfile.platformUnavailable", {
+                  browser: "Wayfern",
+                })}
+              </p>
+            ))
+          ))}
+
+        {isChrome && !chrome.available && (
+          <p
+            role="status"
+            data-slot="chrome-engine-needs-install"
+            className={cn(STATUS_CLASS, "text-warning-text")}
+          >
+            {t("engines.chrome.createNeedsChrome")}
+          </p>
         )}
 
         {hourlyCapReached && (
@@ -1413,49 +1516,53 @@ export function CreateProfileForm({
                     {t("startPages.description")}
                   </p>
                 </div>
-                <div className="space-y-4 pt-1">
-                  {creatableVersion && (
-                    <p className="text-xs text-muted-foreground">
-                      {t("createProfile.version.available", {
-                        browser: "Wayfern",
-                        version: creatableVersion,
-                      })}
-                    </p>
-                  )}
-                  {creatableVersion &&
-                    latestVersion &&
-                    !downloadedVersions.includes(latestVersion) &&
-                    !downloading && (
-                      <div className={cn(STATUS_CLASS, "py-1.5 pr-1.5")}>
-                        <p className="flex-1">
-                          {t("createProfile.version.upgradeAvailable", {
+                <div className="space-y-4 pt-1" hidden={isChrome}>
+                  {!isChrome && (
+                    <>
+                      {creatableVersion && (
+                        <p className="text-xs text-muted-foreground">
+                          {t("createProfile.version.available", {
                             browser: "Wayfern",
-                            version: latestVersion,
+                            version: creatableVersion,
                           })}
                         </p>
-                        <Button
-                          onClick={() => void handleDownload()}
-                          size="sm"
-                          variant="soft"
-                          className="h-7 rounded-md text-xs"
-                        >
-                          {t("common.buttons.download")}
-                        </Button>
-                      </div>
-                    )}
-                  <WayfernConfigForm
-                    className="[&_[data-slot=select-trigger]]:w-full"
-                    config={wayfernConfig}
-                    onConfigChange={updateWayfernConfig}
-                    isCreating
-                    forceAdvanced
-                    readOnly={false}
-                    crossOsUnlocked={crossOsUnlocked}
-                    limitedMode={!crossOsUnlocked}
-                    osPicker={false}
-                    profileVersion={creatableVersion}
-                    profileBrowser="wayfern"
-                  />
+                      )}
+                      {creatableVersion &&
+                        latestVersion &&
+                        !downloadedVersions.includes(latestVersion) &&
+                        !downloading && (
+                          <div className={cn(STATUS_CLASS, "py-1.5 pr-1.5")}>
+                            <p className="flex-1">
+                              {t("createProfile.version.upgradeAvailable", {
+                                browser: "Wayfern",
+                                version: latestVersion,
+                              })}
+                            </p>
+                            <Button
+                              onClick={() => void handleDownload()}
+                              size="sm"
+                              variant="soft"
+                              className="h-7 rounded-md text-xs"
+                            >
+                              {t("common.buttons.download")}
+                            </Button>
+                          </div>
+                        )}
+                      <WayfernConfigForm
+                        className="[&_[data-slot=select-trigger]]:w-full"
+                        config={wayfernConfig}
+                        onConfigChange={updateWayfernConfig}
+                        isCreating
+                        forceAdvanced
+                        readOnly={false}
+                        crossOsUnlocked={crossOsUnlocked}
+                        limitedMode={!crossOsUnlocked}
+                        osPicker={false}
+                        profileVersion={creatableVersion}
+                        profileBrowser="wayfern"
+                      />
+                    </>
+                  )}
                 </div>
               </div>
             </SoftFields>

@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { translateBackendError } from "@/lib/backend-errors";
 import { getBrowserIcon } from "@/lib/browser-utils";
+import { supports } from "@/lib/engines";
 import type {
   BrowserProfile,
   CookieCopyRequest,
@@ -83,7 +84,8 @@ export function CookieCopyDialog({
   // dead-end state (source picked = target list empty = copy button disabled).
   const eligibleSourceProfiles = useMemo(() => {
     return profiles.filter(
-      (p) => !selectedProfiles.includes(p.id) && p.browser === "wayfern",
+      (p) =>
+        !selectedProfiles.includes(p.id) && supports(p.browser, "cookieCopy"),
     );
   }, [profiles, selectedProfiles]);
 
@@ -92,9 +94,20 @@ export function CookieCopyDialog({
       (p) =>
         selectedProfiles.includes(p.id) &&
         p.id !== sourceProfileId &&
-        p.browser === "wayfern",
+        supports(p.browser, "cookieCopy"),
     );
   }, [profiles, selectedProfiles, sourceProfileId]);
+
+  // Selected profiles whose engine cannot copy cookies stay listed with the
+  // reason, instead of vanishing from the dialog without an explanation.
+  const unsupportedSelected = useMemo(
+    () =>
+      profiles.filter(
+        (p) =>
+          selectedProfiles.includes(p.id) && !supports(p.browser, "cookieCopy"),
+      ),
+    [profiles, selectedProfiles],
+  );
 
   const filteredDomains = useMemo(() => {
     if (!cookieData) return [];
@@ -347,6 +360,14 @@ export function CookieCopyDialog({
         </DialogHeader>
 
         <div className="flex-1 space-y-4 overflow-y-auto">
+          {unsupportedSelected.length > 0 && (
+            <p
+              data-slot="cookie-copy-engine-notice"
+              className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground"
+            >
+              {t("engines.chrome.cookieUnsupported")}
+            </p>
+          )}
           <div className="space-y-2">
             <Label>{t("cookies.copy.sourceProfile")}</Label>
             <Select

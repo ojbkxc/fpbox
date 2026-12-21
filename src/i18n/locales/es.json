@@ -2150,7 +2150,8 @@
     "apply_other": "Aplicar a {{count}} perfiles",
     "applied_one": "{{count}} perfil cambiado",
     "applied_many": "{{count}} perfiles cambiados",
-    "applied_other": "{{count}} perfiles cambiados"
+    "applied_other": "{{count}} perfiles cambiados",
+    "fingerprintWayfernOnly": "Las opciones de huella solo están disponibles para perfiles de Wayfern."
   },
   "templates": {
     "label": "Plantilla",

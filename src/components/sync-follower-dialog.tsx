@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/tooltip";
 import { parseBackendError, translateBackendError } from "@/lib/backend-errors";
 import { isCrossOsProfile } from "@/lib/browser-utils";
+import { supports } from "@/lib/engines";
 import type {
   BrowserProfile,
   SyncSessionInfo,
@@ -88,7 +89,7 @@ export function SyncFollowerDialog({
       allProfiles.filter(
         (p) =>
           p.id !== leaderProfile?.id &&
-          p.browser === "wayfern" &&
+          supports(p.browser, "syncFollower") &&
           !runningProfiles.has(p.id) &&
           !isCrossOsProfile(p),
       ),

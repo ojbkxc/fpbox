@@ -2137,7 +2137,8 @@
     "apply_one": "应用到 {{count}} 个配置文件",
     "apply_other": "应用到 {{count}} 个配置文件",
     "applied_one": "已更改 {{count}} 个配置文件",
-    "applied_other": "已更改 {{count}} 个配置文件"
+    "applied_other": "已更改 {{count}} 个配置文件",
+    "fingerprintWayfernOnly": "指纹选项仅适用于 Wayfern profile。"
   },
   "templates": {
     "label": "模板",

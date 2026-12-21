@@ -2137,7 +2137,8 @@
     "apply_one": "Apply to {{count}} profile",
     "apply_other": "Apply to {{count}} profiles",
     "applied_one": "Changed {{count}} profile",
-    "applied_other": "Changed {{count}} profiles"
+    "applied_other": "Changed {{count}} profiles",
+    "fingerprintWayfernOnly": "Fingerprint options are available for Wayfern profiles only."
   },
   "templates": {
     "label": "Template",

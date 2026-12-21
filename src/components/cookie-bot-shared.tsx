@@ -36,6 +36,7 @@ import {
   isCookieBotPlatform,
   type RemoteHoursQuota,
 } from "@/lib/cookie-bot";
+import { supports } from "@/lib/engines";
 import { MOTION_EASE_OUT } from "@/lib/motion";
 import type { RemoteSessionState } from "@/lib/remote-sessions";
 import { cn } from "@/lib/utils";
@@ -433,7 +434,8 @@ export type PreflightCode =
   | "syncPassword"
   | "unknownPlatform"
   | "unsupportedPlatform"
-  | "noExitNode";
+  | "noExitNode"
+  | "wayfernOnly";
 
 /** The one-click repairs a failed preflight can name. */
 export type PreflightFix = "sync" | "syncSettings" | "proxy";
@@ -469,6 +471,9 @@ export function preflight(
   profile: BrowserProfile,
   syncPasswordSet: boolean,
 ): PreflightResult {
+  if (!supports(profile.browser, "cookieBot")) {
+    return { eligible: false, code: "wayfernOnly", params: {}, fix: null };
+  }
   const syncMode = profile.sync_mode ?? "Disabled";
   if (syncMode === "Disabled") {
     return { eligible: false, code: "syncOff", params: {}, fix: "sync" };
@@ -523,6 +528,8 @@ export function preflightReason(t: TFunction, result: PreflightResult): string {
       });
     case "noExitNode":
       return t("cookieBot.preflight.reasonNoExitNode");
+    case "wayfernOnly":
+      return t("cookieBot.requiresWayfern");
     default:
       return "";
   }

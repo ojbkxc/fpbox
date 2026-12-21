@@ -162,6 +162,7 @@ import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { useCommunityIdentity } from "@/hooks/use-community-identity";
 import { cookieBotScopeFor, useCookieBot } from "@/hooks/use-cookie-bot";
 import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
+import { useLocalEngines } from "@/hooks/use-local-engines";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { useProxyEvents } from "@/hooks/use-proxy-events";
 import { type ProxyHealth, useProxyHealth } from "@/hooks/use-proxy-health";
@@ -194,6 +195,7 @@ import {
   DNS_BLOCKLIST_LEVELS,
   dnsBlocklistLabelKey,
 } from "@/lib/dns-blocklist-levels";
+import { isWayfern, supports } from "@/lib/engines";
 import { canUseCookieBot } from "@/lib/entitlements";
 import { formatRelativeTime } from "@/lib/flag-utils";
 import { lazyNamed } from "@/lib/lazy-named";
@@ -298,6 +300,8 @@ interface TableMeta {
   stoppingProfiles: Set<string>;
   isUpdating: (browser: string) => boolean;
   browserState: ReturnType<typeof useBrowserState>;
+  /** False when the host Chrome probe found no browser to launch with. */
+  chromeAvailable: boolean;
 
   // Tags editor state
   tagsOverrides: Record<string, string[]>;
@@ -466,9 +470,12 @@ function getRowRuntime(profile: BrowserProfile, meta: TableMeta) {
   // A remote session holds the profile lock under a different holder than
   // this device, so `isLockedByAnother` is true for the user's OWN remote
   // session. That must not disable the control that stops it.
+  const engineUnavailable =
+    profile.browser === "chrome" && meta.chromeAvailable === false;
   const canLaunch = isRunningRemotely
     ? true
-    : meta.browserState.canLaunchProfile(profile) &&
+    : !engineUnavailable &&
+      meta.browserState.canLaunchProfile(profile) &&
       !isPendingRemotePull &&
       !isLockedByAnother &&
       !isSyncing;
@@ -2380,6 +2387,7 @@ export function ProfilesDataTable({
 }: ProfilesDataTableProps) {
   const { t } = useTranslation();
   const motionAllowed = useMotionAllowed();
+  const { chrome } = useLocalEngines();
   const proxyHealth = useProxyHealth();
   const profileDrag = useProfileGroupDrag();
   const [internalInfoOpenMethod, setInternalInfoOpenMethod] = React.useState<
@@ -3301,6 +3309,7 @@ export function ProfilesDataTable({
       // Cookie Bot
       cookieBotUnlocked,
       cookieBotCompact,
+      chromeAvailable: chrome.available,
       getProfileBotState,
       botPendingProfiles,
       agentHolds: holdsById,
@@ -3342,6 +3351,7 @@ export function ProfilesDataTable({
       stoppingProfiles,
       isUpdating,
       browserState,
+      chrome.available,
       tagsOverrides,
       allTags,
       openTagsEditorFor,
@@ -3474,13 +3484,19 @@ export function ProfilesDataTable({
               runtime,
             ) !== null;
           const lockEmail = meta.getProfileLockEmail(profile.id);
-          const tooltipContent = runtime.isRunningRemotely
-            ? meta.t("profiles.remote.runningTooltip")
-            : runtime.isPendingRemotePull
-              ? meta.t("profiles.remote.pendingSyncTooltip")
-              : runtime.isLockedByAnother
-                ? meta.t("sync.team.cannotLaunchLocked", { email: lockEmail })
-                : meta.browserState.getLaunchTooltipContent(profile);
+          const engineUnavailable =
+            profile.browser === "chrome" && meta.chromeAvailable === false;
+          const tooltipContent = engineUnavailable
+            ? meta.t("profileTable.engineUnavailable")
+            : runtime.isRunningRemotely
+              ? meta.t("profiles.remote.runningTooltip")
+              : runtime.isPendingRemotePull
+                ? meta.t("profiles.remote.pendingSyncTooltip")
+                : runtime.isLockedByAnother
+                  ? meta.t("sync.team.cannotLaunchLocked", {
+                      email: lockEmail,
+                    })
+                  : meta.browserState.getLaunchTooltipContent(profile);
 
           const syncInfo = meta.getProfileSyncInfo(profile.id);
           const isLeader = syncInfo?.isLeader === true;
@@ -4046,7 +4062,7 @@ export function ProfilesDataTable({
           const profile = row.original;
           if (
             !meta.agentActivity ||
-            profile.browser !== "wayfern" ||
+            !supports(profile.browser, "agent") ||
             isCrossOsProfile(profile)
           ) {
             return null;
@@ -5368,6 +5384,10 @@ export function ProfilesDataTable({
         onClose={() => setBulkEditOpen(false)}
         profileIds={selectedProfiles}
         statuses={profileStatuses}
+        hasNonWayfern={allProfiles.some(
+          (profile) =>
+            selectedProfiles.includes(profile.id) && !isWayfern(profile),
+        )}
       />
       <ProfileStatusesDialog
         isOpen={statusesDialogOpen}

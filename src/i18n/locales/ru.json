@@ -2163,7 +2163,8 @@
     "applied_one": "Изменён {{count}} профиль",
     "applied_few": "Изменено {{count}} профиля",
     "applied_many": "Изменено {{count}} профилей",
-    "applied_other": "Изменено {{count}} профилей"
+    "applied_other": "Изменено {{count}} профилей",
+    "fingerprintWayfernOnly": "Параметры отпечатка доступны только для профилей Wayfern."
   },
   "templates": {
     "label": "Шаблон",

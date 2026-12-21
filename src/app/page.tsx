@@ -125,6 +125,7 @@ import { isCrossOsProfile } from "@/lib/browser-utils";
 import { activeLocalTeam } from "@/lib/community-identity";
 import { fireSprinkleConfetti } from "@/lib/confetti";
 import type { CreateKind } from "@/lib/create-drafts";
+import { supports } from "@/lib/engines";
 import {
   canUseCookieBot,
   canUseRemoteControl,
@@ -545,7 +546,9 @@ export default function Home() {
   const agentIntroProfile = useMemo(() => {
     let best: BrowserProfile | null = null;
     for (const profile of profiles) {
-      if (profile.browser !== "wayfern" || isCrossOsProfile(profile)) continue;
+      if (!supports(profile.browser, "agent") || isCrossOsProfile(profile)) {
+        continue;
+      }
       const at = profile.last_launch ?? 0;
       if (!best || at > (best.last_launch ?? 0)) best = profile;
     }
@@ -1768,7 +1771,7 @@ export default function Home() {
       }
 
       // Show one-time warning about window resizing for fingerprinted browsers
-      if (profile.browser === "wayfern") {
+      if (supports(profile.browser, "fingerprint")) {
         try {
           const dismissed = await invoke<boolean>(
             "get_window_resize_warning_dismissed",
@@ -2266,7 +2269,8 @@ export default function Home() {
   const handleBulkCopyCookies = useCallback(() => {
     if (selectedProfiles.length === 0) return;
     const eligibleProfiles = profiles.filter(
-      (p) => selectedProfiles.includes(p.id) && p.browser === "wayfern",
+      (p) =>
+        selectedProfiles.includes(p.id) && supports(p.browser, "cookieCopy"),
     );
     if (eligibleProfiles.length === 0) {
       showErrorToast(t("errors.cookieCopyUnsupportedBrowser"));

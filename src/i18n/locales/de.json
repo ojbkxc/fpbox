@@ -2137,7 +2137,8 @@
     "apply_one": "Auf {{count}} Profil anwenden",
     "apply_other": "Auf {{count}} Profile anwenden",
     "applied_one": "{{count}} Profil geändert",
-    "applied_other": "{{count}} Profile geändert"
+    "applied_other": "{{count}} Profile geändert",
+    "fingerprintWayfernOnly": "Fingerprint-Optionen sind nur für Wayfern-Profile verfügbar."
   },
   "templates": {
     "label": "Vorlage",

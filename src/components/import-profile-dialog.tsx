@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { LuChevronRight, LuFileArchive, LuFolder } from "react-icons/lu";
 import { toast } from "sonner";
+import { EnginePicker } from "@/components/engine-picker";
 import { LoadingButton } from "@/components/loading-button";
 import { ImportProfileArchive } from "@/components/profile-transfer";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/select";
 import { WayfernConfigForm } from "@/components/wayfern-config-form";
 import { useGroupEvents } from "@/hooks/use-group-events";
+import { useLocalEngines } from "@/hooks/use-local-engines";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { useProxyEvents } from "@/hooks/use-proxy-events";
 import { useVpnEvents } from "@/hooks/use-vpn-events";
@@ -51,6 +53,7 @@ import {
   getSourceBrowserIcon,
 } from "@/lib/browser-utils";
 import { fireSprinkleConfetti } from "@/lib/confetti";
+import type { EngineId } from "@/lib/engines";
 import { notifySystem } from "@/lib/system-notify";
 import { cn } from "@/lib/utils";
 import type {
@@ -201,6 +204,22 @@ export function ImportProfileDialog({
   // "none" | a VPN config id (applied to every imported profile)
   const [vpnAssignment, setVpnAssignment] = useState<string>("none");
   const [wayfernConfig, setWayfernConfig] = useState<WayfernConfig>({});
+  const [importEngine, setImportEngine] = useState<EngineId>("wayfern");
+  const [chromeChecking, setChromeChecking] = useState(false);
+  const {
+    engines,
+    chrome,
+    loaded: enginesLoaded,
+    recheck: recheckChrome,
+  } = useLocalEngines();
+  const handleRecheckChrome = useCallback(async () => {
+    setChromeChecking(true);
+    try {
+      await recheckChrome();
+    } finally {
+      setChromeChecking(false);
+    }
+  }, [recheckChrome]);
   // Fingerprint + advanced options collapse behind disclosures — the default
   // path is just names + proxy/VPN.
   const [showFingerprint, setShowFingerprint] = useState(false);
@@ -449,7 +468,9 @@ export function ImportProfileDialog({
             items,
             groupId: selectedGroupId === "none" ? null : selectedGroupId,
             duplicateStrategy: duplicateStrategy,
-            wayfernConfig,
+            wayfernConfig:
+              importEngine === "wayfern" ? wayfernConfig : undefined,
+            engine: importEngine,
             importId,
           },
         );
@@ -505,6 +526,7 @@ export function ImportProfileDialog({
       selectedGroupId,
       duplicateStrategy,
       wayfernConfig,
+      importEngine,
       motionAllowed,
       result,
       t,
@@ -784,10 +806,19 @@ export function ImportProfileDialog({
 
             {currentStep === "configure" && (
               <div className="space-y-4">
+                <EnginePicker
+                  value={importEngine}
+                  onChange={setImportEngine}
+                  engines={engines}
+                  chrome={chrome}
+                  chromeLoaded={enginesLoaded}
+                  chromeChecking={chromeChecking}
+                  onRecheck={handleRecheckChrome}
+                />
                 <Alert>
                   <AlertDescription>
                     {t("importProfile.importedAs", {
-                      browser: getBrowserDisplayName("wayfern"),
+                      browser: getBrowserDisplayName(importEngine),
                     })}
                   </AlertDescription>
                 </Alert>
@@ -990,36 +1021,41 @@ export function ImportProfileDialog({
                   </AnimatedDisclosureContent>
                 </div>
 
-                <div>
-                  <button
-                    type="button"
-                    className={cn(
-                      "flex cursor-pointer items-center gap-1 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground",
-                      FOCUS_RING,
-                    )}
-                    onClick={() => setShowFingerprint((v) => !v)}
-                    aria-expanded={showFingerprint}
-                  >
-                    <AnimatedDisclosureChevron open={showFingerprint}>
-                      <LuChevronRight className="size-3.5" />
-                    </AnimatedDisclosureChevron>
-                    {t("importProfile.configureFingerprint")}
-                  </button>
-                  <AnimatedDisclosureContent
-                    open={showFingerprint}
-                    className="mt-3"
-                  >
-                    <WayfernConfigForm
-                      config={wayfernConfig}
-                      onConfigChange={(key, value) => {
-                        setWayfernConfig((prev) => ({ ...prev, [key]: value }));
-                      }}
-                      isCreating={true}
-                      crossOsUnlocked={crossOsUnlocked}
-                      limitedMode={!crossOsUnlocked}
-                    />
-                  </AnimatedDisclosureContent>
-                </div>
+                {importEngine === "wayfern" && (
+                  <div>
+                    <button
+                      type="button"
+                      className={cn(
+                        "flex cursor-pointer items-center gap-1 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground",
+                        FOCUS_RING,
+                      )}
+                      onClick={() => setShowFingerprint((v) => !v)}
+                      aria-expanded={showFingerprint}
+                    >
+                      <AnimatedDisclosureChevron open={showFingerprint}>
+                        <LuChevronRight className="size-3.5" />
+                      </AnimatedDisclosureChevron>
+                      {t("importProfile.configureFingerprint")}
+                    </button>
+                    <AnimatedDisclosureContent
+                      open={showFingerprint}
+                      className="mt-3"
+                    >
+                      <WayfernConfigForm
+                        config={wayfernConfig}
+                        onConfigChange={(key, value) => {
+                          setWayfernConfig((prev) => ({
+                            ...prev,
+                            [key]: value,
+                          }));
+                        }}
+                        isCreating={true}
+                        crossOsUnlocked={crossOsUnlocked}
+                        limitedMode={!crossOsUnlocked}
+                      />
+                    </AnimatedDisclosureContent>
+                  </div>
+                )}
               </div>
             )}
 

@@ -2137,7 +2137,8 @@
     "apply_one": "{{count}} 件のプロファイルに適用",
     "apply_other": "{{count}} 件のプロファイルに適用",
     "applied_one": "{{count}} 件のプロファイルを変更しました",
-    "applied_other": "{{count}} 件のプロファイルを変更しました"
+    "applied_other": "{{count}} 件のプロファイルを変更しました",
+    "fingerprintWayfernOnly": "指紋オプションは Wayfern プロファイルでのみ利用できます。"
   },
   "templates": {
     "label": "テンプレート",

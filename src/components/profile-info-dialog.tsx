@@ -111,10 +111,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { LaunchArgumentsEditor } from "@/components/wayfern-config-form";
 import { WindowDragArea } from "@/components/window-drag-area";
 import { useInputModality } from "@/hooks/use-input-modality";
+import { useLocalEngines } from "@/hooks/use-local-engines";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { confirmLeave, useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { translateBackendError } from "@/lib/backend-errors";
-import { getProfileIcon, getProfileNativeOs } from "@/lib/browser-utils";
+import {
+  getBrowserDisplayName,
+  getBrowserIcon,
+  getProfileIcon,
+  getProfileNativeOs,
+} from "@/lib/browser-utils";
+import {
+  engineId,
+  type FeatureId,
+  featureNote,
+  isHostChrome,
+  supports,
+} from "@/lib/engines";
 import { linesFromText } from "@/lib/lines";
 import { MOTION_DURATION, MOTION_EASE_OUT, MOTION_SPRING } from "@/lib/motion";
 import { rotateProxyIps } from "@/lib/proxy-rotation";
@@ -726,6 +739,7 @@ function ProfileInfoContents({
   onSectionChange: (section: ProfileSection) => void;
 }) {
   const { t } = useTranslation();
+  const { engines } = useLocalEngines();
   const [copied, setCopied] = React.useState(false);
   const [groupName, setGroupName] = React.useState<string | null>(null);
   const [extensionGroupName, setExtensionGroupName] = React.useState<
@@ -784,6 +798,10 @@ function ProfileInfoContents({
 
   const ProfileIcon = getProfileIcon(profile);
   const isWayfern = profile.browser === "wayfern";
+  // Capability answers come from the live engine registry, with the built-in
+  // matrix as fallback; Wayfern keeps every capability.
+  const can = (feature: FeatureId) =>
+    supports(profile.browser, feature, engines);
   const isDeleteDisabled = isRunning;
 
   const proxyName = profile.proxy_id
@@ -862,8 +880,8 @@ function ProfileInfoContents({
       onClick: () => {
         handleAction(() => onLaunchWithSync?.(profile));
       },
-      disabled: isDisabled || isRunning || !crossOsUnlocked,
-      hidden: profile.browser !== "wayfern" || !onLaunchWithSync,
+      disabled: isDisabled || isRunning || (isWayfern && !crossOsUnlocked),
+      hidden: !can("syncFollower") || !onLaunchWithSync,
     },
     {
       id: "cookiesCopy",
@@ -872,9 +890,8 @@ function ProfileInfoContents({
       onClick: () => {
         handleAction(() => onCopyCookiesToProfile?.(profile));
       },
-      disabled: isDisabled,
-      hidden:
-        !isWayfern || profile.ephemeral === true || !onCopyCookiesToProfile,
+      disabled: isDisabled || !can("cookieCopy"),
+      hidden: profile.ephemeral === true || !onCopyCookiesToProfile,
     },
     {
       id: "cookiesManage",
@@ -883,9 +900,8 @@ function ProfileInfoContents({
       onClick: () => {
         handleAction(() => onOpenCookieManagement?.(profile));
       },
-      disabled: isDisabled,
-      hidden:
-        !isWayfern || profile.ephemeral === true || !onOpenCookieManagement,
+      disabled: isDisabled || !can("cookieManage"),
+      hidden: profile.ephemeral === true || !onOpenCookieManagement,
     },
     {
       id: "saveTemplate",
@@ -1032,6 +1048,10 @@ function ProfileInfoLayout({
   t,
 }: ProfileInfoLayoutProps) {
   const { i18n } = useTranslation();
+  const { engines } = useLocalEngines();
+  const can = (feature: FeatureId) =>
+    supports(profile.browser, feature, engines);
+  const EngineBadgeIcon = getBrowserIcon(profile.browser);
   const contentId = React.useId();
   const motionAllowed = useMotionAllowed();
   const [unlocked, recheckUnlocked] = useProfileUnlocked(profile, isRunning);
@@ -1074,7 +1094,7 @@ function ProfileInfoLayout({
   // loop that froze the entire app when the dialog opened.
   // Skipped while running: the cookie DB is held by the browser and we
   // don't want to compete for its lock from the badge fetch.
-  const cookiesSupported = !!cookiesAction;
+  const cookiesSupported = !!cookiesAction && can("cookieManage");
   const [cookieCount, setCookieCount] = React.useState<number | null>(null);
   React.useEffect(() => {
     if (!cookiesSupported || isRunning) {
@@ -1125,7 +1145,7 @@ function ProfileInfoLayout({
       badge: profile.password_protected
         ? t("profileInfo.badges.locked")
         : undefined,
-      hidden: !fingerprintAction,
+      hidden: !fingerprintAction && !isHostChrome(profile),
     },
     {
       id: "network",
@@ -1196,7 +1216,14 @@ function ProfileInfoLayout({
         >
           {profile.name}
         </p>
-        {canRunRemote && <RunInCloudButton profile={profile} />}
+        {canRunRemote ? (
+          <RunInCloudButton profile={profile} />
+        ) : !supports(profile.browser, "remoteSession", engines) ? (
+          <RunInCloudButton
+            profile={profile}
+            disabledReason={t("profileInfo.aria.runRemoteUnavailable")}
+          />
+        ) : null}
         {onToggleRun && (
           <RunToggleButton
             profile={profile}
@@ -1350,9 +1377,28 @@ function ProfileInfoLayout({
                       <h3 className="break-words text-base font-semibold">
                         {profile.name}
                       </h3>
+                      <span
+                        data-slot="profile-engine-badge"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-foreground/5 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                      >
+                        <EngineBadgeIcon
+                          className="size-3"
+                          aria-hidden="true"
+                        />
+                        {engineId(profile) === "chrome"
+                          ? t("engines.chrome.onThisComputer")
+                          : getBrowserDisplayName(profile.browser)}
+                      </span>
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px]">
-                      <span className="font-mono text-muted-foreground">
+                      <span
+                        className="font-mono text-muted-foreground"
+                        title={
+                          engineId(profile) === "chrome"
+                            ? t("engines.chrome.versionFollowsHost")
+                            : undefined
+                        }
+                      >
                         {profile.version}
                       </span>
                     </div>
@@ -1566,7 +1612,7 @@ function ProfileInfoLayout({
                     />
                   ))}
                 <div className="flex flex-col gap-5">
-                  {isWayfernProfile && (
+                  {can("debugEndpoint") && (
                     <DebugEndpointBlock
                       profile={profile}
                       isRunning={runningHere}
@@ -1601,6 +1647,25 @@ function ProfileInfoLayout({
                       )}
                       t={t}
                     />
+                  ) : !can("cookieManage") && !can("cookieCopy") ? (
+                    <div
+                      data-slot="cookies-engine-notice"
+                      className="flex flex-col gap-3"
+                    >
+                      <SectionHeader
+                        icon={<LuCookie className="size-4" />}
+                        title={t("profileInfo.sections.cookies")}
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        {t(
+                          featureNote(
+                            profile.browser,
+                            "cookieManage",
+                            engines,
+                          ) ?? "engines.featureUnavailable",
+                        )}
+                      </p>
+                    </div>
                   ) : (
                     <CookiesSectionInline
                       profile={profile}
@@ -1663,7 +1728,7 @@ function ProfileInfoLayout({
 
             {section === "activity" && (
               <div className="flex flex-col gap-8">
-                {isWayfernProfile && (
+                {can("networkRequests") && (
                   <div className="flex flex-col gap-3">
                     <SectionHeader
                       icon={<LuActivity className="size-4" />}
@@ -2812,14 +2877,22 @@ function FingerprintSectionInline({
   });
 
   if (!isWayfern) {
+    const hostChrome = isHostChrome(profile);
     return (
       <div className="flex flex-col gap-3">
         <SectionHeader
           icon={<LuFingerprint className="size-4" />}
           title={t("profileInfo.sections.fingerprint")}
         />
-        <p className="text-xs text-muted-foreground">
-          {t("profileInfo.fingerprint.notSupported")}
+        <p
+          data-slot={hostChrome ? "fingerprint-chrome-notice" : undefined}
+          className="text-xs text-muted-foreground"
+        >
+          {t(
+            hostChrome
+              ? "profileInfo.fingerprint.chromeNotice"
+              : "profileInfo.fingerprint.notSupported",
+          )}
         </p>
       </div>
     );

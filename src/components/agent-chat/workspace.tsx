@@ -73,6 +73,7 @@ import {
 } from "@/lib/agent-tasks";
 import type { AgentTemplate } from "@/lib/agent-templates";
 import { translateBackendError } from "@/lib/backend-errors";
+import { supports } from "@/lib/engines";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import type { BrowserProfile } from "@/types";
 
@@ -274,7 +275,7 @@ export function AgentWorkspace({
   const { chat, adopt } = useAgentChat(chatId);
 
   const usable = useMemo(
-    () => profiles.filter((profile) => profile.browser === "wayfern"),
+    () => profiles.filter((profile) => supports(profile.browser, "agent")),
     [profiles],
   );
   // A chat from another device names a profile this one may not have.

@@ -55,6 +55,9 @@ function isolatedEnvironment(root, extra = {}) {
     https_proxy: "",
     all_proxy: "",
     RUST_BACKTRACE: "1",
+    // Keep host Chrome detection off the test machine unless a test asks for
+    // it: an empty path is the e2e seam's "not installed" state.
+    DONUT_E2E_CHROME_PATH: "",
     ...extra,
   };
 }

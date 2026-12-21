@@ -2137,7 +2137,8 @@
     "apply_one": "{{count}} profile uygula",
     "apply_other": "{{count}} profile uygula",
     "applied_one": "{{count}} profil değiştirildi",
-    "applied_other": "{{count}} profil değiştirildi"
+    "applied_other": "{{count}} profil değiştirildi",
+    "fingerprintWayfernOnly": "Parmak izi seçenekleri yalnızca Wayfern profilleri için kullanılabilir."
   },
   "templates": {
     "label": "Şablon",

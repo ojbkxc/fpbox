@@ -2137,7 +2137,8 @@
     "apply_one": "Áp dụng cho {{count}} profile",
     "apply_other": "Áp dụng cho {{count}} profile",
     "applied_one": "Đã thay đổi {{count}} profile",
-    "applied_other": "Đã thay đổi {{count}} profile"
+    "applied_other": "Đã thay đổi {{count}} profile",
+    "fingerprintWayfernOnly": "Tùy chọn dấu vân tay chỉ khả dụng cho hồ sơ Wayfern."
   },
   "templates": {
     "label": "Mẫu",
