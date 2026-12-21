@@ -4301,12 +4301,6 @@ mod tests {
       "delete_extension_group",
       "delete_vpn_config",
       "delete_profile_template",
-      // Wayfern font pack management, consumed by the font pack settings UI
-      // and its E2E suites; kept listed so the unused-command check does not
-      // depend on when that UI lands.
-      "get_wayfern_font_packs",
-      "slim_wayfern_font_packs",
-      "restore_wayfern_font_packs",
     ];
 
     // Extract command names from the generate_handler! macro in this file
