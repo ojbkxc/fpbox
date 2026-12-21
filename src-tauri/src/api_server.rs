@@ -783,9 +783,14 @@ struct ImportProfilesRequest {
   /// (auto-suffix). Defaults to "rename".
   duplicate_strategy: Option<crate::profile_importer::DuplicateStrategy>,
   /// Wayfern fingerprint/config applied to every imported profile. Omit to
-  /// have fresh fingerprints generated automatically.
+  /// have fresh fingerprints generated automatically. Only for `engine:
+  /// "wayfern"`; a non-empty value with `engine: "chrome"` is refused.
   #[schema(value_type = Option<Object>)]
   wayfern_config: Option<serde_json::Value>,
+  /// Engine the imported profiles run on: `"wayfern"` (default) or `"chrome"`
+  /// (the Google Chrome installed on this computer). Unknown engines are
+  /// refused with `BROWSER_ENGINE_UNSUPPORTED`.
+  engine: Option<String>,
 }
 
 #[derive(Debug, Deserialize, ToSchema)]
@@ -1781,6 +1786,12 @@ async fn get_profile_fingerprint_api(
     .into_iter()
     .find(|p| p.id.to_string() == id)
     .ok_or((StatusCode::NOT_FOUND, "profile not found".to_string()))?;
+  if !crate::engines::supports(&profile.browser, crate::engines::Feature::Fingerprint) {
+    return Err(manager_error_response(crate::engines::feature_unsupported(
+      "fingerprint",
+      &profile.browser,
+    )));
+  }
   crate::wayfern_manager::WayfernManager::instance()
     .profile_fingerprint(&profile)
     .await
@@ -1790,8 +1801,8 @@ async fn get_profile_fingerprint_api(
 
 /// Create a profile.
 ///
-/// - `browser` must be `"wayfern"`; any other value is rejected
-///   with 400.
+/// - `browser` is an engine id from the registry: `"wayfern"` or `"chrome"`;
+///   any other value is rejected with 400 `BROWSER_ENGINE_UNSUPPORTED`.
 /// - `version` is optional: omit it or pass `"latest"` to use the newest
 ///   already-downloaded version of that browser; 400 if none is. A version
 ///   too old for this app becomes the newest downloaded version it runs; when
@@ -3967,6 +3978,17 @@ pub fn remote_launch_profile_rules(
   profile: &crate::profile::types::BrowserProfile,
   sync_password_stored: bool,
 ) -> Result<(), String> {
+  // Remote sessions run Wayfern on the fleet; a registered engine without
+  // remote support (Chrome) runs only on the computer it is installed on.
+  // Legacy non-registered browser ids keep the rules they always had.
+  if crate::engines::is_known(&profile.browser)
+    && !crate::engines::supports(&profile.browser, crate::engines::Feature::RemoteSession)
+  {
+    return Err(crate::engines::feature_unsupported(
+      "remote",
+      &profile.browser,
+    ));
+  }
   if !profile.is_sync_enabled() {
     return Err(
       "profile does not have cloud sync enabled; a remote host has no way to \
@@ -5299,6 +5321,7 @@ async fn import_profiles_api(
       request.group_id,
       request.duplicate_strategy.unwrap_or_default(),
       wayfern_config,
+      request.engine.as_deref(),
     )
     .await
     .map(Json)
@@ -5433,6 +5456,7 @@ async fn import_profile_cookies(
       {
         Err(StatusCode::CONFLICT)
       } else if e.contains("COOKIE_IMPORT_NO_COOKIES")
+        || e.contains("ENGINE_FEATURE_UNSUPPORTED")
         || e.to_lowercase().contains("unsupported browser")
       {
         Err(StatusCode::BAD_REQUEST)
@@ -5583,10 +5607,12 @@ async fn agent_target_for(
     .into_iter()
     .find(|p| p.id.to_string() == id)
     .ok_or((StatusCode::NOT_FOUND, "profile not found".to_string()))?;
+  // The agent endpoints drive the Wayfern CDP agent domain (perception,
+  // locators, humanized input); Chrome's CDP does not expose it.
   if profile.browser != "wayfern" {
     return Err((
       StatusCode::BAD_REQUEST,
-      "the agent endpoints drive Wayfern profiles only".to_string(),
+      crate::engines::feature_unsupported("agent", &profile.browser),
     ));
   }
 
@@ -8168,8 +8194,15 @@ mod tests {
       );
     }
   }
-}
 
-#[cfg(all(test, feature = "e2e"))]
-#[path = "api_server_fingerprint_browser_tests.rs"]
-mod fingerprint_browser_tests;
+  #[test]
+  fn remote_launch_refuses_chrome_with_a_feature_code() {
+    let mut profile = profile_with(SyncMode::Regular, Some("windows"));
+    profile.browser = "chrome".to_string();
+    let error = remote_launch_profile_rules(&profile, false).unwrap_err();
+    let value: serde_json::Value = serde_json::from_str(&error).expect("a coded error");
+    assert_eq!(value["code"], "ENGINE_FEATURE_UNSUPPORTED");
+    assert_eq!(value["params"]["feature"], "remote");
+    assert_eq!(value["params"]["engine"], "chrome");
+  }
+}

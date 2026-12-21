@@ -204,12 +204,15 @@ impl Patience {
 /// split covers a stale `process_id` left by a crash — nothing answers on the
 /// recorded port, so the remote session is found instead of a dead one.
 pub async fn resolve(profile: &BrowserProfile) -> Result<CdpTarget, ResolveError> {
-  if profile.browser != "wayfern" {
+  if !crate::engines::supports(&profile.browser, crate::engines::Feature::Cdp) {
     return Err(ResolveError::Unsupported(format!(
       "Profile '{}' runs {}, which cannot be driven over CDP",
       profile.name, profile.browser
     )));
   }
+  // Remote sessions run Wayfern on the fleet; a Chrome profile runs only here.
+  let local_only =
+    !crate::engines::supports(&profile.browser, crate::engines::Feature::RemoteSession);
 
   let has_local_process = profile.process_id.is_some();
 
@@ -219,8 +222,10 @@ pub async fn resolve(profile: &BrowserProfile) -> Result<CdpTarget, ResolveError
     }
   }
 
-  if let Some(target) = remote_target(profile).await? {
-    return Ok(target);
+  if !local_only {
+    if let Some(target) = remote_target(profile).await? {
+      return Ok(target);
+    }
   }
 
   if has_local_process {
@@ -270,10 +275,14 @@ async fn local_cdp_port(profile: &BrowserProfile, patience: Patience) -> Option<
     if attempt > 0 {
       tokio::time::sleep(Duration::from_secs(1)).await;
     }
-    if let Some(port) = crate::wayfern_manager::WayfernManager::instance()
-      .cdp_port_for_profile(profile)
-      .await
-    {
+    let port = if profile.browser == "chrome" {
+      crate::local_chrome::cdp_port_for_profile(profile)
+    } else {
+      crate::wayfern_manager::WayfernManager::instance()
+        .cdp_port_for_profile(profile)
+        .await
+    };
+    if let Some(port) = port {
       return Some(port);
     }
   }
@@ -2231,5 +2240,31 @@ mod tests {
     );
 
     let _log = server.await.expect("the fake relay must finish");
+  }
+
+  #[tokio::test]
+  async fn an_engine_without_cdp_is_refused_and_chrome_is_drivable() {
+    use crate::profile::BrowserProfile;
+    let unknown = BrowserProfile {
+      browser: "firefox".to_string(),
+      ..BrowserProfile::default()
+    };
+    match resolve(&unknown).await {
+      Err(ResolveError::Unsupported(message)) => assert!(message.contains("firefox")),
+      other => panic!("unknown engine must be Unsupported, got {other:?}"),
+    }
+
+    // Chrome is drivable over CDP; stopped here, so resolution reports it as
+    // not running rather than unsupported.
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let chrome = BrowserProfile {
+      browser: "chrome".to_string(),
+      ..BrowserProfile::default()
+    };
+    match resolve(&chrome).await {
+      Err(ResolveError::NotRunning(_)) => {}
+      other => panic!("a stopped Chrome profile must be NotRunning, got {other:?}"),
+    }
   }
 }

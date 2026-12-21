@@ -927,10 +927,10 @@ impl SynchronizerManager {
         .find(|p| p.id.to_string() == *fid)
         .ok_or(format!("Follower profile '{fid}' not found"))?
         .clone();
-      if fp.browser != "wayfern" {
+      if !crate::engines::supports(&fp.browser, crate::engines::Feature::Cdp) {
         return Err(format!(
-          "Profile '{}' is not a Wayfern profile. Only Wayfern profiles can be synchronized.",
-          fp.name
+          "Profile '{}' ({}) cannot be synchronized: only browsers driven over CDP can be followers.",
+          fp.name, fp.browser
         ));
       }
       follower_profiles.push(fp);
@@ -2343,9 +2343,13 @@ impl SynchronizerManager {
       if attempt > 0 {
         tokio::time::sleep(std::time::Duration::from_secs(1)).await;
       }
-      let port = crate::wayfern_manager::WayfernManager::instance()
-        .cdp_port_for_profile(profile)
-        .await;
+      let port = if profile.browser == "chrome" {
+        crate::local_chrome::cdp_port_for_profile(profile)
+      } else {
+        crate::wayfern_manager::WayfernManager::instance()
+          .cdp_port_for_profile(profile)
+          .await
+      };
       if let Some(p) = port {
         return Ok(p);
       }

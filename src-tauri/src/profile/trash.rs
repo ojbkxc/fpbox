@@ -456,10 +456,16 @@ pub fn purge_expired(trash_root: &Path, now: u64, retention_days: u32) -> Vec<St
 /// crashed) does not count, and a profile bound to another OS can never be
 /// running here.
 pub fn is_running_locally(profile: &BrowserProfile) -> bool {
-  profile
+  if profile.is_cross_os() {
+    return false;
+  }
+  if profile
     .process_id
     .is_some_and(crate::proxy_storage::is_process_running)
-    && !profile.is_cross_os()
+  {
+    return true;
+  }
+  profile.browser == "chrome" && crate::local_chrome::find_running_for_profile(profile).is_some()
 }
 
 fn command_error(e: Box<dyn std::error::Error>, context: &str) -> String {

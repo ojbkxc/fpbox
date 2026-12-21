@@ -40,6 +40,9 @@ fn code(code: &str) -> String {
 
 /// The DevTools port of the browser running for `profile` here, if any.
 pub async fn local_port(profile: &BrowserProfile) -> Option<u16> {
+  if profile.browser == "chrome" {
+    return crate::local_chrome::cdp_port_for_profile(profile);
+  }
   if !crate::browser_runner::browser_is_running_for(&profile.id.to_string()) {
     return None;
   }

@@ -202,8 +202,13 @@ fn facts(
     .get_downloaded_versions("wayfern");
 
   let running = |p: &crate::profile::BrowserProfile| {
-    p.process_id
+    if p
+      .process_id
       .is_some_and(crate::proxy_storage::is_process_running)
+    {
+      return true;
+    }
+    p.browser == "chrome" && crate::local_chrome::find_running_for_profile(p).is_some()
   };
   let mut out = String::new();
   let _ = writeln!(
@@ -217,6 +222,30 @@ fn facts(
   );
   let _ = writeln!(out, "{}", account_line(account, sync));
   let _ = writeln!(out, "wayfern_installed=[{}]", wayfern.join(" "));
+  let chrome = crate::local_chrome::detect(false);
+  match (
+    chrome.available,
+    chrome.channel,
+    chrome.version.as_deref(),
+    chrome.executable.as_deref(),
+  ) {
+    (true, Some(channel), Some(version), Some(executable)) => {
+      let _ = writeln!(
+        out,
+        "chrome={} version={} path=\"{executable}\"",
+        channel.id(),
+        crate::log_redaction::Plain(version)
+      );
+    }
+    _ => {
+      let code = chrome
+        .error
+        .as_ref()
+        .map(|error| error.code.as_str())
+        .unwrap_or("LOCAL_CHROME_NOT_INSTALLED");
+      let _ = writeln!(out, "chrome=none error={code}");
+    }
+  }
   let _ = writeln!(
     out,
     "profiles={} running={} ephemeral={} with_proxy={} with_vpn={} proxies={} vpns={} groups={}",
@@ -388,5 +417,25 @@ mod tests {
     assert!(!is_worker_log("other.log"));
     assert!(is_app_log("DonutBrowser.log"));
     assert!(!is_app_log("settings.json"));
+  }
+
+  #[test]
+  fn the_facts_report_the_host_chrome() {
+    let dir = tempfile::tempdir().unwrap();
+    let _data = crate::app_dirs::set_test_data_dir(dir.path().to_path_buf());
+    let text = facts(&[], &HashMap::new(), 0, 0, None, "-", &Aliases::default());
+    let line = text
+      .lines()
+      .find(|line| line.starts_with("chrome="))
+      .expect("a chrome line");
+    // This machine may or may not have Chrome; the line is always present and
+    // always carries either the channel or the reason it is missing.
+    assert!(
+      line.starts_with("chrome=google-chrome")
+        || line.starts_with("chrome=chromium")
+        || line.starts_with("chrome=chrome-for-testing")
+        || line.starts_with("chrome=none error="),
+      "{line}"
+    );
   }
 }

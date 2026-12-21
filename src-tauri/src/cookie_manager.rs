@@ -291,8 +291,19 @@ impl CookieManager {
     }
   }
 
+  /// Chrome cookies are not managed yet: its values are sealed with the
+  /// browser's own OS-bound key (DPAPI/App-Bound, Keychain, keyring), not the
+  /// Wayfern layout this module reads. A coded refusal, not "unsupported
+  /// browser" prose, so the frontend translates it.
+  fn chrome_cookie_refusal(browser: &str) -> Option<String> {
+    (browser == "chrome").then(|| crate::engines::feature_unsupported("cookies", browser))
+  }
+
   /// Get the cookie database path for a profile (read-side: errors if missing).
   fn get_cookie_db_path(profile: &BrowserProfile, profiles_dir: &Path) -> Result<PathBuf, String> {
+    if let Some(refusal) = Self::chrome_cookie_refusal(&profile.browser) {
+      return Err(refusal);
+    }
     let profile_data_path = profile.get_profile_data_path(profiles_dir);
 
     match profile.browser.as_str() {
@@ -319,6 +330,9 @@ impl CookieManager {
     profile: &BrowserProfile,
     profiles_dir: &Path,
   ) -> Result<PathBuf, String> {
+    if let Some(refusal) = Self::chrome_cookie_refusal(&profile.browser) {
+      return Err(refusal);
+    }
     let profile_data_path = profile.get_profile_data_path(profiles_dir);
 
     match profile.browser.as_str() {
@@ -746,6 +760,10 @@ impl CookieManager {
       .find(|p| p.id.to_string() == profile_id)
       .ok_or_else(|| serde_json::json!({ "code": "PROFILE_NOT_FOUND" }).to_string())?;
 
+    if let Some(refusal) = Self::chrome_cookie_refusal(&profile.browser) {
+      return Err(refusal);
+    }
+
     // A profile that has never run has no cookie store yet, which is no
     // cookies rather than a failure. A protected profile's store is sealed,
     // so its absence there says nothing.
@@ -902,11 +920,13 @@ impl CookieManager {
       }
 
       if target.browser.as_str() != "wayfern" {
+        let refusal = Self::chrome_cookie_refusal(&target.browser)
+          .unwrap_or_else(|| format!("Unsupported browser: {}", target.browser));
         results.push(CookieCopyResult {
           target_profile_id: target_id.clone(),
           cookies_copied: 0,
           cookies_replaced: 0,
-          errors: vec![format!("Unsupported browser: {}", target.browser)],
+          errors: vec![refusal],
         });
         continue;
       }
@@ -1005,12 +1025,16 @@ impl CookieManager {
 
   /// The profile a cookie write targets, or the code saying it does not exist.
   fn paste_target(profile_id: &str) -> Result<BrowserProfile, String> {
-    ProfileManager::instance()
+    let profile = ProfileManager::instance()
       .list_profiles()
       .map_err(|e| crate::backend_error_with_detail("COOKIE_DB_UNAVAILABLE", e))?
       .into_iter()
       .find(|p| p.id.to_string() == profile_id)
-      .ok_or_else(|| crate::backend_error("PROFILE_NOT_FOUND"))
+      .ok_or_else(|| crate::backend_error("PROFILE_NOT_FOUND"))?;
+    if let Some(refusal) = Self::chrome_cookie_refusal(&profile.browser) {
+      return Err(refusal);
+    }
+    Ok(profile)
   }
 
   /// Why writing cookies into this profile would be refused right now, as the
@@ -1138,6 +1162,9 @@ impl CookieManager {
     mode: CookieWriteMode,
   ) -> Result<CookieWriteCounts, String> {
     if profile.browser.as_str() != "wayfern" {
+      if let Some(refusal) = Self::chrome_cookie_refusal(&profile.browser) {
+        return Err(refusal);
+      }
       return Err(crate::backend_error_with_detail(
         "COOKIE_DB_UNAVAILABLE",
         format!("unsupported browser: {}", profile.browser),
@@ -2098,5 +2125,26 @@ mod tests {
     assert!(!version.is_empty());
 
     let _ = std::fs::remove_dir_all(&dir);
+  }
+
+  #[test]
+  fn chrome_cookies_are_refused_with_a_coded_feature_error() {
+    let data = tempfile::TempDir::new().unwrap();
+    let _guard = crate::app_dirs::set_test_data_dir(data.path().to_path_buf());
+    let profile = BrowserProfile {
+      id: uuid::Uuid::new_v4(),
+      name: "chrome".to_string(),
+      browser: "chrome".to_string(),
+      ..Default::default()
+    };
+    ProfileManager::instance().save_profile(&profile).unwrap();
+    let error = CookieManager::read_stats(&profile.id.to_string()).unwrap_err();
+    let value: serde_json::Value = serde_json::from_str(&error).expect("a coded error");
+    assert_eq!(value["code"], "ENGINE_FEATURE_UNSUPPORTED");
+    assert_eq!(value["params"]["feature"], "cookies");
+    assert_eq!(value["params"]["engine"], "chrome");
+
+    assert!(CookieManager::read_cookies(&profile.id.to_string()).is_err());
+    assert!(CookieManager::export_cookies(&profile.id.to_string(), "json").is_err());
   }
 }

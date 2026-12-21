@@ -106,8 +106,20 @@ struct ProfileImportProgress {
 }
 
 fn map_browser_type(_browser: &str) -> &str {
-  // Every import source maps to Wayfern — the only launchable engine.
+  // Every import source maps to Wayfern by default; the import's `engine`
+  // option can ask for the host's Google Chrome instead.
   "wayfern"
+}
+
+/// The engine an import creates. Defaults to Wayfern; `chrome` imports into
+/// the Google Chrome installed on this computer. Unknown engines are refused
+/// with BROWSER_ENGINE_UNSUPPORTED.
+pub fn resolve_import_engine(engine: Option<&str>) -> Result<&'static str, String> {
+  let id = engine
+    .map(str::trim)
+    .filter(|value| !value.is_empty())
+    .unwrap_or("wayfern");
+  crate::engines::require_known(id).map(|spec| spec.id)
 }
 
 /// Convert an importer error into the structured `{"code": …}` string the
@@ -828,6 +840,7 @@ impl ProfileImporter {
     group_id: Option<String>,
     duplicate_strategy: DuplicateStrategy,
     wayfern_config: Option<WayfernConfig>,
+    engine: Option<&str>,
   ) -> Result<ProfileImportBatchResult, Box<dyn std::error::Error>> {
     self
       .import_profiles_cancellable(
@@ -836,6 +849,7 @@ impl ProfileImporter {
         group_id,
         duplicate_strategy,
         wayfern_config,
+        engine,
         None,
       )
       .await
@@ -843,6 +857,7 @@ impl ProfileImporter {
 
   /// `import_profiles` that `request_import_cancel(import_id)` can stop
   /// between profiles.
+  #[allow(clippy::too_many_arguments)]
   pub async fn import_profiles_cancellable(
     &self,
     app_handle: &tauri::AppHandle,
@@ -850,8 +865,23 @@ impl ProfileImporter {
     group_id: Option<String>,
     duplicate_strategy: DuplicateStrategy,
     wayfern_config: Option<WayfernConfig>,
+    engine: Option<&str>,
     import_id: Option<String>,
   ) -> Result<ProfileImportBatchResult, Box<dyn std::error::Error>> {
+    let engine =
+      resolve_import_engine(engine).map_err(|e| -> Box<dyn std::error::Error> { e.into() })?;
+    let wayfern_config = if engine == "chrome" {
+      // Chrome runs its real fingerprint: there is no Wayfern config to apply,
+      // and a non-empty one is refused rather than silently dropped.
+      match wayfern_config {
+        Some(config) if !crate::wayfern_manager::wayfern_config_is_empty(&config) => {
+          return Err(crate::engines::option_unsupported("wayfern_config").into());
+        }
+        _ => None,
+      }
+    } else {
+      wayfern_config
+    };
     if items.is_empty() {
       return Err(
         serde_json::json!({ "code": "IMPORT_NO_ITEMS" })
@@ -874,17 +904,20 @@ impl ProfileImporter {
     // Gate the paid fingerprint-OS override here rather than at each call site.
     // `wayfern_config` is only ever consumed by this function, so a caller that
     // forgets the check (the REST and MCP surfaces each had their own copy)
-    // would bypass the restriction with no compile error.
-    let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
-    if !crate::cloud_auth::CLOUD_AUTH
-      .is_fingerprint_os_allowed(fingerprint_os)
-      .await
-    {
-      return Err(
-        serde_json::json!({ "code": "FINGERPRINT_REQUIRES_PRO" })
-          .to_string()
-          .into(),
-      );
+    // would bypass the restriction with no compile error. Chrome has no
+    // fingerprint OS to gate.
+    if engine == "wayfern" {
+      let fingerprint_os = wayfern_config.as_ref().and_then(|c| c.os.as_deref());
+      if !crate::cloud_auth::CLOUD_AUTH
+        .is_fingerprint_os_allowed(fingerprint_os)
+        .await
+      {
+        return Err(
+          serde_json::json!({ "code": "FINGERPRINT_REQUIRES_PRO" })
+            .to_string()
+            .into(),
+        );
+      }
     }
 
     // A profile routes through a proxy or a VPN, never both: create_profile_with_group
@@ -931,6 +964,7 @@ impl ProfileImporter {
               item.vpn_id.clone(),
               group_id,
               wayfern_config,
+              engine,
               item.allow_running.unwrap_or(false),
             )
             .await
@@ -957,6 +991,7 @@ impl ProfileImporter {
     vpn_id: Option<String>,
     group_id: Option<String>,
     wayfern_config: Option<WayfernConfig>,
+    engine: &str,
     allow_running: bool,
   ) -> Result<(BrowserProfile, ProfileImportReport), Box<dyn std::error::Error>> {
     let source_path = Path::new(source_path);
@@ -968,7 +1003,7 @@ impl ProfileImporter {
       );
     }
 
-    let mapped = map_browser_type(browser_type);
+    let mapped = engine;
 
     if let Some(ref pid) = proxy_id {
       if PROXY_MANAGER.is_cloud_or_derived(pid) || pid == crate::proxy_manager::CLOUD_PROXY_ID {
@@ -1045,11 +1080,21 @@ impl ProfileImporter {
       }
     };
 
-    let version = match self.get_default_version_for_browser(mapped) {
-      Ok(version) => version,
-      Err(e) => {
-        let _ = fs::remove_dir_all(&new_profile_dir);
-        return Err(e);
+    let version = if mapped == "chrome" {
+      match crate::local_chrome::resolve_create_version("") {
+        Ok(version) => version,
+        Err(e) => {
+          let _ = fs::remove_dir_all(&new_profile_dir);
+          return Err(e.into());
+        }
+      }
+    } else {
+      match self.get_default_version_for_browser(mapped) {
+        Ok(version) => version,
+        Err(e) => {
+          let _ = fs::remove_dir_all(&new_profile_dir);
+          return Err(e);
+        }
       }
     };
 
@@ -1311,6 +1356,7 @@ pub async fn import_browser_profiles(
   group_id: Option<String>,
   duplicate_strategy: Option<DuplicateStrategy>,
   wayfern_config: Option<WayfernConfig>,
+  engine: Option<String>,
   import_id: Option<String>,
 ) -> Result<ProfileImportBatchResult, String> {
   // The Pro gate for fingerprint OS spoofing lives inside import_profiles.
@@ -1322,6 +1368,7 @@ pub async fn import_browser_profiles(
       group_id,
       duplicate_strategy.unwrap_or_default(),
       wayfern_config,
+      engine.as_deref(),
       import_id,
     )
     .await
@@ -1685,5 +1732,17 @@ mod tests {
     assert_eq!(result.imported_count, 1);
     assert_eq!(result.failed_count, 1);
     assert_eq!(result.cancelled_count, 0);
+  }
+
+  #[test]
+  fn the_import_engine_defaults_to_wayfern_and_refuses_unknown_engines() {
+    assert_eq!(resolve_import_engine(None).unwrap(), "wayfern");
+    assert_eq!(resolve_import_engine(Some("")).unwrap(), "wayfern");
+    assert_eq!(resolve_import_engine(Some(" wayfern ")).unwrap(), "wayfern");
+    assert_eq!(resolve_import_engine(Some("chrome")).unwrap(), "chrome");
+    let error = resolve_import_engine(Some("firefox")).unwrap_err();
+    let value: serde_json::Value = serde_json::from_str(&error).unwrap();
+    assert_eq!(value["code"], "BROWSER_ENGINE_UNSUPPORTED");
+    assert_eq!(value["params"]["engine"], "firefox");
   }
 }

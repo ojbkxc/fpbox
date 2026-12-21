@@ -5275,7 +5275,7 @@ impl McpServer {
       },
       McpTool {
         name: "import_browser_profiles".to_string(),
-        description: "Bulk-import browser profiles from on-disk profile folders (e.g. paths returned by detect_browser_profiles). Each imported profile becomes a Wayfern profile; items are isolated so one failure doesn't stop the rest".to_string(),
+        description: "Bulk-import browser profiles from on-disk profile folders (e.g. paths returned by detect_browser_profiles). Each imported profile becomes a profile of the chosen engine (Wayfern by default, or the host's Google Chrome); items are isolated so one failure doesn't stop the rest".to_string(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -5321,6 +5321,11 @@ impl McpServer {
               "type": "string",
               "enum": ["skip", "rename"],
               "description": "How to handle an already-taken profile name (default: rename with a numeric suffix)"
+            },
+            "engine": {
+              "type": "string",
+              "enum": crate::engines::supported_ids(),
+              "description": "Engine for the imported profiles: 'wayfern' (default) or 'chrome' (the Google Chrome installed on this computer; real fingerprint, no wayfern_config)"
             }
           },
           "required": ["items"]
@@ -8495,14 +8500,8 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
-      return Err(McpError {
-        code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
-        data: None,
-      });
-    }
+    // Any engine drivable over CDP (Wayfern or the host's Chrome).
+    Self::require_drivable(profile)?;
 
     // A browser the person already opened is taken over as it is, never
     // restarted: the tools reach it on its DevTools port.
@@ -8620,14 +8619,8 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
-      return Err(McpError {
-        code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
-        data: None,
-      });
-    }
+    // Any engine drivable over CDP (Wayfern or the host's Chrome).
+    Self::require_drivable(profile)?;
 
     // Get app handle to kill
     // The guard is dropped before the await below. Binding `app_handle` as a
@@ -8735,9 +8728,10 @@ impl McpServer {
         lines.push(format!("{profile_id}: not found"));
         continue;
       };
-      if profile.browser != "wayfern" {
+      if !crate::engines::supports(&profile.browser, crate::engines::Feature::Cdp) {
         lines.push(format!(
-          "{profile_id}: unsupported browser (MCP supports Wayfern)"
+          "{profile_id}: unsupported browser ({})",
+          profile.browser
         ));
         continue;
       }
@@ -9452,14 +9446,8 @@ impl McpServer {
         data: None,
       })?;
 
-    // Check if it's a Wayfern profile
-    if profile.browser != "wayfern" {
-      return Err(McpError {
-        code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
-        data: None,
-      });
-    }
+    // Any engine drivable over CDP (Wayfern or the host's Chrome).
+    Self::require_drivable(profile)?;
 
     // "Running" has to mean "drivable", not "has a process on this machine".
     // A profile open on the leased fleet has no local process, and answering
@@ -10456,6 +10444,18 @@ impl McpServer {
       })?
       .unwrap_or_default();
 
+    let engine = arguments
+      .get("engine")
+      .and_then(|v| v.as_str())
+      .map(str::to_string);
+    if let Err(error) = crate::profile_importer::resolve_import_engine(engine.as_deref()) {
+      return Err(McpError {
+        code: -32602,
+        message: format!("Invalid engine: {}", engine.as_deref().unwrap_or_default()),
+        data: serde_json::from_str::<serde_json::Value>(&error).ok(),
+      });
+    }
+
     // Clone the handle instead of holding the inner lock across a potentially
     // multi-GB copy.
     let app_handle = {
@@ -10468,12 +10468,19 @@ impl McpServer {
     };
 
     let result = crate::profile_importer::ProfileImporter::instance()
-      .import_profiles(&app_handle, items, group_id, duplicate_strategy, None)
+      .import_profiles(
+        &app_handle,
+        items,
+        group_id,
+        duplicate_strategy,
+        None,
+        engine.as_deref(),
+      )
       .await
       .map_err(|e| McpError {
         code: -32000,
         message: format!("Failed to import profiles: {e}"),
-        data: None,
+        data: serde_json::from_str::<serde_json::Value>(&e.to_string()).ok(),
       })?;
 
     Ok(serde_json::json!({
@@ -10532,7 +10539,7 @@ impl McpServer {
         .map_err(|e| McpError {
           code: -32000,
           message: format!("Failed to import cookies: {e}"),
-          data: None,
+          data: serde_json::from_str::<serde_json::Value>(&e).ok(),
         })?;
 
     Ok(serde_json::json!({
@@ -10825,8 +10832,12 @@ impl McpServer {
       _ => {
         return Err(McpError {
           code: -32000,
-          message: "MCP only supports Wayfern profiles".to_string(),
-          data: None,
+          message: format!("{} profiles have no Wayfern fingerprint", profile.browser),
+          data: serde_json::from_str::<serde_json::Value>(&crate::engines::feature_unsupported(
+            "fingerprint",
+            &profile.browser,
+          ))
+          .ok(),
         })
       }
     };
@@ -10959,8 +10970,12 @@ impl McpServer {
       _ => {
         return Err(McpError {
           code: -32000,
-          message: "MCP only supports Wayfern profiles".to_string(),
-          data: None,
+          message: format!("{} profiles have no Wayfern fingerprint", profile.browser),
+          data: serde_json::from_str::<serde_json::Value>(&crate::engines::feature_unsupported(
+            "fingerprint",
+            &profile.browser,
+          ))
+          .ok(),
         })
       }
     }
@@ -11628,15 +11643,49 @@ impl McpServer {
         data: None,
       })?;
 
-    if profile.browser != "wayfern" {
-      return Err(McpError {
-        code: -32000,
-        message: "MCP only supports Wayfern profiles".to_string(),
-        data: None,
-      });
-    }
+    Self::require_drivable(&profile)?;
 
     Ok(profile)
+  }
+
+  /// A profile whose engine can be driven over CDP. Unknown engines fail with
+  /// BROWSER_ENGINE_UNSUPPORTED in the error's structured data.
+  fn require_drivable(profile: &BrowserProfile) -> Result<(), McpError> {
+    if crate::engines::supports(&profile.browser, crate::engines::Feature::Cdp) {
+      return Ok(());
+    }
+    Err(McpError {
+      code: -32000,
+      message: format!(
+        "Profile '{}' runs {}, which cannot be driven over CDP",
+        profile.name, profile.browser
+      ),
+      data: serde_json::from_str::<serde_json::Value>(&crate::engines::engine_unsupported(
+        &profile.browser,
+      ))
+      .ok(),
+    })
+  }
+
+  /// A tool that needs the Wayfern CDP agent domain (perception, locators,
+  /// humanized input) refuses an engine that does not expose it, with
+  /// ENGINE_FEATURE_UNSUPPORTED in the error's structured data.
+  fn require_wayfern_cdp(profile: &BrowserProfile, feature: &str) -> Result<(), McpError> {
+    if profile.browser == "wayfern" {
+      return Ok(());
+    }
+    Err(McpError {
+      code: -32000,
+      message: format!(
+        "This tool needs the Wayfern CDP agent domain, which {} does not provide",
+        profile.browser
+      ),
+      data: serde_json::from_str::<serde_json::Value>(&crate::engines::feature_unsupported(
+        feature,
+        &profile.browser,
+      ))
+      .ok(),
+    })
   }
 
   // --- Browser interaction handlers ---
@@ -11755,6 +11804,8 @@ impl McpServer {
     arguments: &serde_json::Value,
   ) -> Result<serde_json::Value, McpError> {
     let profile_id = Self::require_str(arguments, "profile_id")?;
+    let profile = self.get_wayfern_profile(profile_id)?;
+    Self::require_wayfern_cdp(&profile, "downloads")?;
     let awaiting_only = arguments
       .get("awaiting_only")
       .and_then(serde_json::Value::as_bool)
@@ -11771,6 +11822,8 @@ impl McpServer {
     arguments: &serde_json::Value,
   ) -> Result<serde_json::Value, McpError> {
     let profile_id = Self::require_str(arguments, "profile_id")?;
+    let profile = self.get_wayfern_profile(profile_id)?;
+    Self::require_wayfern_cdp(&profile, "downloads")?;
     let id = Self::require_str(arguments, "id")?;
     let accept = arguments
       .get("accept")
@@ -11972,7 +12025,7 @@ impl McpServer {
       .unwrap_or(1.0)
       .clamp(0.1, 10.0);
 
-    let ctx = self.agent_context(profile_id).await?;
+    let ctx = self.drivable_context(profile_id).await?;
     let before = self.layout_metrics(&ctx.target).await?;
     let (delta_x, delta_y) = scroll_delta(direction, pages, before.width, before.height)
       .ok_or_else(|| McpError {
@@ -12371,7 +12424,7 @@ impl McpServer {
         data: None,
       })?;
 
-    let ctx = self.agent_context(profile_id).await?;
+    let ctx = self.drivable_context(profile_id).await?;
     let selector_escaped = selector.replace('\\', "\\\\").replace('\'', "\\'");
 
     // No script clicks anything. The page only says where the element is; the
@@ -12436,6 +12489,7 @@ impl McpServer {
     // when `clear_first` is set, so a refusal after it would answer "refused,
     // nothing happened" having already wiped the customer's form field.
     let profile = self.get_wayfern_profile(profile_id)?;
+    Self::require_wayfern_cdp(&profile, "agent")?;
     let inscribe_timeout = if instant {
       None
     } else {
@@ -12756,7 +12810,7 @@ impl McpServer {
       })?;
     let index = self.element_index(profile_id, &cache, arguments).await?;
 
-    let ctx = self.agent_context(profile_id).await?;
+    let ctx = self.drivable_context(profile_id).await?;
 
     // As for click_element: the cached reference only says where the element
     // is, and a real pointer does the clicking.
@@ -12815,6 +12869,7 @@ impl McpServer {
 
     // The budget first, then the page: see handle_type_text.
     let profile = self.get_wayfern_profile(profile_id)?;
+    Self::require_wayfern_cdp(&profile, "agent")?;
     let inscribe_timeout = if instant {
       None
     } else {
@@ -12841,9 +12896,19 @@ impl McpServer {
 
   // --- Agent handlers: perception, locators, extraction, picker ---
 
-  /// The running browser behind `profile_id`.
+  /// The running browser behind `profile_id`, for tools that use standard CDP
+  /// only (scroll, element clicks, pointer clicks).
+  async fn drivable_context(&self, profile_id: &str) -> Result<AgentContext, McpError> {
+    let profile = self.get_wayfern_profile(profile_id)?;
+    let target = resolve_target(&profile).await?;
+    Ok(AgentContext::new(profile, target))
+  }
+
+  /// The running browser behind `profile_id`, for the Wayfern CDP agent domain
+  /// (perception, locators, humanized input). Other engines are refused.
   async fn agent_context(&self, profile_id: &str) -> Result<AgentContext, McpError> {
     let profile = self.get_wayfern_profile(profile_id)?;
+    Self::require_wayfern_cdp(&profile, "agent")?;
     let target = resolve_target(&profile).await?;
     Ok(AgentContext::new(profile, target))
   }
@@ -12908,7 +12973,7 @@ impl McpServer {
   ) -> Result<serde_json::Value, McpError> {
     let profile_id = Self::require_str(arguments, "profile_id")?;
     let request: AgentClickAtRequest = Self::agent_arguments(arguments)?;
-    let ctx = self.agent_context(profile_id).await?;
+    let ctx = self.drivable_context(profile_id).await?;
     let clicked = agent_click_at(&ctx, &request)
       .await
       .map_err(AgentError::into_mcp)?;
@@ -13969,6 +14034,20 @@ impl McpServer {
       validate_navigable_url(url)?;
     }
     let profile = self.get_wayfern_profile(profile_id)?;
+    if !crate::engines::supports(&profile.browser, crate::engines::Feature::RemoteSession) {
+      return Err(McpError {
+        code: -32000,
+        message: format!(
+          "{} profiles cannot run on the remote fleet",
+          profile.browser
+        ),
+        data: serde_json::from_str::<serde_json::Value>(&crate::engines::feature_unsupported(
+          "remote",
+          &profile.browser,
+        ))
+        .ok(),
+      });
+    }
 
     // The host pulls the profile from cloud storage, so one that has never
     // synced would launch an empty browser and push that emptiness back over
@@ -18503,5 +18582,32 @@ mod tests {
 
     pinned_profiles::unpin(&profile_id);
     forget(&target);
+  }
+
+  fn engine_profile(browser: &str) -> BrowserProfile {
+    BrowserProfile {
+      browser: browser.to_string(),
+      ..BrowserProfile::default()
+    }
+  }
+
+  #[test]
+  fn drivable_engines_pass_and_unknown_engines_carry_a_code() {
+    assert!(McpServer::require_drivable(&engine_profile("wayfern")).is_ok());
+    assert!(McpServer::require_drivable(&engine_profile("chrome")).is_ok());
+    let error = McpServer::require_drivable(&engine_profile("firefox")).unwrap_err();
+    let data = error.data.expect("unknown engine carries structured data");
+    assert_eq!(data["code"], "BROWSER_ENGINE_UNSUPPORTED");
+    assert_eq!(data["params"]["engine"], "firefox");
+  }
+
+  #[test]
+  fn wayfern_only_tools_refuse_chrome_with_a_feature_code() {
+    assert!(McpServer::require_wayfern_cdp(&engine_profile("wayfern"), "agent").is_ok());
+    let error = McpServer::require_wayfern_cdp(&engine_profile("chrome"), "agent").unwrap_err();
+    let data = error.data.expect("chrome carries structured data");
+    assert_eq!(data["code"], "ENGINE_FEATURE_UNSUPPORTED");
+    assert_eq!(data["params"]["feature"], "agent");
+    assert_eq!(data["params"]["engine"], "chrome");
   }
 }

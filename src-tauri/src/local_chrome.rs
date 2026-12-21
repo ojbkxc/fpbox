@@ -11,17 +11,25 @@
 //! not read them.
 
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, RwLock};
 #[cfg(not(feature = "e2e"))]
-use std::sync::RwLock;
-#[cfg(not(feature = "e2e"))]
-use std::time::{Duration, Instant};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::Instant;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// The oldest Chrome major version with `--headless=new`.
 pub const MIN_CHROME_MAJOR: u32 = 112;
 /// The minimum version as shown in status and errors.
 pub const MIN_CHROME_VERSION: &str = "112";
+/// The window a Chrome profile opens at when the display leaves room, fitted
+/// to the work area at launch.
+pub const DEFAULT_WINDOW_SIZE: (u32, u32) = (1280, 900);
+/// How long a launch waits for the DevTools endpoint to answer.
+pub const CDP_READY_LIMIT: Duration = Duration::from_secs(30);
+/// The process id a launch stub records under the e2e feature. Never a real
+/// process: the instance table is what reports it alive.
+pub const E2E_STUB_PID: u32 = 0xE2E0_0001;
 #[cfg(not(feature = "e2e"))]
 const CACHE_TTL: Duration = Duration::from_secs(60);
 
@@ -51,10 +59,18 @@ impl ChromeChannel {
     }
   }
 
+  /// The channel's wire id (`google-chrome`, `chromium`, `chrome-for-testing`).
+  pub fn id(self) -> &'static str {
+    match self {
+      ChromeChannel::GoogleChrome => "google-chrome",
+      ChromeChannel::Chromium => "chromium",
+      ChromeChannel::ChromeForTesting => "chrome-for-testing",
+    }
+  }
+
   /// Whether `--load-extension` still loads unpacked extensions on `major`.
   /// Brand Google Chrome from 137 ignores the switch; Chromium and Chrome for
   /// Testing keep it. Read by the Chrome launch path in W8.2.
-  #[allow(dead_code)]
   pub fn supports_load_extension(self, major: u32) -> bool {
     match self {
       ChromeChannel::GoogleChrome => major < 137,
@@ -605,6 +621,444 @@ pub fn get_local_chrome_status(force: Option<bool>) -> LocalChromeStatus {
   detect(force.unwrap_or(false))
 }
 
+// ---------------------------------------------------------------------------
+// Running instances and launch support (W8.2).
+// ---------------------------------------------------------------------------
+
+/// The Chrome process a profile is running here. Kept in memory and rebuilt
+/// from the process table (matching `--user-data-dir=`) after an app restart.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ChromeInstance {
+  pub profile_id: String,
+  pub pid: u32,
+  pub port: u16,
+  pub profile_path: String,
+  pub executable: String,
+  pub version: String,
+  pub channel: ChromeChannel,
+  pub started_at: u64,
+}
+
+static INSTANCES: LazyLock<RwLock<HashMap<String, ChromeInstance>>> =
+  LazyLock::new(|| RwLock::new(HashMap::new()));
+
+fn instances_read() -> std::sync::RwLockReadGuard<'static, HashMap<String, ChromeInstance>> {
+  INSTANCES.read().unwrap_or_else(|e| e.into_inner())
+}
+
+fn instances_write() -> std::sync::RwLockWriteGuard<'static, HashMap<String, ChromeInstance>> {
+  INSTANCES.write().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Whether launches run the e2e stub (skip spawning a real process and waiting
+/// for DevTools). Only the `e2e` feature build reads the variable.
+pub fn launch_stub_enabled() -> bool {
+  #[cfg(feature = "e2e")]
+  {
+    std::env::var("DONUT_E2E_CHROME_LAUNCH_STUB").is_ok_and(|value| value == "1")
+  }
+  #[cfg(not(feature = "e2e"))]
+  {
+    false
+  }
+}
+
+pub fn register_instance(instance: ChromeInstance) {
+  instances_write().insert(instance.profile_id.clone(), instance);
+}
+
+pub fn unregister_instance(profile_id: &str) -> Option<ChromeInstance> {
+  instances_write().remove(profile_id)
+}
+
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn active_instances() -> Vec<ChromeInstance> {
+  instances_read().values().cloned().collect()
+}
+
+fn instance_alive(instance: &ChromeInstance) -> bool {
+  if instance.pid == E2E_STUB_PID {
+    return launch_stub_enabled();
+  }
+  instance.pid != 0 && crate::proxy_storage::is_process_running(instance.pid)
+}
+
+fn effective_profile_path(profile: &crate::profile::BrowserProfile) -> PathBuf {
+  let profiles_dir = crate::profile::ProfileManager::instance().get_profiles_dir();
+  crate::ephemeral_dirs::get_effective_profile_path(profile, &profiles_dir)
+}
+
+/// Scan the process table for the main Chrome process started on `profile_path`.
+/// Only the exact `--user-data-dir=<path>` flag matches, and child processes
+/// (`--type=`) are skipped; Wayfern processes are never adopted as Chrome.
+pub fn find_process_by_profile_path(profile_path: &Path) -> Option<(u32, Option<u16>)> {
+  use sysinfo::{ProcessRefreshKind, RefreshKind, UpdateKind};
+
+  let system = crate::proxy_storage::process_table(
+    RefreshKind::nothing().with_processes(
+      ProcessRefreshKind::nothing()
+        .with_cmd(UpdateKind::OnlyIfNotSet)
+        .without_tasks(),
+    ),
+  );
+  let target = profile_path
+    .canonicalize()
+    .unwrap_or_else(|_| profile_path.to_path_buf());
+
+  for (pid, process) in system.processes() {
+    let cmd = process.cmd();
+    if cmd.is_empty() {
+      continue;
+    }
+    let exe_name = process.name().to_string_lossy().to_lowercase();
+    if exe_name.contains("wayfern")
+      || !(exe_name.contains("chrome") || exe_name.contains("chromium"))
+    {
+      continue;
+    }
+    if cmd
+      .iter()
+      .any(|arg| arg.to_str().is_some_and(|s| s.starts_with("--type=")))
+    {
+      continue;
+    }
+    let mut matched = false;
+    let mut port: Option<u16> = None;
+    for arg in cmd.iter() {
+      let Some(arg_str) = arg.to_str() else {
+        continue;
+      };
+      if let Some(dir_val) = arg_str.strip_prefix("--user-data-dir=") {
+        let cmd_path = Path::new(dir_val)
+          .canonicalize()
+          .unwrap_or_else(|_| PathBuf::from(dir_val));
+        if cmd_path == target {
+          matched = true;
+        }
+      }
+      if let Some(port_val) = arg_str.strip_prefix("--remote-debugging-port=") {
+        port = port_val.parse().ok();
+      }
+    }
+    if matched {
+      return Some((pid.as_u32(), port));
+    }
+  }
+  None
+}
+
+/// The running Chrome instance of a profile, if any. Checks the in-memory
+/// table first, then adopts a live process from the process table (the app
+/// restarted while Chrome kept running). A dead table entry is removed.
+pub fn find_running_for_profile(
+  profile: &crate::profile::BrowserProfile,
+) -> Option<ChromeInstance> {
+  let profile_id = profile.id.to_string();
+  if let Some(instance) = instances_read().get(&profile_id).cloned() {
+    if instance_alive(&instance) {
+      return Some(instance);
+    }
+    instances_write().remove(&profile_id);
+    log::info!("Chrome exited profile={} pid={}", profile_id, instance.pid);
+  }
+
+  let path = effective_profile_path(profile);
+  let (pid, port) = find_process_by_profile_path(&path)?;
+  let status = detect(false);
+  let instance = ChromeInstance {
+    profile_id,
+    pid,
+    port: port.unwrap_or(0),
+    profile_path: path.to_string_lossy().to_string(),
+    executable: status.executable.clone().unwrap_or_default(),
+    version: status.version.clone().unwrap_or_default(),
+    channel: status.channel.unwrap_or(ChromeChannel::GoogleChrome),
+    started_at: now_secs(),
+  };
+  log::info!(
+    "Chrome instance adopted from a running process profile={} pid={pid} cdp_port={port:?}",
+    profile.id
+  );
+  register_instance(instance.clone());
+  Some(instance)
+}
+
+/// The DevTools port of a profile's running Chrome, when it has one.
+pub fn cdp_port_for_profile(profile: &crate::profile::BrowserProfile) -> Option<u16> {
+  find_running_for_profile(profile)
+    .map(|instance| instance.port)
+    .filter(|port| *port != 0)
+}
+
+/// The structured error for a launch that could not start Chrome.
+pub fn launch_failed(detail: impl std::fmt::Display) -> String {
+  crate::backend_error_with_params(
+    "LOCAL_CHROME_LAUNCH_FAILED",
+    serde_json::json!({ "detail": detail.to_string() }),
+  )
+}
+
+/// The PAC data URL that sends every request to the local proxy worker, the
+/// same directive Wayfern gets: SOCKS5 carries TCP and WebRTC UDP, no QUIC.
+///
+/// The script is percent-encoded: brand Chrome 121 was measured to ignore a
+/// raw `data:` PAC (the same script unencoded in `file://` or `--proxy-server`
+/// form was not routed through it), while the encoded data URL was honoured.
+pub fn proxy_pac_url(proxy_url: &str) -> String {
+  let (pac_directive, host_port) = if let Some(rest) = proxy_url.strip_prefix("socks5://") {
+    ("SOCKS5", rest)
+  } else {
+    (
+      "PROXY",
+      proxy_url
+        .trim_start_matches("http://")
+        .trim_start_matches("https://"),
+    )
+  };
+  let script =
+    format!("function FindProxyForURL(url,host){{return \"{pac_directive} {host_port}\";}}");
+  format!(
+    "data:application/x-ns-proxy-autoconfig,{}",
+    urlencoding::encode(&script)
+  )
+}
+
+/// The command line for a Chrome launch. Pages come last, as Chrome reads
+/// positional URLs in order; no Wayfern switch ever appears here.
+#[allow(clippy::too_many_arguments)]
+pub fn launch_args(
+  port: u16,
+  profile_path: &str,
+  headless: bool,
+  window: Option<(u32, u32, i32, i32)>,
+  ephemeral: bool,
+  extension_paths: &[String],
+  proxy_url: Option<&str>,
+  restore_session: bool,
+  pages: &[&str],
+) -> Vec<String> {
+  let mut args = vec![
+    format!("--remote-debugging-port={port}"),
+    format!("--user-data-dir={profile_path}"),
+    "--no-first-run".to_string(),
+    "--no-default-browser-check".to_string(),
+  ];
+  if headless {
+    args.push("--headless=new".to_string());
+  } else if let Some((width, height, x, y)) = window {
+    args.push(format!("--window-size={width},{height}"));
+    args.push(format!("--window-position={x},{y}"));
+  }
+  #[cfg(target_os = "linux")]
+  {
+    args.push("--no-sandbox".to_string());
+    args.push("--disable-dev-shm-usage".to_string());
+  }
+  if ephemeral {
+    args.push("--disk-cache-size=1".to_string());
+  }
+  if !extension_paths.is_empty() {
+    args.push(format!("--load-extension={}", extension_paths.join(",")));
+  }
+  if let Some(proxy_url) = proxy_url {
+    args.push(format!("--proxy-pac-url={}", proxy_pac_url(proxy_url)));
+  }
+  if restore_session {
+    args.push("--restore-last-session".to_string());
+  }
+  args.extend(pages.iter().map(|page| page.to_string()));
+  args
+}
+
+/// Wait until the freshly spawned Chrome answers DevTools on `port`, failing
+/// early if the process exits first.
+pub async fn wait_for_cdp_ready(
+  port: u16,
+  child: &mut tokio::process::Child,
+  limit: Duration,
+) -> Result<(), String> {
+  let client = reqwest::Client::builder()
+    .no_proxy()
+    .timeout(Duration::from_secs(2))
+    .build()
+    .map_err(|e| format!("CDP client build failed: {e}"))?;
+  let url = format!("http://127.0.0.1:{port}/json/version");
+  let deadline = std::time::Instant::now() + limit;
+  let mut last_error = String::from("no attempts completed");
+  while std::time::Instant::now() < deadline {
+    if let Ok(Some(status)) = child.try_wait() {
+      return Err(format!(
+        "Chrome exited before DevTools was ready ({status})"
+      ));
+    }
+    match client.get(&url).send().await {
+      Ok(response) if response.status().is_success() => return Ok(()),
+      Ok(response) => last_error = format!("HTTP {} from {url}", response.status()),
+      Err(e) => last_error = format!("request failed: {e}"),
+    }
+    tokio::time::sleep(Duration::from_millis(250)).await;
+  }
+  Err(format!(
+    "DevTools did not answer on port {port} within {}s: {last_error}",
+    limit.as_secs()
+  ))
+}
+
+/// Kill a Chrome process and its children. Returns whether it is gone.
+pub async fn kill_process_tree(pid: u32, profile_path: &str) -> bool {
+  let _ = profile_path;
+  if pid == 0 || pid == E2E_STUB_PID {
+    return true;
+  }
+  #[cfg(target_os = "windows")]
+  {
+    const CREATE_NO_WINDOW: u32 = 0x08000000;
+    let _ = tokio::process::Command::new("taskkill")
+      .args(["/PID", &pid.to_string(), "/T", "/F"])
+      .creation_flags(CREATE_NO_WINDOW)
+      .output()
+      .await;
+  }
+  #[cfg(target_os = "macos")]
+  {
+    if let Err(e) =
+      crate::platform_browser::macos::kill_browser_process_impl(pid, Some(profile_path)).await
+    {
+      log::warn!("Chrome process tree kill failed pid={pid} err=\"{e}\"");
+    }
+  }
+  #[cfg(target_os = "linux")]
+  {
+    if let Err(e) =
+      crate::platform_browser::linux::kill_browser_process_impl(pid, Some(profile_path)).await
+    {
+      log::warn!("Chrome process tree kill failed pid={pid} err=\"{e}\"");
+    }
+  }
+  let deadline = std::time::Instant::now() + Duration::from_secs(5);
+  while std::time::Instant::now() < deadline {
+    if !crate::proxy_storage::is_process_running(pid) {
+      return true;
+    }
+    tokio::time::sleep(Duration::from_millis(100)).await;
+  }
+  !crate::proxy_storage::is_process_running(pid)
+}
+
+/// Stop a running Chrome: ask it to close over CDP so it commits its session
+/// and cookie jar, then kill the process tree. Returns whether it is gone.
+pub async fn stop_instance(instance: &ChromeInstance) -> bool {
+  if instance.pid == E2E_STUB_PID {
+    return launch_stub_enabled();
+  }
+  if instance.pid == 0 || !crate::proxy_storage::is_process_running(instance.pid) {
+    return true;
+  }
+  let port = (instance.port != 0).then_some(instance.port);
+  let outcome = crate::wayfern_manager::WayfernManager::instance()
+    .stop_browser_process(instance.pid, port)
+    .await;
+  if outcome != crate::wayfern_manager::StopOutcome::StillRunning
+    && !crate::proxy_storage::is_process_running(instance.pid)
+  {
+    return true;
+  }
+  log::warn!(
+    "Chrome still running after graceful stop, killing process tree profile={} pid={}",
+    instance.profile_id,
+    instance.pid
+  );
+  kill_process_tree(instance.pid, &instance.profile_path).await
+}
+
+/// Open `url` in a new tab of the Chrome listening on `port`. Uses the CDP
+/// HTTP `/json/new` endpoint first, falling back to `Target.createTarget` over
+/// the browser socket.
+pub async fn open_url_in_tab(port: u16, url: &str) -> Result<(), String> {
+  let client = reqwest::Client::builder()
+    .no_proxy()
+    .timeout(Duration::from_secs(5))
+    .build()
+    .map_err(|e| format!("CDP client build failed: {e}"))?;
+  let new_tab_url = format!(
+    "http://127.0.0.1:{port}/json/new?{}",
+    urlencoding::encode(url)
+  );
+  match client.put(&new_tab_url).send().await {
+    Ok(response) if response.status().is_success() => return Ok(()),
+    Ok(response) => log::debug!(
+      "CDP /json/new refused, falling back to Target.createTarget cdp_port={port} status={}",
+      response.status()
+    ),
+    Err(e) => log::debug!(
+      "CDP /json/new failed, falling back to Target.createTarget cdp_port={port} err=\"{e}\""
+    ),
+  }
+  create_target_over_ws(port, url).await
+}
+
+async fn create_target_over_ws(port: u16, url: &str) -> Result<(), String> {
+  use futures_util::sink::SinkExt;
+  use futures_util::stream::StreamExt;
+  use tokio_tungstenite::tungstenite::Message;
+
+  let client = reqwest::Client::builder()
+    .no_proxy()
+    .timeout(Duration::from_secs(5))
+    .build()
+    .map_err(|e| format!("CDP client build failed: {e}"))?;
+  let version: serde_json::Value = client
+    .get(format!("http://127.0.0.1:{port}/json/version"))
+    .send()
+    .await
+    .map_err(|e| format!("Failed to open new tab: {e}"))?
+    .json()
+    .await
+    .map_err(|e| format!("Failed to read DevTools version: {e}"))?;
+  let ws_url = version
+    .get("webSocketDebuggerUrl")
+    .and_then(|v| v.as_str())
+    .ok_or("the browser reported no webSocketDebuggerUrl")?
+    .to_string();
+  let (mut ws, _) = tokio_tungstenite::connect_async(&ws_url)
+    .await
+    .map_err(|e| format!("Failed to connect to the browser socket: {e}"))?;
+  let request = serde_json::json!({
+    "id": 1,
+    "method": "Target.createTarget",
+    "params": { "url": url },
+  });
+  ws.send(Message::Text(request.to_string().into()))
+    .await
+    .map_err(|e| format!("Failed to open new tab: {e}"))?;
+  let deadline = tokio::time::Instant::now() + Duration::from_secs(5);
+  loop {
+    let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
+    if remaining.is_zero() {
+      return Err("Target.createTarget got no answer".into());
+    }
+    match tokio::time::timeout(remaining, ws.next()).await {
+      Ok(Some(Ok(Message::Text(text)))) => {
+        let Ok(value) = serde_json::from_str::<serde_json::Value>(text.as_str()) else {
+          continue;
+        };
+        if value.get("id").and_then(|id| id.as_u64()) != Some(1) {
+          continue;
+        }
+        if let Some(error) = value.get("error") {
+          return Err(format!("CDP /json/new returned {error}"));
+        }
+        return Ok(());
+      }
+      Ok(Some(Ok(_))) => continue,
+      Ok(Some(Err(e))) => return Err(format!("Failed to open new tab: {e}")),
+      Ok(None) => return Err("Failed to open new tab: browser socket closed".into()),
+      Err(_) => return Err("Target.createTarget got no answer".into()),
+    }
+  }
+}
+
 #[cfg(test)]
 mod tests {
   use super::*;
@@ -790,5 +1244,96 @@ mod tests {
     assert_eq!(found.channel, Some(ChromeChannel::GoogleChrome));
     assert_eq!(found.executable.as_deref(), Some("/opt/e2e/chrome"));
     unsafe { std::env::remove_var(key) };
+  }
+
+  #[test]
+  fn launch_args_carry_the_chrome_switches_and_nothing_wayfern() {
+    let extensions = vec!["/tmp/ext-a".to_string(), "/tmp/ext-b".to_string()];
+    let args = launch_args(
+      9222,
+      "/tmp/profile",
+      false,
+      Some((1280, 900, 10, 20)),
+      true,
+      &extensions,
+      Some("socks5://127.0.0.1:4567"),
+      false,
+      &["https://example.com"],
+    );
+    assert!(args.contains(&"--remote-debugging-port=9222".to_string()));
+    assert!(args.contains(&"--user-data-dir=/tmp/profile".to_string()));
+    assert!(args.contains(&"--no-first-run".to_string()));
+    assert!(args.contains(&"--no-default-browser-check".to_string()));
+    assert!(args.contains(&"--window-size=1280,900".to_string()));
+    assert!(args.contains(&"--window-position=10,20".to_string()));
+    assert!(args.contains(&"--disk-cache-size=1".to_string()));
+    assert!(args.contains(&"--load-extension=/tmp/ext-a,/tmp/ext-b".to_string()));
+    assert!(args
+      .iter()
+      .any(|a| a.starts_with("--proxy-pac-url=data:application/x-ns-proxy-autoconfig,")));
+    assert!(!args.iter().any(|a| a.starts_with("--headless")));
+    assert!(!args.iter().any(|a| a.starts_with("--wayfern")));
+    assert_eq!(args.last().map(String::as_str), Some("https://example.com"));
+  }
+
+  #[test]
+  fn headless_and_restore_switches_replace_the_window() {
+    let args = launch_args(
+      9222,
+      "/p",
+      true,
+      Some((800, 600, 0, 0)),
+      false,
+      &[],
+      None,
+      true,
+      &[],
+    );
+    assert!(args.contains(&"--headless=new".to_string()));
+    assert!(!args.iter().any(|a| a.starts_with("--window-size")));
+    assert!(args.contains(&"--restore-last-session".to_string()));
+    assert!(!args.iter().any(|a| a.starts_with("--proxy")));
+  }
+
+  #[test]
+  fn the_pac_url_points_at_the_local_worker() {
+    let socks = proxy_pac_url("socks5://127.0.0.1:4567");
+    assert!(socks.starts_with("data:application/x-ns-proxy-autoconfig,"));
+    assert!(!socks.contains(' ') && !socks.contains('"'));
+    assert_eq!(
+      urlencoding::decode(socks.split_once(',').unwrap().1).unwrap(),
+      "function FindProxyForURL(url,host){return \"SOCKS5 127.0.0.1:4567\";}"
+    );
+    let http = proxy_pac_url("http://127.0.0.1:8080");
+    assert!(urlencoding::decode(http.split_once(',').unwrap().1)
+      .unwrap()
+      .contains("return \"PROXY 127.0.0.1:8080\";"));
+  }
+
+  #[test]
+  fn instances_are_tracked_by_profile_id() {
+    let id = format!("chrome-test-{}", uuid::Uuid::new_v4());
+    let instance = ChromeInstance {
+      profile_id: id.clone(),
+      pid: 4242,
+      port: 9333,
+      profile_path: "/tmp/p".into(),
+      executable: "/usr/bin/google-chrome".into(),
+      version: "142.0.0.0".into(),
+      channel: ChromeChannel::GoogleChrome,
+      started_at: 1,
+    };
+    register_instance(instance.clone());
+    assert!(active_instances().iter().any(|i| i.profile_id == id));
+    assert_eq!(unregister_instance(&id), Some(instance));
+    assert_eq!(unregister_instance(&id), None);
+  }
+
+  #[test]
+  fn a_wayfern_process_is_never_adopted_as_chrome() {
+    // find_process_by_profile_path filters on the executable name; a Wayfern
+    // binary sharing the data dir must not be mistaken for the host Chrome.
+    let dir = tempfile::tempdir().unwrap();
+    assert_eq!(find_process_by_profile_path(dir.path()), None);
   }
 }

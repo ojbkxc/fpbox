@@ -1600,8 +1600,11 @@ impl ProfileManager {
     profile_id: &str,
     launch_args: Vec<String>,
   ) -> Result<BrowserProfile, Box<dyn std::error::Error>> {
-    let launch_args = crate::wayfern_manager::checked_launch_args(&launch_args).await?;
     let mut profile = self.find_profile(profile_id)?;
+    if !crate::engines::supports(&profile.browser, crate::engines::Feature::LaunchArgs) {
+      return Err(crate::engines::feature_unsupported("launchArgs", &profile.browser).into());
+    }
+    let launch_args = crate::wayfern_manager::checked_launch_args(&launch_args).await?;
     let config = profile.wayfern_config.get_or_insert_with(Default::default);
     if config.launch_args == launch_args {
       return Ok(profile);
@@ -2039,6 +2042,12 @@ impl ProfileManager {
         crate::backend_error("PROFILE_NOT_FOUND").into()
       })?;
 
+    // Only Wayfern profiles have a fingerprint config to edit; Chrome runs its
+    // real fingerprint.
+    if !crate::engines::supports(&profile.browser, crate::engines::Feature::Fingerprint) {
+      return Err(crate::engines::feature_unsupported("fingerprint", &profile.browser).into());
+    }
+
     // Check if the browser is currently running using the comprehensive status check
     let is_running = self
       .check_browser_status(app_handle.clone(), &profile)
@@ -2315,62 +2324,31 @@ impl ProfileManager {
       return self.check_wayfern_status(&app_handle, profile).await;
     }
 
-    // For non-wayfern browsers, use the existing PID-based logic
+    // Chrome runs from the host install: its live instance table (which also
+    // adopts a process left running across an app restart) answers directly.
     let inner_profile = profile.clone();
-    // Only command lines are read below.
-    let system = crate::proxy_storage::process_table(
-      RefreshKind::nothing().with_processes(
-        ProcessRefreshKind::nothing()
-          .with_cmd(UpdateKind::OnlyIfNotSet)
-          .without_tasks(),
-      ),
-    );
-    let mut is_running = false;
-    let mut found_pid: Option<u32> = None;
-
-    // First check if the stored PID is still valid
-    if let Some(pid) = profile.process_id {
-      if let Some(process) = system.process(Pid::from(pid as usize)) {
-        let cmd = process.cmd();
-        // Verify this process is actually our browser with the correct profile
-        let profiles_dir = self.get_profiles_dir();
-        let profile_data_path = profile.get_profile_data_path(&profiles_dir);
-        let profile_data_path_str = profile_data_path.to_string_lossy();
-        let profile_path_match = cmd.iter().any(|s| {
-          let arg = s.to_str().unwrap_or("");
-          // Match the Chromium --user-data-dir flag or an exact profile path argument
-          arg.contains(&format!("--user-data-dir={profile_data_path_str}"))
-            || arg == profile_data_path_str
-        });
-
-        if profile_path_match {
-          is_running = true;
-          found_pid = Some(pid);
-        }
+    let (is_running, found_pid) = if profile.browser == "chrome" {
+      match crate::local_chrome::find_running_for_profile(profile) {
+        Some(instance) => (true, Some(instance.pid)),
+        None => (false, None),
       }
-    }
+    } else {
+      // Only command lines are read below.
+      let system = crate::proxy_storage::process_table(
+        RefreshKind::nothing().with_processes(
+          ProcessRefreshKind::nothing()
+            .with_cmd(UpdateKind::OnlyIfNotSet)
+            .without_tasks(),
+        ),
+      );
+      let mut is_running = false;
+      let mut found_pid: Option<u32> = None;
 
-    // If we didn't find the browser with the stored PID, search all processes
-    if !is_running {
-      for (pid, process) in system.processes() {
-        let cmd = process.cmd();
-        if cmd.len() >= 2 {
-          // Check if this is the right browser executable first
-          let exe_name = process.name().to_string_lossy().to_lowercase();
-          let is_correct_browser = match profile.browser.as_str() {
-            "wayfern" => {
-              exe_name.contains("wayfern")
-                || exe_name.contains("chromium")
-                || exe_name.contains("chrome")
-            }
-            _ => false,
-          };
-
-          if !is_correct_browser {
-            continue;
-          }
-
-          // Check for profile path match
+      // First check if the stored PID is still valid
+      if let Some(pid) = profile.process_id {
+        if let Some(process) = system.process(Pid::from(pid as usize)) {
+          let cmd = process.cmd();
+          // Verify this process is actually our browser with the correct profile
           let profiles_dir = self.get_profiles_dir();
           let profile_data_path = profile.get_profile_data_path(&profiles_dir);
           let profile_data_path_str = profile_data_path.to_string_lossy();
@@ -2382,14 +2360,55 @@ impl ProfileManager {
           });
 
           if profile_path_match {
-            // Found a matching process
-            found_pid = Some(pid.as_u32());
             is_running = true;
-            break;
+            found_pid = Some(pid);
           }
         }
       }
-    }
+
+      // If we didn't find the browser with the stored PID, search all processes
+      if !is_running {
+        for (pid, process) in system.processes() {
+          let cmd = process.cmd();
+          if cmd.len() >= 2 {
+            // Check if this is the right browser executable first
+            let exe_name = process.name().to_string_lossy().to_lowercase();
+            let is_correct_browser = match profile.browser.as_str() {
+              "wayfern" => {
+                exe_name.contains("wayfern")
+                  || exe_name.contains("chromium")
+                  || exe_name.contains("chrome")
+              }
+              "chrome" => exe_name.contains("chrome") || exe_name.contains("chromium"),
+              _ => false,
+            };
+
+            if !is_correct_browser {
+              continue;
+            }
+
+            // Check for profile path match
+            let profiles_dir = self.get_profiles_dir();
+            let profile_data_path = profile.get_profile_data_path(&profiles_dir);
+            let profile_data_path_str = profile_data_path.to_string_lossy();
+            let profile_path_match = cmd.iter().any(|s| {
+              let arg = s.to_str().unwrap_or("");
+              // Match the Chromium --user-data-dir flag or an exact profile path argument
+              arg.contains(&format!("--user-data-dir={profile_data_path_str}"))
+                || arg == profile_data_path_str
+            });
+
+            if profile_path_match {
+              // Found a matching process
+              found_pid = Some(pid.as_u32());
+              is_running = true;
+              break;
+            }
+          }
+        }
+      }
+      (is_running, found_pid)
+    };
 
     // Only persist status changes if the profile metadata still exists on disk
     let profiles_dir = self.get_profiles_dir();
@@ -2444,7 +2463,7 @@ impl ProfileManager {
         detected_stop = true;
       }
 
-      if detected_stop {
+      if detected_stop && profile.browser == "wayfern" {
         if let Some(updated) = crate::auto_updater::AutoUpdater::instance()
           .update_profile_to_latest_installed(&app_handle, &merged)
         {

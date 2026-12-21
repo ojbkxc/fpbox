@@ -488,9 +488,15 @@ pub async fn get_profile_pre_launch_checks(profile_id: String) -> Result<PreLaun
   let exit_measurement_unreliable = vpn_extension_detect::has_proxy_control(&scan);
 
   let disabled = gate_disabled();
-  let key = fingerprint_consistency::exit_cache_key(&profile);
+  // Chrome runs its real fingerprint, so there is nothing to compare against
+  // the exit: no consistency check, no consent token, no exit probe.
+  let has_fingerprint =
+    crate::engines::supports(&profile.browser, crate::engines::Feature::Fingerprint);
+  let key = has_fingerprint
+    .then(|| fingerprint_consistency::exit_cache_key(&profile))
+    .flatten();
 
-  let consistency = if disabled {
+  let consistency = if disabled || !has_fingerprint {
     ConsistencyResult::skip()
   } else {
     fingerprint_consistency::check_profile_consistency_cached(&profile)

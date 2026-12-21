@@ -3533,17 +3533,21 @@ impl SyncEngine {
         .await?;
     }
 
-    // Verify critical files after download
-    let os_crypt_key_path = profile_dir.join("profile").join("os_crypt_key");
+    // Verify critical files after download. `os_crypt_key` is Wayfern's own
+    // key file; Chrome seals cookies with the OS key instead, so its absence
+    // there is expected rather than a warning.
     let cookies_path =
       crate::cookie_manager::CookieManager::wayfern_cookie_path(&profile_dir.join("profile"));
-    let has_os_crypt_key = os_crypt_key_path.exists();
     let cookies_bytes = fs::metadata(&cookies_path).ok().map(|meta| meta.len());
-    if !has_os_crypt_key || cookies_bytes.is_none() {
-      log::warn!(
-        "Downloaded profile lacks critical files profile={profile_id} os_crypt_key={has_os_crypt_key} cookies={}",
-        cookies_bytes.is_some()
-      );
+    if profile.browser == "wayfern" {
+      let os_crypt_key_path = profile_dir.join("profile").join("os_crypt_key");
+      let has_os_crypt_key = os_crypt_key_path.exists();
+      if !has_os_crypt_key || cookies_bytes.is_none() {
+        log::warn!(
+          "Downloaded profile lacks critical files profile={profile_id} os_crypt_key={has_os_crypt_key} cookies={}",
+          cookies_bytes.is_some()
+        );
+      }
     }
 
     // Set sync mode and save profile

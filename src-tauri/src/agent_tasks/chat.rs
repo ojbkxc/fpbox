@@ -636,7 +636,7 @@ async fn link_for(
   chat_id: &str,
 ) -> Result<(crate::profile::BrowserProfile, EngineLink), String> {
   let profile = load_profile(profile_id)?;
-  if profile.browser != "wayfern" {
+  if !crate::engines::supports(&profile.browser, crate::engines::Feature::Cdp) {
     return Err(super::unsupported_browser().await);
   }
   let in_a_run = super::store().busy(profile_id, None);

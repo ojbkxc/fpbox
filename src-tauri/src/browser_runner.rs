@@ -214,6 +214,90 @@ fn local_os_refusal(profile: &BrowserProfile) -> Option<String> {
     })
 }
 
+/// Stops an Xray worker a launch started, if the launch then fails.
+struct XrayLaunchGuard {
+  worker_id: Option<String>,
+}
+impl Drop for XrayLaunchGuard {
+  fn drop(&mut self) {
+    let Some(worker_id) = self.worker_id.take() else {
+      return;
+    };
+    if let Err(error) = crate::xray_worker_runner::stop_xray_worker_now(&worker_id) {
+      log::warn!("Xray worker stop after failed launch failed id={worker_id} err=\"{error}\"");
+    }
+  }
+}
+
+/// Stops a VPN worker a launch started, if the launch then fails.
+///
+/// `created` is the whole point: `start_vpn_worker` reuses a live worker
+/// for the same VPN, so an unconditional stop would sever the tunnel a
+/// *different* profile is browsing through the moment this one is
+/// cancelled. The in-use check is a second belt for a worker adopted by a
+/// browser that started between the two points.
+struct VpnLaunchGuard {
+  worker_id: Option<String>,
+  vpn_id: String,
+  created: bool,
+  /// This launch's own hold on the worker, kept until the guard goes out
+  /// of scope so a sibling launch cannot stop the worker while this one
+  /// is still between adoption and publishing its browser PID.
+  claim: Option<crate::vpn_worker_runner::VpnLaunchClaim>,
+}
+impl Drop for VpnLaunchGuard {
+  fn drop(&mut self) {
+    let claim = self.claim.take();
+    let (Some(worker_id), Some(claim)) = (self.worker_id.take(), claim) else {
+      return;
+    };
+    let (vpn_id, created) = (self.vpn_id.clone(), self.created);
+    tauri::async_runtime::spawn(async move {
+      crate::vpn_worker_runner::give_back(&worker_id, &vpn_id, created, claim).await;
+    });
+  }
+}
+
+/// Stops the detached proxy worker a launch started if any later step fails
+/// before the browser is up. Its config never gets a browser_pid, so neither
+/// the GUI sweeps nor the worker's own watchdog would ever reap it.
+struct ProxyLaunchGuard {
+  app_handle: tauri::AppHandle,
+  routing_pid: u32,
+  armed: bool,
+}
+impl Drop for ProxyLaunchGuard {
+  fn drop(&mut self) {
+    if self.armed {
+      let app_handle = self.app_handle.clone();
+      let pid = self.routing_pid;
+      tauri::async_runtime::spawn(async move {
+        if let Err(e) = PROXY_MANAGER.stop_proxy(app_handle, pid).await {
+          log::warn!("Proxy worker stop after failed launch failed browser_pid={pid} err=\"{e}\"");
+        }
+      });
+    }
+  }
+}
+
+/// Tear down a Chrome launch that failed after the process existed.
+async fn stop_local_chrome_instance(instance: &crate::local_chrome::ChromeInstance) {
+  if !crate::local_chrome::stop_instance(instance).await {
+    crate::local_chrome::kill_process_tree(instance.pid, &instance.profile_path).await;
+  }
+  crate::local_chrome::unregister_instance(&instance.profile_id);
+}
+
+/// The upstream route a launch resolved, with the guards that undo the
+/// workers it started if the launch fails.
+struct LaunchRouting {
+  upstream_proxy: Option<ProxySettings>,
+  geo_proxy_signature_settings: Option<ProxySettings>,
+  xray_guard: XrayLaunchGuard,
+  vpn_guard: Option<VpnLaunchGuard>,
+  vpn_worker_id: Option<String>,
+}
+
 pub struct BrowserRunner {
   pub profile_manager: &'static ProfileManager,
   pub downloaded_browsers_registry: &'static DownloadedBrowsersRegistry,
@@ -385,6 +469,80 @@ impl BrowserRunner {
       .await
   }
 
+  /// Resolve the launch's upstream: the stored proxy (refreshing cloud
+  /// credentials), an Xray VLESS worker or a VPN worker when it needs one.
+  /// The returned guards stop any worker this launch started if it fails.
+  async fn prepare_launch_routing(
+    &self,
+    profile: &BrowserProfile,
+  ) -> Result<LaunchRouting, Box<dyn std::error::Error + Send + Sync>> {
+    let mut upstream_proxy = self
+      .resolve_launch_proxy(profile)
+      .await
+      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+    let geo_proxy_signature_settings = upstream_proxy.clone();
+
+    let mut xray_guard = XrayLaunchGuard { worker_id: None };
+    if upstream_proxy
+      .as_ref()
+      .is_some_and(|proxy| crate::xray::is_xray_proxy_type(&proxy.proxy_type))
+    {
+      let vless_uri = upstream_proxy
+        .as_ref()
+        .and_then(|proxy| proxy.vless_uri.as_deref())
+        .ok_or_else(|| crate::backend_error("VLESS_CONFIG_INVALID"))?;
+      let worker =
+        crate::xray_worker_runner::start_xray_worker(Some(&profile.id.to_string()), vless_uri)
+          .await
+          .map_err(|error| -> Box<dyn std::error::Error + Send + Sync> {
+            error.to_string().into()
+          })?;
+      xray_guard.worker_id = Some(worker.id.clone());
+      upstream_proxy = Some(worker.local_proxy_settings());
+    }
+
+    let mut vpn_guard: Option<VpnLaunchGuard> = None;
+    let mut vpn_worker_id: Option<String> = None;
+
+    // If profile has a VPN instead of proxy, start VPN worker and use it as upstream
+    if upstream_proxy.is_none() {
+      if let Some(ref vpn_id) = profile.vpn_id {
+        match crate::vpn_worker_runner::start_vpn_worker_tracked(vpn_id).await {
+          Ok(started) => {
+            vpn_worker_id = Some(started.config.id.clone());
+            vpn_guard = Some(VpnLaunchGuard {
+              worker_id: Some(started.config.id.clone()),
+              vpn_id: vpn_id.clone(),
+              created: started.created,
+              claim: Some(started.claim),
+            });
+            if let Some(port) = started.config.local_port {
+              upstream_proxy = Some(ProxySettings {
+                proxy_type: "socks5".to_string(),
+                host: "127.0.0.1".to_string(),
+                port,
+                username: None,
+                password: None,
+                vless_uri: None,
+              });
+            }
+          }
+          Err(e) => {
+            return Err(crate::backend_error_with_detail("VPN_WORKER_START_FAILED", e).into());
+          }
+        }
+      }
+    }
+
+    Ok(LaunchRouting {
+      upstream_proxy,
+      geo_proxy_signature_settings,
+      xray_guard,
+      vpn_guard,
+      vpn_worker_id,
+    })
+  }
+
   /// Get the executable path for a browser profile
   /// This is a common helper to eliminate code duplication across the codebase
   pub fn get_browser_executable_path(
@@ -442,107 +600,13 @@ impl BrowserRunner {
       let dns_server = crate::profile_dns::normalize_dns_server(profile.dns_server.clone())
         .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
       // Always start a local proxy for Wayfern (for traffic monitoring and geoip support)
-      let mut upstream_proxy = self
-        .resolve_launch_proxy(profile)
-        .await
-        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
-      let geo_proxy_signature_settings = upstream_proxy.clone();
-
-      struct XrayLaunchGuard {
-        worker_id: Option<String>,
-      }
-      impl Drop for XrayLaunchGuard {
-        fn drop(&mut self) {
-          let Some(worker_id) = self.worker_id.take() else {
-            return;
-          };
-          if let Err(error) = crate::xray_worker_runner::stop_xray_worker_now(&worker_id) {
-            log::warn!(
-              "Xray worker stop after failed launch failed id={worker_id} err=\"{error}\""
-            );
-          }
-        }
-      }
-      let mut xray_launch_guard = XrayLaunchGuard { worker_id: None };
-
-      if upstream_proxy
-        .as_ref()
-        .is_some_and(|proxy| crate::xray::is_xray_proxy_type(&proxy.proxy_type))
-      {
-        let vless_uri = upstream_proxy
-          .as_ref()
-          .and_then(|proxy| proxy.vless_uri.as_deref())
-          .ok_or_else(|| crate::backend_error("VLESS_CONFIG_INVALID"))?;
-        let worker =
-          crate::xray_worker_runner::start_xray_worker(Some(&profile.id.to_string()), vless_uri)
-            .await
-            .map_err(|error| -> Box<dyn std::error::Error + Send + Sync> {
-              error.to_string().into()
-            })?;
-        xray_launch_guard.worker_id = Some(worker.id.clone());
-        upstream_proxy = Some(worker.local_proxy_settings());
-      }
-
-      /// Stops a VPN worker this launch started, if the launch then fails.
-      ///
-      /// `created` is the whole point: `start_vpn_worker` reuses a live worker
-      /// for the same VPN, so an unconditional stop would sever the tunnel a
-      /// *different* profile is browsing through the moment this one is
-      /// cancelled. The in-use check is a second belt for a worker adopted by a
-      /// browser that started between the two points.
-      struct VpnLaunchGuard {
-        worker_id: Option<String>,
-        vpn_id: String,
-        created: bool,
-        /// This launch's own hold on the worker, kept until the guard goes out
-        /// of scope so a sibling launch cannot stop the worker while this one
-        /// is still between adoption and publishing its browser PID.
-        claim: Option<crate::vpn_worker_runner::VpnLaunchClaim>,
-      }
-      impl Drop for VpnLaunchGuard {
-        fn drop(&mut self) {
-          let claim = self.claim.take();
-          let (Some(worker_id), Some(claim)) = (self.worker_id.take(), claim) else {
-            return;
-          };
-          let (vpn_id, created) = (self.vpn_id.clone(), self.created);
-          tauri::async_runtime::spawn(async move {
-            crate::vpn_worker_runner::give_back(&worker_id, &vpn_id, created, claim).await;
-          });
-        }
-      }
-      let mut vpn_launch_guard: Option<VpnLaunchGuard> = None;
-      let mut vpn_worker_id: Option<String> = None;
-
-      // If profile has a VPN instead of proxy, start VPN worker and use it as upstream
-      if upstream_proxy.is_none() {
-        if let Some(ref vpn_id) = profile.vpn_id {
-          match crate::vpn_worker_runner::start_vpn_worker_tracked(vpn_id).await {
-            Ok(started) => {
-              vpn_worker_id = Some(started.config.id.clone());
-              vpn_launch_guard = Some(VpnLaunchGuard {
-                worker_id: Some(started.config.id.clone()),
-                vpn_id: vpn_id.clone(),
-                created: started.created,
-                claim: Some(started.claim),
-              });
-              if let Some(port) = started.config.local_port {
-                upstream_proxy = Some(ProxySettings {
-                  proxy_type: "socks5".to_string(),
-                  host: "127.0.0.1".to_string(),
-                  port,
-                  username: None,
-                  password: None,
-                  vless_uri: None,
-                });
-              }
-            }
-            Err(e) => {
-              return Err(crate::backend_error_with_detail("VPN_WORKER_START_FAILED", e).into());
-            }
-          }
-        }
-      }
+      let LaunchRouting {
+        upstream_proxy,
+        geo_proxy_signature_settings,
+        xray_guard: mut xray_launch_guard,
+        vpn_guard: mut vpn_launch_guard,
+        vpn_worker_id,
+      } = self.prepare_launch_routing(profile).await?;
 
       // Before the gate, so it checks the location the launch uses.
       let resolved_profile = crate::fingerprint_consistency::resolve_location_for_launch(
@@ -632,29 +696,7 @@ impl BrowserRunner {
         .map_err(|e| crate::wrap_backend_error(e, "Failed to start local proxy for Wayfern"))?;
 
       // If any step below fails before the browser is up, the detached worker
-      // must be stopped here: its config never gets a browser_pid, so neither
-      // the GUI sweeps nor the worker's own watchdog would ever reap it — it
-      // would survive until machine reboot.
-      struct ProxyLaunchGuard {
-        app_handle: tauri::AppHandle,
-        routing_pid: u32,
-        armed: bool,
-      }
-      impl Drop for ProxyLaunchGuard {
-        fn drop(&mut self) {
-          if self.armed {
-            let app_handle = self.app_handle.clone();
-            let pid = self.routing_pid;
-            tauri::async_runtime::spawn(async move {
-              if let Err(e) = PROXY_MANAGER.stop_proxy(app_handle, pid).await {
-                log::warn!(
-                  "Proxy worker stop after failed launch failed browser_pid={pid} err=\"{e}\""
-                );
-              }
-            });
-          }
-        }
-      }
+      // is stopped by this guard.
       let mut proxy_launch_guard = ProxyLaunchGuard {
         app_handle: app_handle.clone(),
         routing_pid: launch_placeholder_pid,
@@ -1045,7 +1087,337 @@ impl BrowserRunner {
       return Ok(updated_profile);
     }
 
+    if profile.browser == "chrome" {
+      return self
+        .launch_local_chrome(
+          app_handle,
+          profile,
+          url,
+          remote_debugging_port,
+          headless,
+          kind,
+        )
+        .await;
+    }
+
     Err(format!("Unsupported browser type: {}", profile.browser).into())
+  }
+
+  /// Launch the Google Chrome installed on this computer for a profile: its
+  /// own `--user-data-dir`, its own local proxy worker, its real fingerprint.
+  /// The route gate applies; the fingerprint gate does not.
+  async fn launch_local_chrome(
+    &self,
+    app_handle: tauri::AppHandle,
+    profile: &BrowserProfile,
+    url: Option<String>,
+    remote_debugging_port: Option<u16>,
+    headless: bool,
+    kind: crate::wayfern_manager::LaunchKind,
+  ) -> Result<BrowserProfile, Box<dyn std::error::Error + Send + Sync>> {
+    let launch_started = std::time::Instant::now();
+    let resolved = crate::local_chrome::executable_for_launch()
+      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+    if launch_cancelled(&profile.id.to_string()) {
+      return Err(crate::backend_error("LAUNCH_CANCELLED").into());
+    }
+    emit_launch_stage(profile, "network", None);
+    let dns_server = crate::profile_dns::normalize_dns_server(profile.dns_server.clone())
+      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+    let LaunchRouting {
+      upstream_proxy,
+      xray_guard: mut xray_launch_guard,
+      vpn_guard: mut vpn_launch_guard,
+      vpn_worker_id,
+      ..
+    } = self.prepare_launch_routing(profile).await?;
+
+    crate::launch_gate::enforce_route_required(profile, upstream_proxy.is_some())
+      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+    crate::group_bookmarks::sync_for_launch(profile);
+    let (blocklist_file, dns_allowlist_mode) = Self::resolve_blocklist_file(profile)
+      .await
+      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+
+    // Past the gate: this launch is really happening, so tell the user's
+    // webhook exactly once.
+    Self::fire_launch_hook(profile);
+
+    let profile_id_str = profile.id.to_string();
+    let launch_placeholder_pid = crate::proxy_manager::next_launch_placeholder_pid();
+    let local_proxy = PROXY_MANAGER
+      .start_proxy(
+        app_handle.clone(),
+        upstream_proxy.as_ref(),
+        launch_placeholder_pid,
+        Some(&profile_id_str),
+        profile.proxy_bypass_rules.clone(),
+        blocklist_file,
+        dns_allowlist_mode,
+        dns_server.as_deref(),
+        Self::records_site_history(profile),
+        "socks5",
+      )
+      .await
+      .map_err(|e| crate::wrap_backend_error(e, "Failed to start local proxy for Chrome"))?;
+    let mut proxy_launch_guard = ProxyLaunchGuard {
+      app_handle: app_handle.clone(),
+      routing_pid: launch_placeholder_pid,
+      armed: true,
+    };
+    let proxy_url = format!("socks5://{}:{}", local_proxy.host, local_proxy.port);
+
+    // Ephemeral and password-protected profiles run from their own directory,
+    // as on Wayfern: the sealed directory is never handed to Chrome.
+    let decrypted_copy = if profile.password_protected {
+      let protected = profile.clone();
+      let prepared = tokio::task::spawn_blocking(move || {
+        crate::profile::password::prepare_for_launch(&protected)
+      })
+      .await
+      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.to_string().into() })?
+      .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+      Some(prepared)
+    } else {
+      if profile.ephemeral {
+        let id = profile.id.to_string();
+        tokio::task::spawn_blocking(move || crate::ephemeral_dirs::create_ephemeral_dir(&id))
+          .await
+          .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.to_string().into() })?
+          .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+      }
+      None
+    };
+    let profiles_dir = self.profile_manager.get_profiles_dir();
+    let profile_data_path = decrypted_copy
+      .unwrap_or_else(|| crate::ephemeral_dirs::get_effective_profile_path(profile, &profiles_dir));
+    let profile_path_str = profile_data_path.to_string_lossy().to_string();
+
+    if launch_cancelled(&profile.id.to_string()) {
+      return Err(crate::backend_error("LAUNCH_CANCELLED").into());
+    }
+    emit_launch_stage(profile, "extensions", None);
+    let mut extension_paths = Vec::new();
+    if profile.extension_group_id.is_some() {
+      let major = crate::local_chrome::major_version(&resolved.version).unwrap_or(0);
+      if resolved.channel.supports_load_extension(major) {
+        let mgr = crate::extension_manager::EXTENSION_MANAGER.lock().unwrap();
+        match mgr.install_extensions_for_profile(profile, &profile_data_path) {
+          Ok(paths) => extension_paths = paths,
+          Err(e) => log::warn!(
+            "Extension install failed, launching without them profile={} err=\"{e}\"",
+            profile.id
+          ),
+        }
+      } else {
+        // Brand Chrome from 137 ignores --load-extension. Say so instead of
+        // starting a browser without the extensions the profile expects.
+        log::info!(
+          "Chrome extensions skipped, this channel ignores --load-extension profile={} channel={} version={}",
+          profile.id,
+          resolved.channel.id(),
+          crate::log_redaction::Plain(&resolved.version)
+        );
+        let payload = serde_json::json!({
+          "profile_id": profile.id.to_string(),
+          "code": "CHROME_EXTENSIONS_UNSUPPORTED",
+        });
+        if let Err(e) = events::emit("launch-notice", payload) {
+          log::warn!("Event emit failed event=launch-notice err=\"{e}\"");
+        }
+      }
+    }
+
+    let port = match remote_debugging_port {
+      Some(port) => port,
+      None => crate::wayfern_manager::WayfernManager::find_free_port().await?,
+    };
+    let window = if headless {
+      None
+    } else {
+      let work_area = crate::wayfern_manager::host_work_area(&app_handle);
+      let (width, height) = crate::wayfern_manager::fit_window_to_work_area(
+        crate::local_chrome::DEFAULT_WINDOW_SIZE,
+        work_area.map(|area| area.size),
+      );
+      let (x, y) = work_area.map_or((0, 0), |area| area.origin);
+      Some((width, height, x, y))
+    };
+    let pages = crate::wayfern_manager::launch_pages(url.as_deref(), &profile.start_urls, kind);
+    let restore_session = kind == crate::wayfern_manager::LaunchKind::Interactive
+      && !headless
+      && !profile.ephemeral
+      && !profile.clear_on_close
+      && !profile.password_protected
+      && pages.is_empty();
+    let args = crate::local_chrome::launch_args(
+      port,
+      &profile_path_str,
+      headless,
+      window,
+      profile.ephemeral,
+      &extension_paths,
+      Some(&proxy_url),
+      restore_session,
+      &pages,
+    );
+
+    if launch_cancelled(&profile.id.to_string()) {
+      return Err(crate::backend_error("LAUNCH_CANCELLED").into());
+    }
+    emit_launch_stage(profile, "starting", None);
+
+    let stub = crate::local_chrome::launch_stub_enabled();
+    let process_id = if stub {
+      crate::local_chrome::E2E_STUB_PID
+    } else {
+      let mut command = tokio::process::Command::new(&resolved.executable);
+      command
+        .args(&args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+      let mut child = command
+        .spawn()
+        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> {
+          crate::local_chrome::launch_failed(format!(
+            "Failed to start {}: {e}",
+            resolved.executable.display()
+          ))
+          .into()
+        })?;
+      let pid = child.id().unwrap_or(0);
+      if pid == 0 {
+        return Err(
+          crate::local_chrome::launch_failed("Chrome did not report a process identifier").into(),
+        );
+      }
+      if let Err(e) = crate::local_chrome::wait_for_cdp_ready(
+        port,
+        &mut child,
+        crate::local_chrome::CDP_READY_LIMIT,
+      )
+      .await
+      {
+        log::warn!(
+          "Chrome launch failed profile={} pid={pid} err=\"{e}\"",
+          profile.id
+        );
+        crate::local_chrome::kill_process_tree(pid, &profile_path_str).await;
+        return Err(crate::local_chrome::launch_failed(e).into());
+      }
+      drop(child);
+      pid
+    };
+
+    let instance = crate::local_chrome::ChromeInstance {
+      profile_id: profile_id_str.clone(),
+      pid: process_id,
+      port,
+      profile_path: profile_path_str.clone(),
+      executable: resolved.executable.to_string_lossy().to_string(),
+      version: resolved.version.clone(),
+      channel: resolved.channel,
+      started_at: crate::proxy_manager::now_secs(),
+    };
+    crate::local_chrome::register_instance(instance.clone());
+
+    if let Err(error) = PROXY_MANAGER.update_proxy_pid(launch_placeholder_pid, process_id) {
+      stop_local_chrome_instance(&instance).await;
+      return Err(crate::backend_error_with_detail("INTERNAL_ERROR", error).into());
+    }
+    proxy_launch_guard.routing_pid = process_id;
+    if !PROXY_MANAGER.set_browser_pid_for_profile(&profile_id_str, process_id) {
+      stop_local_chrome_instance(&instance).await;
+      return Err(crate::backend_error("INTERNAL_ERROR").into());
+    }
+    if let Some(worker_id) = xray_launch_guard.worker_id.as_deref() {
+      if !crate::xray_worker_runner::set_browser_pid(worker_id, process_id) {
+        stop_local_chrome_instance(&instance).await;
+        return Err(crate::backend_error("XRAY_START_FAILED").into());
+      }
+    }
+
+    // The browser and every detached routing worker now share one verified
+    // process identity, so later profile-persistence failures must not tear
+    // down a live route.
+    proxy_launch_guard.armed = false;
+    let xray_worker_id = xray_launch_guard.worker_id.take();
+    if let Some(guard) = vpn_launch_guard.as_mut() {
+      guard.worker_id = None;
+    }
+
+    let mut launched = format!(
+      "Browser launched profile={} pid={process_id} browser=chrome version={} channel={} proxy={} vpn={} proxy_worker={}",
+      profile.id,
+      crate::log_redaction::Plain(&resolved.version),
+      resolved.channel.id(),
+      profile.proxy_id.as_deref().unwrap_or("none"),
+      profile.vpn_id.as_deref().unwrap_or("none"),
+      PROXY_MANAGER
+        .resolve_proxy_id_for_profile(&profile_id_str)
+        .as_deref()
+        .unwrap_or("none"),
+    );
+    if let Some(id) = vpn_worker_id.as_deref() {
+      launched.push_str(&format!(" vpn_worker={id}"));
+    }
+    if let Some(id) = xray_worker_id.as_deref() {
+      launched.push_str(&format!(" xray_worker={id}"));
+    }
+    launched.push_str(&format!(" cdp_port={port}"));
+    if headless {
+      launched.push_str(" headless=true");
+    }
+    if kind == crate::wayfern_manager::LaunchKind::Automation {
+      launched.push_str(" kind=automation");
+    }
+    if stub {
+      launched.push_str(" stub=true");
+    }
+    if !extension_paths.is_empty() {
+      launched.push_str(&format!(" extensions={}", extension_paths.len()));
+    }
+    log::info!(
+      "{launched} elapsed_ms={}",
+      launch_started.elapsed().as_millis()
+    );
+
+    let mut updated_profile = profile.clone();
+    if updated_profile.version != resolved.version {
+      // Chrome updates itself on its own schedule; record what actually ran.
+      updated_profile.version = resolved.version.clone();
+    }
+    updated_profile.process_id = Some(process_id);
+    updated_profile.last_launch = Some(SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs());
+    crate::profile::activity::launched(&profile_id_str);
+
+    self.save_process_info(&updated_profile)?;
+    BROWSER_STARTED.notify_one();
+    let _ = crate::tag_manager::TAG_MANAGER.lock().map(|tm| {
+      let _ = tm.rebuild_from_profiles(&self.profile_manager.list_profiles().unwrap_or_default());
+    });
+
+    if let Err(e) = events::emit_empty("profiles-changed") {
+      log::warn!("Event emit failed event=profiles-changed err=\"{e}\"");
+    }
+    if let Err(e) = events::emit("profile-updated", &updated_profile) {
+      log::warn!("Event emit failed event=profile-updated err=\"{e}\"");
+    }
+    #[derive(Serialize)]
+    struct RunningChangedPayload {
+      id: String,
+      is_running: bool,
+    }
+    let payload = RunningChangedPayload {
+      id: updated_profile.id.to_string(),
+      is_running: true,
+    };
+    if let Err(e) = events::emit("profile-running-changed", &payload) {
+      log::warn!("Event emit failed event=profile-running-changed err=\"{e}\"");
+    }
+
+    Ok(updated_profile)
   }
 
   pub async fn open_url_in_existing_browser(
@@ -1055,6 +1427,16 @@ impl BrowserRunner {
     url: &str,
     _internal_proxy_settings: Option<&ProxySettings>,
   ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    if profile.browser == "chrome" {
+      let Some(port) = crate::local_chrome::cdp_port_for_profile(profile) else {
+        return Err("Chrome browser is not running".into());
+      };
+      crate::local_chrome::open_url_in_tab(port, url)
+        .await
+        .map_err(|e| -> Box<dyn std::error::Error + Send + Sync> { e.into() })?;
+      return Ok(());
+    }
+
     // Handle Wayfern profiles using WayfernManager
     if profile.browser == "wayfern" {
       let profiles_dir = self.profile_manager.get_profiles_dir();
@@ -1532,73 +1914,65 @@ impl BrowserRunner {
         }
       }
 
-      // Emit profile update event to frontend
-      if let Err(e) = events::emit("profile-updated", &updated_profile) {
-        log::warn!("Event emit failed event=profile-updated err=\"{e}\"");
+      self
+        .finish_browser_stop(&app_handle, profile, &updated_profile)
+        .await;
+
+      return Ok(());
+    }
+
+    if profile.browser == "chrome" {
+      let profile_id_str = profile.id.to_string();
+
+      // Stop the routing workers first, as for Wayfern.
+      if let Err(e) = PROXY_MANAGER
+        .stop_proxy_by_profile_id(app_handle.clone(), &profile_id_str)
+        .await
+      {
+        log::warn!("Proxy worker stop failed profile={profile_id_str} err=\"{e}\"");
+      }
+      if let Err(error) =
+        crate::xray_worker_runner::stop_xray_worker_by_profile_id(&profile_id_str).await
+      {
+        log::warn!("Xray worker stop failed profile={profile_id_str} err=\"{error}\"");
       }
 
-      // Emit minimal running changed event
-      #[derive(Serialize)]
-      struct RunningChangedPayload {
-        id: String,
-        is_running: bool,
-      }
-      let payload = RunningChangedPayload {
-        id: updated_profile.id.to_string(),
-        is_running: false,
-      };
-
-      if let Err(e) = events::emit("profile-running-changed", &payload) {
-        log::warn!("Event emit failed event=profile-running-changed err=\"{e}\"");
-      }
-
-      if profile.password_protected {
-        // Await the re-encryption so the queued sync (released later by
-        // `mark_profile_stopped` in `kill_browser`) sees fresh ciphertext on
-        // disk instead of the previous snapshot.
-        crate::profile::password::complete_after_quit_and_wait(profile).await;
-      } else if profile.ephemeral {
-        let id = profile.id.to_string();
-        crate::ephemeral_dirs::remove_ephemeral_dir(&id);
-        // The per-domain traffic tracker writes to the cache dir on real disk
-        // regardless of where the profile itself lives, so an "in memory only"
-        // session still left a full record of everywhere it connected.
-        crate::traffic_stats::delete_traffic_stats(&id);
-      } else if profile.clear_on_close {
-        // Awaited for the same reason as re-encryption above: a queued sync
-        // must see the cleared dir, not the pre-clear snapshot.
-        crate::profile::clear_on_close::clear_profile_browsing_data(profile).await;
-      }
-
-      // The browser held these open for the life of the process; nothing reads
-      // them once it has exited, and they are plaintext extension code sitting
-      // on real disk even for an ephemeral profile.
-      crate::extension_manager::ExtensionManager::cleanup_unpacked_for_profile(
-        &profile.id.to_string(),
-      );
-      crate::agent_uploads::remove_for_profile(&profile.id.to_string());
-      crate::network_capture::stop(&profile.id.to_string());
-
-      // A temporary profile exists for one automation run, so the run ending
-      // is what ends it. Destroyed rather than trashed: nothing here is worth
-      // restoring, and a trash full of automation leftovers is its own bug.
-      if profile.temporary {
-        match self
-          .profile_manager
-          .delete_profile_permanently(&app_handle, &profile.id.to_string())
-        {
-          Ok(()) => log::info!("Deleted temporary profile profile={}", profile.id),
-          Err(e) => log::warn!(
-            "Temporary profile delete failed profile={} err=\"{e}\"",
-            profile.id
-          ),
+      let stopped = match crate::local_chrome::find_running_for_profile(profile) {
+        Some(instance) => crate::local_chrome::stop_instance(&instance).await,
+        None => {
+          log::debug!("No running Chrome to stop profile={}", profile.id);
+          true
         }
+      };
+      crate::local_chrome::unregister_instance(&profile_id_str);
+      if !stopped {
+        log::warn!(
+          "Browser stop failed, process still alive profile={} pid={:?}",
+          profile.id,
+          profile.process_id
+        );
+        return Err(
+          format!(
+            "Failed to stop Chrome process for profile {} - process may still be running",
+            profile.name
+          )
+          .into(),
+        );
       }
 
-      // Consolidate browser versions after stopping a browser
-      let _ = self
-        .downloaded_browsers_registry
-        .consolidate_browser_versions(&app_handle);
+      let mut updated_profile = profile.clone();
+      updated_profile.process_id = None;
+      self
+        .save_process_info(&updated_profile)
+        .map_err(|e| format!("Failed to update profile: {e}"))?;
+      crate::profile::activity::stopped(&profile_id_str);
+      if let Some(pid) = profile.process_id {
+        PROXY_MANAGER.stop_worker_of_exited_browser(pid).await;
+      }
+
+      self
+        .finish_browser_stop(&app_handle, profile, &updated_profile)
+        .await;
 
       return Ok(());
     }
@@ -1610,6 +1984,84 @@ impl BrowserRunner {
       )
       .into(),
     )
+  }
+
+  /// What every engine does once its browser process has exited: tell the
+  /// frontend, finish the profile's secrecy/cleanup promises, and drop what
+  /// only the live browser held open.
+  async fn finish_browser_stop(
+    &self,
+    app_handle: &tauri::AppHandle,
+    profile: &BrowserProfile,
+    updated_profile: &BrowserProfile,
+  ) {
+    if let Err(e) = events::emit("profile-updated", updated_profile) {
+      log::warn!("Event emit failed event=profile-updated err=\"{e}\"");
+    }
+
+    #[derive(Serialize)]
+    struct RunningChangedPayload {
+      id: String,
+      is_running: bool,
+    }
+    let payload = RunningChangedPayload {
+      id: updated_profile.id.to_string(),
+      is_running: false,
+    };
+    if let Err(e) = events::emit("profile-running-changed", &payload) {
+      log::warn!("Event emit failed event=profile-running-changed err=\"{e}\"");
+    }
+
+    if profile.password_protected {
+      // Await the re-encryption so the queued sync (released later by
+      // `mark_profile_stopped` in `kill_browser`) sees fresh ciphertext on
+      // disk instead of the previous snapshot.
+      crate::profile::password::complete_after_quit_and_wait(profile).await;
+    } else if profile.ephemeral {
+      let id = profile.id.to_string();
+      crate::ephemeral_dirs::remove_ephemeral_dir(&id);
+      // The per-domain traffic tracker writes to the cache dir on real disk
+      // regardless of where the profile itself lives, so an "in memory only"
+      // session still left a full record of everywhere it connected.
+      crate::traffic_stats::delete_traffic_stats(&id);
+    } else if profile.clear_on_close {
+      // Awaited for the same reason as re-encryption above: a queued sync
+      // must see the cleared dir, not the pre-clear snapshot.
+      crate::profile::clear_on_close::clear_profile_browsing_data(profile).await;
+    }
+
+    // The browser held these open for the life of the process; nothing reads
+    // them once it has exited, and they are plaintext extension code sitting
+    // on real disk even for an ephemeral profile.
+    crate::extension_manager::ExtensionManager::cleanup_unpacked_for_profile(
+      &profile.id.to_string(),
+    );
+    crate::agent_uploads::remove_for_profile(&profile.id.to_string());
+    crate::network_capture::stop(&profile.id.to_string());
+
+    // A temporary profile exists for one automation run, so the run ending
+    // is what ends it. Destroyed rather than trashed: nothing here is worth
+    // restoring, and a trash full of automation leftovers is its own bug.
+    if profile.temporary {
+      match self
+        .profile_manager
+        .delete_profile_permanently(app_handle, &profile.id.to_string())
+      {
+        Ok(()) => log::info!("Deleted temporary profile profile={}", profile.id),
+        Err(e) => log::warn!(
+          "Temporary profile delete failed profile={} err=\"{e}\"",
+          profile.id
+        ),
+      }
+    }
+
+    // Only Wayfern versions are downloaded and consolidated; Chrome follows
+    // the browser installed on this computer.
+    if profile.browser == "wayfern" {
+      let _ = self
+        .downloaded_browsers_registry
+        .consolidate_browser_versions(app_handle);
+    }
   }
 
   pub async fn open_url_with_profile(
@@ -1787,7 +2239,8 @@ async fn unwind_launch(profile: &BrowserProfile, acquired_team_lock: bool) {
 /// Whether a live browser process is recorded for this profile right now.
 /// Re-read from disk: the caller's copy predates the launch attempt.
 pub(crate) fn browser_is_running_for(profile_id: &str) -> bool {
-  BrowserRunner::instance()
+  let runner = BrowserRunner::instance();
+  let Some(profile) = runner
     .profile_manager
     .list_profiles()
     .ok()
@@ -1795,12 +2248,16 @@ pub(crate) fn browser_is_running_for(profile_id: &str) -> bool {
       profiles
         .into_iter()
         .find(|p| p.id.to_string() == profile_id)
-        .map(|p| {
-          p.process_id
-            .is_some_and(crate::proxy_storage::is_process_running)
-        })
     })
-    .unwrap_or(false)
+  else {
+    return false;
+  };
+  if profile.browser == "chrome" {
+    return crate::local_chrome::find_running_for_profile(&profile).is_some();
+  }
+  profile
+    .process_id
+    .is_some_and(crate::proxy_storage::is_process_running)
 }
 
 pub async fn launch_browser_profile_impl(

@@ -634,7 +634,7 @@ async fn attach(
   // A community install runs the loop here: the link is the local runtime,
   // not a socket to an engine, and nothing is configured in the cloud.
   if crate::local_agent::selected().await {
-    if profile.browser != "wayfern" {
+    if !crate::engines::supports(&profile.browser, crate::engines::Feature::Cdp) {
       return Err(crate::backend_error("LOCAL_AGENT_BROWSER_UNAVAILABLE"));
     }
     crate::local_agent::ensure_ready()?;
@@ -727,7 +727,7 @@ async fn start_task(batch_id: String, index: usize, profile_id: String, order: O
   // The engine's task, or none when the task ended before the engine had it.
   let outcome: Result<Option<String>, String> = async {
     let profile = load_profile(&profile_id)?;
-    if profile.browser != "wayfern" {
+    if !crate::engines::supports(&profile.browser, crate::engines::Feature::Cdp) {
       return Err(unsupported_browser().await);
     }
     let in_a_run = store().busy(&profile_id, Some((&batch_id, index)));
