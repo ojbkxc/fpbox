@@ -7,6 +7,7 @@
 
 - official cloud is behind a Cargo feature, off by default: community builds no longer compile the Donut cloud client path (`cloud_auth.rs`, cloud routines, official encrypted chat sync, the official cloud relay/sync branches); every call that would reach the cloud answers `OFFICIAL_CLOUD_DISABLED` while the command, REST and MCP surface and the frontend contract stay the same. Build with `--features official-cloud` to restore it (the e2e app enables it on purpose); see `docs/FORK.md` §7.0
 - tips and interface sounds are off on a fresh install until each is turned on (the tips and sound-settings defaults are `false`)
+- on a verified Windows host, Wayfern font packs are slimmed to the Windows pack automatically (at startup and when the font pack screen opens, and after a download), so the bundled install keeps only the packs it can use; a setting `wayfern_auto_slim` (on by default) turns it off and leaves every pack in place. Unverified builds, hosts or OS usage, a running Wayfern, and a missing required pack are never slimmed; the full packs come back with the existing restore
 
 ## v0.38.2 (2026-12-21)
 

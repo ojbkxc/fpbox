@@ -1152,6 +1152,10 @@ impl Downloader {
         if let Err(e) = registry.cleanup_unused_binaries() {
           log::warn!("Unused browser cleanup after install failed err=\"{e}\"");
         }
+
+        // A freshly downloaded Wayfern is a full pack set; slim it now that
+        // the profiles were moved, the same way a startup auto slim would.
+        crate::font_packs::auto_slim_wayfern_font_packs();
       });
     }
 

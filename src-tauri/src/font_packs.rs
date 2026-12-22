@@ -15,6 +15,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
+use std::sync::{LazyLock, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 /// The Wayfern build whose font pack mapping was verified by experiment.
@@ -80,6 +81,34 @@ pub struct ProfilePackUse {
   pub id: String,
   pub os: String,
   pub running: bool,
+}
+
+/// The host OS, the profiles and the install the automatic slim judges. The
+/// desktop path fills this from settings and the running app; tests build it
+/// directly.
+pub struct AutoSlimInput<'a> {
+  pub enabled: bool,
+  pub host_os: &'a str,
+  pub profiles: &'a [ProfilePackUse],
+  pub latest: Option<(&'a str, &'a Path)>,
+}
+
+/// What the desktop would decide with `input`, without reading settings or
+/// the real app state. Same reasons as [`auto_slim_wayfern_font_packs`].
+pub fn auto_slim_decision(input: &AutoSlimInput) -> AutoSlim {
+  if !input.enabled {
+    return AutoSlim::Disabled;
+  }
+  if input.host_os != "windows" {
+    return AutoSlim::NotWindows;
+  }
+  if input.profiles.iter().any(|profile| profile.running) {
+    return AutoSlim::Blocked("wayfern_running".to_string());
+  }
+  match input.latest {
+    Some((version, fonts_dir)) => auto_slim_one(version, fonts_dir, input.host_os, input.profiles),
+    None => AutoSlim::AlreadySlim,
+  }
 }
 
 fn now_secs() -> u64 {
@@ -567,6 +596,156 @@ fn backend_error_with_params(code: &str, params: serde_json::Value) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Automatic slim: keep only the host OS's verified pack on a Windows host
+// once the install can serve it, unless the user turned it off. Runs at the
+// safe points (startup, the font pack screen, after a download); never while
+// Wayfern is running, never on an unverified build, host or OS in use, and
+// never when a required pack is missing.
+// ---------------------------------------------------------------------------
+
+/// Serializes the auto slim against a launch's pre-start check so a slim never
+/// removes a pack between that check and the browser start. Also held by the
+/// font pack tests, so a slim in flight never deletes packs they are reading.
+pub(crate) static PACKS_GATE: Mutex<()> = Mutex::new(());
+/// Latched once this desktop chose not to auto slim (off switch or not
+/// Windows), so the font pack screen does not recompute it every time.
+static SKIPPED: LazyLock<Mutex<bool>> = LazyLock::new(|| Mutex::new(false));
+
+/// Take the packs gate from a synchronous caller.
+pub(crate) fn hold_packs_gate() -> std::sync::MutexGuard<'static, ()> {
+  PACKS_GATE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The outcome of one automatic slim, for the log and the tests.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AutoSlim {
+  /// Auto slim is turned off in settings.
+  Disabled,
+  /// Auto slim only runs on a Windows host.
+  NotWindows,
+  /// A required pack was already missing: nothing is removed.
+  RequiredPackMissing,
+  /// Wayfern is installed but runs a build whose font mapping was not verified.
+  VersionUnverified,
+  /// The slim was refused for another reason (e.g. an OS in use without a mapping).
+  Blocked(String),
+  /// The install was already slim, or never had packs to remove.
+  AlreadySlim,
+  /// Packs were removed.
+  Slimmed { freed: u64 },
+}
+
+impl AutoSlim {
+  fn is_terminal(&self) -> bool {
+    matches!(self, AutoSlim::Disabled | AutoSlim::NotWindows)
+  }
+}
+fn auto_slim_enabled() -> bool {
+  match crate::settings_manager::SettingsManager::instance().load_settings() {
+    Ok(settings) => settings.wayfern_auto_slim,
+    Err(e) => {
+      log::warn!("Reading settings for the font pack auto slim failed err=\"{e}\"");
+      true
+    }
+  }
+}
+
+/// Decide what the auto slim would do for one version's install, and do it
+/// when it may. Does not read settings or touch [`SKIPPED`], so the tests can
+/// drive each reason with plain directories.
+fn auto_slim_one(
+  version: &str,
+  fonts_dir: &Path,
+  host_os: &str,
+  profiles: &[ProfilePackUse],
+) -> AutoSlim {
+  let status = build_status(version, fonts_dir, fonts_dir.is_dir(), host_os, profiles);
+  if !status.installed {
+    return AutoSlim::AlreadySlim;
+  }
+  if status.mode == "slim" {
+    return AutoSlim::AlreadySlim;
+  }
+  // Let `slim_in` judge it, so the reported reason matches the one the manual
+  // slim would give (required pack missing, unverified build, an OS in use).
+  match slim_in(version, fonts_dir, host_os, profiles) {
+    Ok(outcome) if outcome.freed == 0 => AutoSlim::AlreadySlim,
+    Ok(outcome) => AutoSlim::Slimmed {
+      freed: outcome.freed,
+    },
+    // A blocked reason that is a "never remove" case reads as such; anything
+    // else is reported with its reason and changes nothing.
+    Err(e) => match blocked_reason(&e).as_deref() {
+      Some("required_pack_missing") => AutoSlim::RequiredPackMissing,
+      Some("version_unverified") => AutoSlim::VersionUnverified,
+      Some(reason) => AutoSlim::Blocked(reason.to_string()),
+      None => AutoSlim::Blocked("unknown".to_string()),
+    },
+  }
+}
+
+/// The `reason` a `WAYFERN_FONT_PACKS_SLIM_BLOCKED` error carries, if it is one.
+fn blocked_reason(error: &str) -> Option<String> {
+  let value: serde_json::Value = serde_json::from_str(error).ok()?;
+  if value.get("code")?.as_str()? != "WAYFERN_FONT_PACKS_SLIM_BLOCKED" {
+    return None;
+  }
+  value
+    .get("params")?
+    .get("reason")?
+    .as_str()
+    .map(str::to_string)
+}
+
+/// The decision the desktop app takes at its safe points. Reads the settings
+/// switch, the host OS and the real profiles, then the same rules as
+/// [`auto_slim_decision`]. Off or a non-Windows host latches, so the font pack
+/// screen does not read the settings again on every open.
+pub fn auto_slim_wayfern_font_packs() -> AutoSlim {
+  let _gate = hold_packs_gate();
+  if SKIPPED.lock().map(|skipped| *skipped).unwrap_or(false) {
+    return AutoSlim::Disabled;
+  }
+  let enabled = auto_slim_enabled();
+  let host_os = crate::profile::types::get_host_os();
+  let profiles = current_profiles();
+  let latest = latest_installed_wayfern();
+  let fonts_dir = latest.as_deref().map(fonts_dir_for_version);
+  let input = AutoSlimInput {
+    enabled,
+    host_os: &host_os,
+    profiles: &profiles,
+    latest: latest.as_deref().zip(fonts_dir.as_deref()),
+  };
+  let result = auto_slim_decision(&input);
+  if result.is_terminal() {
+    if let Ok(mut skipped) = SKIPPED.lock() {
+      *skipped = true;
+    }
+  }
+  match &result {
+    AutoSlim::Slimmed { freed } => {
+      let version = latest.as_deref().unwrap_or("");
+      log::info!("Wayfern font packs auto-slimmed version={version} reclaimed_bytes={freed}")
+    }
+    AutoSlim::Blocked(reason) => {
+      log::info!("Wayfern font packs auto slim kept the packs reason={reason}")
+    }
+    _ => {}
+  }
+  result
+}
+
+/// Startup hook. Runs once from the app setup: a single decision, off the
+/// launch path. A non-Windows host or a saved "off" latches the skip, so later
+/// checks (the font pack screen) cost nothing.
+pub fn start_auto_slim() {
+  tauri::async_runtime::spawn_blocking(|| {
+    auto_slim_wayfern_font_packs();
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Tauri command plumbing (thin wrappers over the tested functions above).
 // ---------------------------------------------------------------------------
 
@@ -675,6 +854,7 @@ fn status_now() -> WayfernFontPacksStatus {
 #[tauri::command]
 pub fn get_wayfern_font_packs(force: Option<bool>) -> WayfernFontPacksStatus {
   let _ = force;
+  auto_slim_wayfern_font_packs();
   status_now()
 }
 
@@ -1101,5 +1281,184 @@ mod tests {
     // The verified Windows mapping still demands win11; a directory holding
     // only a stub file has no usable Windows font pack.
     assert!(ensure_packs_for_os(VERIFIED_WAYFERN_VERSION, "windows", &exe, None).is_err());
+  }
+
+  // --- automatic slim ------------------------------------------------------
+
+  fn status_of(dir: &Path) -> WayfernFontPacksStatus {
+    build_status(VERIFIED_WAYFERN_VERSION, dir, true, "windows", &[])
+  }
+
+  fn packs_on_disk(dir: &Path) -> Vec<String> {
+    pack_dirs(dir).into_iter().map(|(name, _)| name).collect()
+  }
+
+  /// A full install (win11 + others) and the input to auto slim it.
+  fn full_install() -> (TempDir, Vec<ProfilePackUse>) {
+    let tmp = TempDir::new().unwrap();
+    seed_packs(
+      tmp.path(),
+      &[("win11", 1000), ("macos", 2000), ("ubuntu", 500)],
+    );
+    (tmp, profiles(&["windows"]))
+  }
+
+  #[test]
+  fn a_verified_windows_install_is_slimmed_automatically() {
+    let (tmp, list) = full_install();
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, tmp.path())),
+    };
+    assert_eq!(
+      auto_slim_decision(&input),
+      AutoSlim::Slimmed { freed: 2500 }
+    );
+    assert_eq!(packs_on_disk(tmp.path()), vec!["win11".to_string()]);
+    assert_eq!(status_of(tmp.path()).mode, "slim");
+  }
+
+  #[test]
+  fn turning_auto_slim_off_removes_nothing() {
+    let (tmp, list) = full_install();
+    let input = AutoSlimInput {
+      enabled: false,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, tmp.path())),
+    };
+    assert_eq!(auto_slim_decision(&input), AutoSlim::Disabled);
+    assert_eq!(
+      packs_on_disk(tmp.path()),
+      vec![
+        "macos".to_string(),
+        "ubuntu".to_string(),
+        "win11".to_string()
+      ]
+    );
+  }
+
+  #[test]
+  fn a_non_windows_host_removes_nothing() {
+    let (tmp, list) = full_install();
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "linux",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, tmp.path())),
+    };
+    assert_eq!(auto_slim_decision(&input), AutoSlim::NotWindows);
+    assert!(tmp.path().join("macos").is_dir() && tmp.path().join("ubuntu").is_dir());
+  }
+
+  #[test]
+  fn running_wayfern_blocks_the_automatic_slim() {
+    let (tmp, mut list) = full_install();
+    list[0].running = true;
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, tmp.path())),
+    };
+    assert_eq!(
+      auto_slim_decision(&input),
+      AutoSlim::Blocked("wayfern_running".to_string())
+    );
+    assert!(tmp.path().join("macos").is_dir(), "nothing is deleted");
+  }
+
+  #[test]
+  fn an_unverified_os_in_use_blocks_the_automatic_slim() {
+    let (tmp, _) = full_install();
+    let list = profiles(&["macos"]);
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, tmp.path())),
+    };
+    assert_eq!(
+      auto_slim_decision(&input),
+      AutoSlim::Blocked("unverified_os_in_use".to_string())
+    );
+    assert!(
+      tmp.path().join("macos").is_dir(),
+      "the pack stays for its profile"
+    );
+  }
+
+  #[test]
+  fn an_unverified_build_is_never_slimmed() {
+    let (tmp, list) = full_install();
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some(("159.0.0.0", tmp.path())),
+    };
+    assert_eq!(auto_slim_decision(&input), AutoSlim::VersionUnverified);
+    assert!(tmp.path().join("macos").is_dir());
+  }
+
+  #[test]
+  fn a_missing_required_pack_removes_nothing() {
+    let tmp = TempDir::new().unwrap();
+    // win11 (the Windows pack) is gone: a slim would delete the rest and leave
+    // the install with no Windows font at all.
+    seed_packs(tmp.path(), &[("macos", 2000), ("ubuntu", 500)]);
+    let list = profiles(&["windows"]);
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, tmp.path())),
+    };
+    assert_eq!(auto_slim_decision(&input), AutoSlim::RequiredPackMissing);
+    assert!(tmp.path().join("macos").is_dir() && tmp.path().join("ubuntu").is_dir());
+  }
+
+  #[test]
+  fn an_already_slim_install_is_left_alone() {
+    let tmp = TempDir::new().unwrap();
+    seed_packs(tmp.path(), &[("win11", 1000)]);
+    let list = profiles(&["windows"]);
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, tmp.path())),
+    };
+    assert_eq!(auto_slim_decision(&input), AutoSlim::AlreadySlim);
+    assert!(tmp.path().join("win11").is_dir());
+
+    // Running it again on the slimmed install is a harmless no-op.
+    let full = TempDir::new().unwrap();
+    seed_packs(full.path(), &[("win11", 10), ("macos", 20)]);
+    let slim_input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: Some((VERIFIED_WAYFERN_VERSION, full.path())),
+    };
+    assert_eq!(
+      auto_slim_decision(&slim_input),
+      AutoSlim::Slimmed { freed: 20 }
+    );
+    assert_eq!(auto_slim_decision(&slim_input), AutoSlim::AlreadySlim);
+  }
+
+  #[test]
+  fn no_installed_wayfern_does_nothing() {
+    let list = profiles(&["windows"]);
+    let input = AutoSlimInput {
+      enabled: true,
+      host_os: "windows",
+      profiles: &list,
+      latest: None,
+    };
+    assert_eq!(auto_slim_decision(&input), AutoSlim::AlreadySlim);
   }
 }

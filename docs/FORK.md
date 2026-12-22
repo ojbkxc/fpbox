@@ -146,3 +146,11 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 - 保持关闭（只能由上游/官方云提供或官方 token 校验）：官方跨 OS 指纹（Wayfern 引擎 `planRequired` 校验）、官方云租用主机、官方云代理、官方云备份与官方云账户功能等。完整门控清单见 [`entitlement-gates.md`](entitlement-gates.md)（其中部分"只能官方云"项已在 W3–W6 落地本地/自托管替代，以代码与 `W*-VERIFICATION.md` 为准）。
 - 回退：把 `community_mode` 置 `false` 并重启即恢复上游门控，无需改代码。
 - 启动后台请求审计（W7）：社区模式下应用更新不再访问 `api.donutbrowser.com/api/app-releases` 或上游 GitHub 仓库；Wayfern 版本清单（`donutbrowser.com/wayfern.json`）与下载（`download.wayfern.com`）、GeoIP（GitHub `P3TERX/GeoLite.mmdb`）、DNS 屏蔽列表（`raw.githubusercontent.com/hagezi/...`）与 Chrome 扩展更新（Chrome Web Store）属功能依赖或在用户使用/定时任务时访问，保留并在根目录 `README.md` 已知限制中列明。
+
+### 7.2 Wayfern 字体包默认精简（自动 slim）
+
+在**已验证的 Windows 宿主**上（Wayfern `158.0.8127.39`，`windows -> win11` 映射已实测字体度量与 canvas 哈希一致），应用会在安全触发点把 `wayfern_fonts/` 精简为只保留 Windows 包：启动后一次、打开字体包设置页时、以及 Wayfern 内核下载完成后。省下下载内 3.4GB 左右字体包中的多 OS 部分。
+
+- 只在全部条件满足时才删：宿主 Windows、绑定版本已验证、Wayfern 未运行、所有 profile 指纹 OS 为 windows/未设、所需包存在；任一不满足则记录 `blocked reason`（`wayfern_running` / `version_unverified` / `host_unverified` / `unverified_os_in_use` / `required_pack_missing`）并**不删任何包**。
+- 设置开关 `wayfern_auto_slim`（默认 `true`，`app_settings.json`）关掉后完全不自动精简，所有包保留。
+- 幂等：已 slim 的安装再次检查是空操作；不会动 Wayfern 运行时；不会自动删新下载内核。恢复仍用手动的 "restore"（重下完整包）。缺包时按 `WAYFERN_FONT_PACK_MISSING` 在创建/编辑/启动处拒绝，前端给恢复指引。

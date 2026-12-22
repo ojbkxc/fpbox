@@ -543,6 +543,11 @@ pub struct AppSettings {
   /// Written only by `set_interface_zoom`.
   #[serde(default = "default_interface_zoom")]
   pub interface_zoom: u16,
+  /// On a Windows host whose Wayfern build and profiles were verified, keep
+  /// only the Windows font pack automatically and re-download the rest on
+  /// demand. On by default; turning it off leaves every pack in place.
+  #[serde(default = "default_wayfern_auto_slim")]
+  pub wayfern_auto_slim: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone, Default)]
@@ -689,6 +694,11 @@ fn default_ui_sounds() -> bool {
   false
 }
 
+/// Automatic font pack slimming is on until the user turns it off.
+fn default_wayfern_auto_slim() -> bool {
+  true
+}
+
 pub const DEFAULT_UI_SOUND_VOLUME: u8 = 60;
 pub const MAX_UI_SOUND_VOLUME: u8 = 100;
 pub const DEFAULT_UI_SOUND_PACK: &str = "soft";
@@ -770,6 +780,7 @@ impl Default for AppSettings {
       launch_at_login: false,
       reopen_running_profiles: false,
       interface_zoom: DEFAULT_INTERFACE_ZOOM,
+      wayfern_auto_slim: true,
     }
   }
 }
@@ -2587,6 +2598,7 @@ mod tests {
       launch_at_login: false,
       reopen_running_profiles: false,
       interface_zoom: DEFAULT_INTERFACE_ZOOM,
+      wayfern_auto_slim: true,
     };
 
     let save_result = manager.save_settings(&test_settings);

@@ -70,6 +70,8 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 
 **官方云路径默认不编译**：默认构建（无 `official-cloud` Cargo feature）不包含 Donut 官方云客户端路径（官方账户登录、云端 routine、官方加密聊天同步、官方云中继/同步分支），相关调用在运行期返回 `OFFICIAL_CLOUD_DISABLED`，命令与前端契约不变。需要官方云客户端时加 `--features official-cloud`（如 `pnpm tauri build --features official-cloud`）。详见 [`docs/FORK.md`](docs/FORK.md) §7.0。
 
+**字体包默认精简**：在已验证的 Windows 宿主上，Wayfern 字体包会自动简化为只保留 Windows 包（安装包内约 3.4GB 的多 OS 字体多为冗余），设置里的 `wayfern_auto_slim`（默认开）可关闭；不满足安全条件或未验证时一律不删。详见 [`docs/FORK.md`](docs/FORK.md) §7.2。
+
 ## 已知限制与外部网络依赖
 
 - **Wayfern 引擎**：版本清单 `https://donutbrowser.com/wayfern.json` 与浏览器下载 `https://download.wayfern.com/` 仍来自上游，是下载/更新 Wayfern 的功能必需依赖（已安装的 Wayfern 可离线启动）；社区模式未镜像该清单。Wayfern 的官方跨 OS 指纹仍受官方 token 限制。

@@ -3595,6 +3595,9 @@ pub fn run_with_builder(
       // The local agent keeps a cached health answer for its model endpoint,
       // so the capability snapshot never performs a network call itself.
       local_agent::init(app.handle());
+      // On a verified Windows install keep only the Windows font pack unless
+      // the user turned it off; at startup, off the launch path.
+      font_packs::start_auto_slim();
       // Launches wait briefly for the first look at remote work done while
       // the app was shut; the session stream's connect ends that wait.
       remote_handoff::begin_startup_check();
