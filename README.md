@@ -68,6 +68,8 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 
 `donut-sync/` 与 `services/*` 各自有独立 `Cargo.toml`；本机测试 `donut-sync` 时，集成测试需要 `127.0.0.1:8987` 的 rclone S3 服务；Windows 本地须加 `--vfs-cache-mode off`（见 `donut-sync/README.md`）。
 
+**官方云路径默认不编译**：默认构建（无 `official-cloud` Cargo feature）不包含 Donut 官方云客户端路径（官方账户登录、云端 routine、官方加密聊天同步、官方云中继/同步分支），相关调用在运行期返回 `OFFICIAL_CLOUD_DISABLED`，命令与前端契约不变。需要官方云客户端时加 `--features official-cloud`（如 `pnpm tauri build --features official-cloud`）。详见 [`docs/FORK.md`](docs/FORK.md) §7.0。
+
 ## 已知限制与外部网络依赖
 
 - **Wayfern 引擎**：版本清单 `https://donutbrowser.com/wayfern.json` 与浏览器下载 `https://download.wayfern.com/` 仍来自上游，是下载/更新 Wayfern 的功能必需依赖（已安装的 Wayfern 可离线启动）；社区模式未镜像该清单。Wayfern 的官方跨 OS 指纹仍受官方 token 限制。

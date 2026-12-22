@@ -1129,6 +1129,7 @@ pub(super) fn waiting() -> Vec<(String, String, String, Turn)> {
 }
 
 /// Each chat's id, last change and whether a turn runs.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub(super) fn stamps() -> Vec<(String, u64, bool)> {
   chats()
     .chats
@@ -1137,11 +1138,13 @@ pub(super) fn stamps() -> Vec<(String, u64, bool)> {
     .collect()
 }
 
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub(super) fn snapshot(chat_id: &str) -> Option<Chat> {
   chats().chats.get(chat_id).cloned()
 }
 
 /// A copy from another device, put in place of this one when `take` says so.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub(super) fn put_remote(remote: Chat, take: impl FnOnce(Option<&Chat>, &Chat) -> bool) {
   let mut store = chats();
   if !take(store.chats.get(&remote.id), &remote) {

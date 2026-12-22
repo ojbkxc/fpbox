@@ -4,25 +4,33 @@
 //! While a routine has a webhook, whose fires come at no set time, this
 //! desktop also claims every `HOOK_POLL`.
 
-use super::cloud::{self, Routine};
+#[cfg(feature = "official-cloud")]
+use super::cloud;
+use super::cloud::Routine;
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 
 /// The longest wait before the routines are read again, for edits made on
 /// another device.
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 const REREAD_EVERY: Duration = Duration::from_secs(10 * 60);
 /// A list this fresh is used as it is.
+#[cfg(feature = "official-cloud")]
 const FRESH_FOR: Duration = Duration::from_secs(60);
 /// Claim this long after a fire is due, for a clock a little behind the cloud's.
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 const CLAIM_DELAY: Duration = Duration::from_secs(2);
 /// The wait after a claim, while the cloud moves the routine's next fire.
+#[cfg(feature = "official-cloud")]
 const AFTER_CLAIM: Duration = Duration::from_secs(15);
 /// How often a desktop claims while a routine has a webhook.
+#[cfg(feature = "official-cloud")]
 const HOOK_POLL: Duration = Duration::from_secs(30);
 
 static WAKE: LazyLock<Notify> = LazyLock::new(Notify::new);
 static KNOWN: Mutex<Option<(Instant, Vec<Routine>)>> = Mutex::new(None);
+#[cfg(feature = "official-cloud")]
 static CLAIMS: crate::log_streak::Streak =
   crate::log_streak::Streak::new(module_path!(), "Agent routine claim");
 
@@ -43,6 +51,7 @@ pub fn changed() {
 }
 
 /// The earliest next fire of the enabled, scheduled routines, in unix seconds.
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 pub fn earliest_fire(routines: &[Routine]) -> Option<i64> {
   routines
     .iter()
@@ -54,6 +63,7 @@ pub fn earliest_fire(routines: &[Routine]) -> Option<i64> {
 }
 
 /// How long to wait for a fire at `at`, from `now` (unix seconds).
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 pub fn wait_for(at: Option<i64>, now: i64) -> Duration {
   match at {
     Some(at) if at > now => {
@@ -65,6 +75,9 @@ pub fn wait_for(at: Option<i64>, now: i64) -> Duration {
 }
 
 pub fn start() {
+  // With `official-cloud` off the cloud routine loop is compiled out: local
+  // routines are scheduled by `local_agent::scheduler`.
+  #[cfg(feature = "official-cloud")]
   tauri::async_runtime::spawn(async {
     loop {
       let wait = step().await;
@@ -76,6 +89,7 @@ pub fn start() {
   });
 }
 
+#[cfg(feature = "official-cloud")]
 async fn routines() -> Result<Vec<Routine>, String> {
   let fresh = KNOWN
     .lock()
@@ -93,6 +107,7 @@ async fn routines() -> Result<Vec<Routine>, String> {
 }
 
 /// Whether an enabled routine has a webhook.
+#[cfg(feature = "official-cloud")]
 pub fn hooked(routines: &[Routine]) -> bool {
   routines
     .iter()
@@ -100,6 +115,7 @@ pub fn hooked(routines: &[Routine]) -> bool {
 }
 
 /// One pass: claim what is due, and say how long to sleep.
+#[cfg(feature = "official-cloud")]
 async fn step() -> Duration {
   // A local install's routines live in the local store and fire from the
   // local scheduler (`local_agent::scheduler`); this cloud loop stays idle

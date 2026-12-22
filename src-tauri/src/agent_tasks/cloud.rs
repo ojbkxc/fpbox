@@ -9,7 +9,9 @@ use crate::cloud_errors::{BackendFailure, FailureCodes};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
+#[cfg(any(test, feature = "official-cloud"))]
+use std::sync::atomic::Ordering;
 
 const AGENT_CODES: FailureCodes = FailureCodes {
   bad_request: "AGENT_ROUTINE_INVALID",
@@ -205,6 +207,7 @@ pub struct Fire {
 }
 
 #[derive(Debug, Deserialize)]
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 struct Fires {
   #[serde(default)]
   fires: Vec<Fire>,
@@ -238,6 +241,7 @@ pub(super) fn segment(id: &str, missing: &str) -> Result<String, String> {
 }
 
 /// The cloud's own refusal codes, as the codes the app translates.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 fn app_code(code: &str) -> &str {
   match code {
     "ROUTINE_NOT_FOUND" => "AGENT_ROUTINE_NOT_FOUND",
@@ -265,6 +269,7 @@ fn app_code(code: &str) -> &str {
   }
 }
 
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 fn failure(action: &str, mut err: BackendFailure) -> String {
   log::warn!(
     "Agent cloud request failed action={action} code={} status={} field={}",
@@ -279,6 +284,7 @@ fn failure(action: &str, mut err: BackendFailure) -> String {
 
 /// How many requests actually left for Donut cloud since the last reset. A
 /// local install must leave the count at zero; the tests read it.
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 static WIRE_CALLS: AtomicU64 = AtomicU64::new(0);
 
 #[cfg(test)]
@@ -314,10 +320,18 @@ pub(super) async fn call_with<T: DeserializeOwned>(
   if crate::local_agent::selected().await {
     return Err(crate::backend_error("LOCAL_CAPABILITY_UNAVAILABLE"));
   }
-  WIRE_CALLS.fetch_add(1, Ordering::SeqCst);
-  crate::cloud_api::call(method, url, body, codes)
-    .await
-    .map_err(|e| failure(action, e))
+  #[cfg(not(feature = "official-cloud"))]
+  {
+    let _ = (action, method, url, body, codes);
+    Err(crate::backend_error(crate::OFFICIAL_CLOUD_DISABLED))
+  }
+  #[cfg(feature = "official-cloud")]
+  {
+    WIRE_CALLS.fetch_add(1, Ordering::SeqCst);
+    crate::cloud_api::call(method, url, body, codes)
+      .await
+      .map_err(|e| failure(action, e))
+  }
 }
 
 pub fn is_web_url(url: &str) -> bool {
@@ -535,6 +549,7 @@ pub async fn delete_routine(id: &str) -> Result<(), String> {
 }
 
 /// Claim the due fires of this account's routines, to run them here.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub async fn claim_fires() -> Result<Vec<Fire>, String> {
   #[cfg(feature = "e2e")]
   if super::mock::active() {
@@ -644,15 +659,23 @@ pub async fn report_run(run_id: &str, patch: Value) -> Result<(), BackendFailure
     }
     return Ok(());
   }
-  WIRE_CALLS.fetch_add(1, Ordering::SeqCst);
-  crate::cloud_api::call::<Option<Value>>(
-    reqwest::Method::PATCH,
-    format!("{}/runs/{id}", base()),
-    Some(patch),
-    AGENT_CODES,
-  )
-  .await
-  .map(|_| ())
+  #[cfg(not(feature = "official-cloud"))]
+  {
+    let _ = (id, patch);
+    Ok(())
+  }
+  #[cfg(feature = "official-cloud")]
+  {
+    WIRE_CALLS.fetch_add(1, Ordering::SeqCst);
+    crate::cloud_api::call::<Option<Value>>(
+      reqwest::Method::PATCH,
+      format!("{}/runs/{id}", base()),
+      Some(patch),
+      AGENT_CODES,
+    )
+    .await
+    .map(|_| ())
+  }
 }
 
 #[cfg(test)]

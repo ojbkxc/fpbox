@@ -16,6 +16,7 @@ use crate::sync::encryption::{remote_seal, RemoteSeal};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
+#[cfg(feature = "official-cloud")]
 use std::sync::OnceLock;
 use std::time::Duration;
 
@@ -28,7 +29,9 @@ const MAX_PROFILE_NAME_UNITS: usize = 200;
 
 static ENROLLED_PROFILES: std::sync::Mutex<Option<HashSet<String>>> = std::sync::Mutex::new(None);
 
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Failure codes for the schedule routes.
@@ -866,6 +869,7 @@ pub(crate) fn reset_wire_calls() {
   WIRE_CALLS.store(0, std::sync::atomic::Ordering::SeqCst);
 }
 
+#[cfg(feature = "official-cloud")]
 fn note_wire_call() {
   #[cfg(test)]
   WIRE_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1204,6 +1208,7 @@ fn profile_state_body(state: ProfileState, identity: &ProfileIdentity) -> serde_
   serde_json::Value::Object(body)
 }
 
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub fn forget_enrolments() {
   *enrolled_profiles() = None;
 }
@@ -1623,6 +1628,7 @@ pub async fn remote_hours_quota() -> Result<RemoteHoursQuota, CookieBotError> {
 
 // --- Transport --------------------------------------------------------------
 
+#[cfg(feature = "official-cloud")]
 fn http() -> &'static reqwest::Client {
   static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
   CLIENT.get_or_init(|| {
@@ -1638,6 +1644,7 @@ fn http() -> &'static reqwest::Client {
 ///
 /// Built here rather than left to the HTTP client so a profile id or a keyset
 /// cursor containing a `&` cannot smuggle a second parameter into the request.
+#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
 pub(crate) fn with_query(url: &str, query: &[(String, String)]) -> String {
   if query.is_empty() {
     return url.to_string();
@@ -1669,41 +1676,53 @@ async fn request<T: DeserializeOwned>(
   body: Option<serde_json::Value>,
   codes: FailureCodes,
 ) -> Result<T, CookieBotError> {
-  note_wire_call();
-  crate::cloud_auth::CLOUD_AUTH
-    .api_call_with_retry(|token| {
-      let method = method.clone();
-      let url = url.clone();
-      let query = query.clone();
-      let body = body.clone();
-      async move {
-        let url = with_query(&url, &query);
-        let mut builder = http().request(method, &url).bearer_auth(token);
-        if let Some(payload) = body {
-          builder = builder.json(&payload);
+  #[cfg(not(feature = "official-cloud"))]
+  {
+    let _ = (method, url, query, body, codes);
+    Err(CookieBotError(BackendFailure {
+      status: 0,
+      code: crate::OFFICIAL_CLOUD_DISABLED.to_string(),
+      params: std::collections::BTreeMap::new(),
+    }))
+  }
+  #[cfg(feature = "official-cloud")]
+  {
+    note_wire_call();
+    crate::cloud_auth::CLOUD_AUTH
+      .api_call_with_retry(|token| {
+        let method = method.clone();
+        let url = url.clone();
+        let query = query.clone();
+        let body = body.clone();
+        async move {
+          let url = with_query(&url, &query);
+          let mut builder = http().request(method, &url).bearer_auth(token);
+          if let Some(payload) = body {
+            builder = builder.json(&payload);
+          }
+
+          let response = builder
+            .send()
+            .await
+            .map_err(|e| format!("reach backend: {e}"))?;
+
+          let status = response.status().as_u16();
+          if !(200..300).contains(&status) {
+            let text = response.text().await.unwrap_or_default();
+            // Encode the status so api_call_with_retry can spot a 401 and
+            // classify_message can recover the code afterwards.
+            return Err(format!("({status}) {text}"));
+          }
+
+          response
+            .json::<T>()
+            .await
+            .map_err(|e| format!("decode response: {e}"))
         }
-
-        let response = builder
-          .send()
-          .await
-          .map_err(|e| format!("reach backend: {e}"))?;
-
-        let status = response.status().as_u16();
-        if !(200..300).contains(&status) {
-          let text = response.text().await.unwrap_or_default();
-          // Encode the status so api_call_with_retry can spot a 401 and
-          // classify_message can recover the code afterwards.
-          return Err(format!("({status}) {text}"));
-        }
-
-        response
-          .json::<T>()
-          .await
-          .map_err(|e| format!("decode response: {e}"))
-      }
-    })
-    .await
-    .map_err(|e| CookieBotError(cloud_errors::classify_message(&e, codes)))
+      })
+      .await
+      .map_err(|e| CookieBotError(cloud_errors::classify_message(&e, codes)))
+  }
 }
 
 #[cfg(test)]

@@ -861,12 +861,14 @@ impl ProxyManager {
   }
 
   // Check if a cloud-managed proxy exists
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   pub fn has_cloud_proxy(&self) -> bool {
     let stored_proxies = self.stored_proxies.lock().unwrap();
     stored_proxies.contains_key(CLOUD_PROXY_ID)
   }
 
   // Upsert the cloud-managed proxy (create or update)
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   pub fn upsert_cloud_proxy(&self, proxy_settings: ProxySettings) -> Result<StoredProxy, String> {
     let mut stored_proxies = self.stored_proxies.lock().unwrap();
 
@@ -915,6 +917,7 @@ impl ProxyManager {
   }
 
   // Remove the cloud-managed proxy
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   pub fn remove_cloud_proxy(&self) {
     let removed = {
       let mut stored_proxies = self.stored_proxies.lock().unwrap();
@@ -931,6 +934,7 @@ impl ProxyManager {
     }
   }
 
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   pub fn remove_cloud_proxies(&self) {
     let removed_ids: Vec<String> = {
       let mut stored_proxies = self.stored_proxies.lock().unwrap();
@@ -964,6 +968,7 @@ impl ProxyManager {
   // LP v2 format: username-country-{cc}[-region-{region}][-city-{city}][-isp-{isp}]
   // Note: sid and ttl are NOT included here — they are injected at browser launch time
   // per-profile via resolve_proxy_for_profile()
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   fn build_geo_username(
     base_username: &str,
     country: &str,
@@ -1035,6 +1040,7 @@ impl ProxyManager {
   }
 
   // Create a cloud-derived location proxy from the base cloud proxy credentials
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   pub fn create_cloud_location_proxy(
     &self,
     name: String,
@@ -1113,6 +1119,7 @@ impl ProxyManager {
   }
 
   // Update all cloud-derived proxies when base cloud proxy credentials change
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   pub fn update_cloud_derived_proxies(&self) {
     let base_proxy = {
       let stored_proxies = self.stored_proxies.lock().unwrap();

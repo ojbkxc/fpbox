@@ -50,6 +50,7 @@ impl ChromeChannel {
     }
   }
 
+  #[cfg_attr(not(any(test, feature = "e2e")), allow(dead_code))]
   pub fn parse(value: &str) -> Option<Self> {
     match value.trim().to_ascii_lowercase().as_str() {
       "google-chrome" | "google_chrome" | "chrome" => Some(ChromeChannel::GoogleChrome),

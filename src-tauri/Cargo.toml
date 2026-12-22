@@ -261,3 +261,9 @@ default = ["custom-protocol"]
 # DO NOT remove this
 custom-protocol = ["tauri/custom-protocol"]
 e2e = []
+# Official Donut cloud client (api.donutbrowser.com / sync.donutbrowser.com
+# account, device-code sign-in, cloud tokens, cloud routines and chat sync).
+# Off by default: fpbox builds are community/self-hosted only and compile the
+# official cloud paths out; their commands answer OFFICIAL_CLOUD_DISABLED.
+# Enable with `--features official-cloud` to restore the real client.
+official-cloud = []

@@ -19,6 +19,11 @@ pub(crate) fn backend_error(code: &str) -> String {
   serde_json::json!({ "code": code }).to_string()
 }
 
+/// Code every official-cloud-only command answers with when the
+/// `official-cloud` feature is off (the fpbox community build).
+#[cfg_attr(feature = "official-cloud", allow(dead_code))]
+pub(crate) const OFFICIAL_CLOUD_DISABLED: &str = "OFFICIAL_CLOUD_DISABLED";
+
 pub(crate) fn backend_error_with_detail(code: &str, detail: impl std::fmt::Display) -> String {
   serde_json::json!({ "code": code, "params": { "detail": detail.to_string() } }).to_string()
 }
@@ -270,6 +275,8 @@ mod agent_tasks;
 mod agent_uploads;
 mod autostart;
 mod cloud_api;
+#[cfg_attr(feature = "official-cloud", path = "cloud_auth.rs")]
+#[cfg_attr(not(feature = "official-cloud"), path = "cloud_auth_community.rs")]
 pub mod cloud_auth;
 mod cloud_errors;
 mod commercial_license;
@@ -1159,6 +1166,7 @@ async fn mint_mcp_credential_and_reinstall() -> Result<McpRemoteCredentialRotati
 /// Whether the key left with the session: its plaintext is gone and its id
 /// stays (`forget_mcp_key_locally`). A key forgotten on purpose takes its id
 /// with it. Errors are stringified at once: the settings error is not `Send`.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 fn mcp_key_left_with_session() -> Result<bool, String> {
   let manager = settings_manager::SettingsManager::instance();
   let stored = manager.get_mcp_remote_key().map_err(|e| e.to_string())?;
@@ -1177,6 +1185,7 @@ fn mcp_key_left_with_session() -> Result<bool, String> {
 /// connected, so a person who never connected a client, or who forgot the key
 /// on purpose, gets no key. Best effort: a failure is logged and the page
 /// still offers Create.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub(crate) async fn restore_mcp_credential_after_sign_in() {
   match mcp_key_left_with_session() {
     Ok(true) => {}

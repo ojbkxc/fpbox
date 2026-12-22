@@ -1042,6 +1042,7 @@ pub fn outcome_json(request_id: u64, outcome: &RequestOutcome) -> serde_json::Va
   }
 }
 
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub fn reset() {
   {
     let mut state = console();

@@ -274,6 +274,7 @@ fn cloud_run_refusal_with(local: bool, source: SyncSource) -> Option<String> {
 
 /// Forget the own server and the pick at sign-out; the next account starts on
 /// Donut cloud.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 pub(crate) fn clear() {
   let manager = SettingsManager::instance();
   if let Ok(mut settings) = manager.load_settings() {

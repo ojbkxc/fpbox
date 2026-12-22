@@ -1,6 +1,13 @@
 # Changelog
 
 
+## Unreleased
+
+### Features
+
+- official cloud is behind a Cargo feature, off by default: community builds no longer compile the Donut cloud client path (`cloud_auth.rs`, cloud routines, official encrypted chat sync, the official cloud relay/sync branches); every call that would reach the cloud answers `OFFICIAL_CLOUD_DISABLED` while the command, REST and MCP surface and the frontend contract stay the same. Build with `--features official-cloud` to restore it (the e2e app enables it on purpose); see `docs/FORK.md` §7.0
+- tips and interface sounds are off on a fresh install until each is turned on (the tips and sound-settings defaults are `false`)
+
 ## v0.38.2 (2026-12-21)
 
 ### Features

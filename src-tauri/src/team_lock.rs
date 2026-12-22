@@ -182,6 +182,7 @@ impl ProfileLockManager {
     self.start_heartbeat_loop().await;
   }
 
+  #[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
   pub async fn disconnect(&self) {
     log::info!("Profile lock manager disconnected");
 

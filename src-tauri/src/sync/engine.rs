@@ -791,7 +791,10 @@ impl SyncEngine {
   }
 
   pub async fn create_from_settings(app_handle: &tauri::AppHandle) -> Result<Self, String> {
-    // Cloud auth takes priority
+    // Cloud auth takes priority. Compiled out with `official-cloud` off: the
+    // community stub never reports a session, and the official branch is not
+    // in the binary.
+    #[cfg(feature = "official-cloud")]
     if crate::cloud_auth::CLOUD_AUTH.is_logged_in().await
       && !super::account_server::self_hosted_picked().await
     {
@@ -4442,6 +4445,7 @@ async fn apply_profile_sync_mode(
   }
 
   // The cloud counts what it stores; another server counts for itself.
+  #[cfg(feature = "official-cloud")]
   if super::account_server::current().await == Some(super::account_server::SyncSource::Cloud) {
     let sync_count = profile_manager
       .list_profiles()

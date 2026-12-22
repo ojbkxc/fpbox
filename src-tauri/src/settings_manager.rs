@@ -562,7 +562,7 @@ fn default_api_port() -> u16 {
 }
 
 fn default_tips_auto_show() -> bool {
-  true
+  false
 }
 
 pub const DEFAULT_BULK_LAUNCH_DELAY_MS: u32 = 800;
@@ -686,7 +686,7 @@ fn default_record_traffic_domains() -> bool {
 }
 
 fn default_ui_sounds() -> bool {
-  true
+  false
 }
 
 pub const DEFAULT_UI_SOUND_VOLUME: u8 = 60;
@@ -744,7 +744,7 @@ impl Default for AppSettings {
       onboarding_completed: false,
       disable_auto_updates: false,
       keep_decrypted_profiles_in_ram: false,
-      tips_auto_show: true,
+      tips_auto_show: false,
       tips_seen: Vec::new(),
       tips_last_auto_shown_at: None,
       tips_next_auto_show_at: None,
@@ -757,7 +757,7 @@ impl Default for AppSettings {
       ask_route_for_launch: false,
       trash_retention_days: DEFAULT_TRASH_RETENTION_DAYS,
       record_traffic_domains: true,
-      ui_sounds: true,
+      ui_sounds: false,
       ui_sound_volume: DEFAULT_UI_SOUND_VOLUME,
       ui_sound_interface: true,
       ui_sound_feedback: true,
@@ -1981,13 +1981,22 @@ mod tests {
   const MIDNIGHT: u64 = 20_000 * DAY;
 
   #[test]
-  fn tips_state_defaults_to_on_and_due() {
+  fn tips_state_defaults_to_off_and_turned_on_is_due() {
     let state = TipsState::of(&AppSettings::default(), 1_000_000);
-    assert!(state.auto_show);
+    assert!(!state.auto_show, "tips are off until turned on");
     assert!(state.seen.is_empty() && state.used.is_empty());
     assert_eq!(state.inline_tip, None);
     assert_eq!(state.next_auto_show_at, None);
-    assert!(state.auto_due, "a fresh install owes its first tip");
+    assert!(!state.auto_due, "off means no tip is due");
+
+    let mut on = AppSettings::default();
+    apply_tips_auto_show(&mut on, true, 1_000_000, &chrono::Utc);
+    let state = TipsState::of(&on, 1_000_000);
+    assert!(state.auto_show);
+    assert!(
+      state.auto_due,
+      "turned on, a fresh install owes its first tip"
+    );
   }
 
   #[test]
@@ -2066,7 +2075,10 @@ mod tests {
 
   #[test]
   fn one_inline_tip_stays_until_closed_and_the_next_waits_a_day() {
-    let mut settings = AppSettings::default();
+    let mut settings = AppSettings {
+      tips_auto_show: true,
+      ..AppSettings::default()
+    };
     let now = MIDNIGHT + 10 * HOUR;
     assert!(pin_inline_tip(&mut settings, "vpn", now));
     assert_eq!(settings.tips_last_auto_shown_at, Some(now));
@@ -2121,7 +2133,10 @@ mod tests {
 
   #[test]
   fn a_feature_put_to_use_takes_its_tip_away_unread() {
-    let mut settings = AppSettings::default();
+    let mut settings = AppSettings {
+      tips_auto_show: true,
+      ..AppSettings::default()
+    };
     let now = MIDNIGHT + 10 * HOUR;
     assert!(pin_inline_tip(&mut settings, "commandPalette", now));
     note_feature_used(&mut settings, "commandPalette", now + 60, &chrono::Utc);
@@ -2138,7 +2153,10 @@ mod tests {
 
   #[test]
   fn a_tip_the_seat_lost_goes_back_unread_and_the_day_rule_holds() {
-    let mut settings = AppSettings::default();
+    let mut settings = AppSettings {
+      tips_auto_show: true,
+      ..AppSettings::default()
+    };
     let now = MIDNIGHT + 10 * HOUR;
     assert!(pin_inline_tip(&mut settings, "cookieBot", now));
     unpin_inline_tip(&mut settings, "trash", &chrono::Utc);
@@ -2161,7 +2179,10 @@ mod tests {
       "the released tip can come back"
     );
 
-    let mut old = AppSettings::default();
+    let mut old = AppSettings {
+      tips_auto_show: true,
+      ..AppSettings::default()
+    };
     assert!(pin_inline_tip(&mut old, "cookieBot", MIDNIGHT));
     unpin_inline_tip(&mut old, "cookieBot", &chrono::Utc);
     assert!(
@@ -2172,7 +2193,10 @@ mod tests {
 
   #[test]
   fn turning_tips_off_takes_the_inline_tip_away() {
-    let mut settings = AppSettings::default();
+    let mut settings = AppSettings {
+      tips_auto_show: true,
+      ..AppSettings::default()
+    };
     let now = MIDNIGHT + 10 * HOUR;
     assert!(pin_inline_tip(&mut settings, "vpn", now));
     apply_tips_auto_show(&mut settings, false, now, &chrono::Utc);
@@ -2193,7 +2217,10 @@ mod tests {
 
   #[test]
   fn a_settings_save_keeps_the_stored_tips_state() {
-    let mut stored = AppSettings::default();
+    let mut stored = AppSettings {
+      tips_auto_show: true,
+      ..AppSettings::default()
+    };
     assert!(pin_inline_tip(&mut stored, "vpn", MIDNIGHT));
     record_tip_seen(&mut stored, "groups", MIDNIGHT, &chrono::Utc);
     note_feature_used(&mut stored, "commandPalette", MIDNIGHT, &chrono::Utc);
@@ -2226,8 +2253,10 @@ mod tests {
 
   #[test]
   fn settings_from_older_versions_keep_their_wait() {
-    let settings: AppSettings =
+    let mut settings: AppSettings =
       serde_json::from_str(r#"{ "tips_last_auto_shown_at": 1000 }"#).expect("old settings parse");
+    assert!(!settings.tips_auto_show, "old settings default to off");
+    settings.tips_auto_show = true;
     assert_eq!(settings.tips_inline, None);
     assert!(settings.tips_used.is_empty());
     let state = TipsState::of(&settings, 1_000 + TIPS_INLINE_MIN_GAP_SECS - 1);
@@ -2238,8 +2267,9 @@ mod tests {
     assert!(!state.auto_due);
     assert!(TipsState::of(&settings, 1_000 + TIPS_INLINE_MIN_GAP_SECS).auto_due);
 
-    let drawn: AppSettings = serde_json::from_str(r#"{ "tips_next_auto_show_at": 500000 }"#)
+    let mut drawn: AppSettings = serde_json::from_str(r#"{ "tips_next_auto_show_at": 500000 }"#)
       .expect("a wait from the old flow parses");
+    drawn.tips_auto_show = true;
     assert!(
       !TipsState::of(&drawn, 499_999).auto_due,
       "a wait drawn by the old flow still holds"
@@ -2546,9 +2576,9 @@ mod tests {
       record_traffic_domains: false,
       ui_sounds: false,
       ui_sound_volume: 25,
-      ui_sound_interface: false,
+      ui_sound_interface: true,
       ui_sound_feedback: true,
-      ui_sound_events: false,
+      ui_sound_events: true,
       ui_sound_pack: "retro".to_string(),
       mcp_toolsets: vec!["network".to_string()],
       bulk_launch_delay_ms: 800,
@@ -2579,9 +2609,9 @@ mod tests {
     assert!(!loaded_settings.record_traffic_domains);
     assert!(!loaded_settings.ui_sounds);
     assert_eq!(loaded_settings.ui_sound_volume, 25);
-    assert!(!loaded_settings.ui_sound_interface);
+    assert!(loaded_settings.ui_sound_interface);
     assert!(loaded_settings.ui_sound_feedback);
-    assert!(!loaded_settings.ui_sound_events);
+    assert!(loaded_settings.ui_sound_events);
     assert_eq!(loaded_settings.ui_sound_pack, "retro");
   }
 
@@ -2591,11 +2621,11 @@ mod tests {
     assert!(!settings.require_route_for_launch);
     assert_eq!(settings.trash_retention_days, DEFAULT_TRASH_RETENTION_DAYS);
     assert!(settings.record_traffic_domains);
-    assert!(settings.ui_sounds, "sounds are on until turned off");
+    assert!(!settings.ui_sounds, "sounds are off until turned on");
     assert_eq!(settings.ui_sound_volume, DEFAULT_UI_SOUND_VOLUME);
-    assert!(settings.ui_sound_interface);
-    assert!(settings.ui_sound_feedback);
-    assert!(settings.ui_sound_events);
+    assert!(!settings.ui_sound_interface);
+    assert!(!settings.ui_sound_feedback);
+    assert!(!settings.ui_sound_events);
     assert_eq!(settings.ui_sound_pack, DEFAULT_UI_SOUND_PACK);
   }
 
@@ -2607,9 +2637,13 @@ mod tests {
     assert_eq!(defaults.ui_sound_pack, "soft");
     assert_eq!(parsed.ui_sound_volume, defaults.ui_sound_volume);
     assert_eq!(parsed.ui_sound_pack, defaults.ui_sound_pack);
-    assert_eq!(parsed.ui_sound_interface, defaults.ui_sound_interface);
-    assert_eq!(parsed.ui_sound_feedback, defaults.ui_sound_feedback);
-    assert_eq!(parsed.ui_sound_events, defaults.ui_sound_events);
+    assert_eq!(
+      parsed.ui_sound_interface,
+      default_ui_sounds(),
+      "a missing field reads as a sound that is off until turned on"
+    );
+    assert_eq!(parsed.ui_sound_feedback, default_ui_sounds());
+    assert_eq!(parsed.ui_sound_events, default_ui_sounds());
   }
 
   #[test]

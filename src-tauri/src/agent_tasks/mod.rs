@@ -19,6 +19,8 @@
 mod batch;
 mod briefing;
 pub mod chat;
+#[cfg_attr(feature = "official-cloud", path = "chat_sync/mod.rs")]
+#[cfg_attr(not(feature = "official-cloud"), path = "chat_sync_stub.rs")]
 pub mod chat_sync;
 mod cloud;
 pub(crate) mod engine;
