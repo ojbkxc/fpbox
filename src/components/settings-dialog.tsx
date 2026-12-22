@@ -633,12 +633,11 @@ export function SettingsDialog({
   };
 
   const pickTheme = (value: string) => {
-    // A custom theme starts from the light or dark palette already in use, so
-    // picking an accent has a full palette to recolor.
-    if (
-      value === "custom" &&
-      Object.keys(settings.custom_theme ?? {}).length === 0
-    ) {
+    // A custom theme starts from the light or dark palette in use, so the
+    // accent picker has a full palette to recolor. Rebuild the base every
+    // time custom is picked: a default custom_theme is always persisted, so
+    // the stored colors may belong to the other mode.
+    if (value === "custom") {
       const prefersDark =
         settings.theme === "dark" ||
         (settings.theme === "system" &&

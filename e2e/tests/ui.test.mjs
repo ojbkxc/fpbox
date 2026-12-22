@@ -4085,9 +4085,9 @@ test("a custom accent theme survives navigation and restart", async () => {
     await chooseThemeCard(app, "settings-theme-option", "custom");
     await settingsSaved(app);
     // Picking "custom" reveals the accent picker over the dark palette. The
-    // base palette is what the app already saved for custom_theme (its dark
-    // default), so only the accent is fixed here; the accent's foreground is
-    // whatever the app persisted and is checked against below.
+    // base palette is whatever the app already persisted for custom_theme (its
+    // dark default), so this fixes only the accent; the full palette, including
+    // the accent foreground, is verified once an accent is chosen below.
     const defaultCustom = await app.invoke("get_app_settings");
     assert.equal(defaultCustom.theme, "custom");
     assert.equal(
