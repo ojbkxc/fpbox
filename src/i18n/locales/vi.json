@@ -127,7 +127,10 @@
       "light": "Sáng",
       "dark": "Tối",
       "system": "Theo hệ thống",
-      "interfaceSize": "Cỡ giao diện"
+      "interfaceSize": "Cỡ giao diện",
+      "accent": "Màu nhấn",
+      "accentDescription": "Một màu nhấn chung cho nút, liên kết và phần tô sáng.",
+      "customAccent": "Màu tùy chỉnh"
     },
     "language": {
       "title": "Ngôn ngữ",
@@ -362,6 +365,27 @@
         "success": "Đã khôi phục gói phông chữ Wayfern đầy đủ.",
         "notNeeded": "Tất cả gói phông chữ đã được cài đặt."
       }
+    },
+    "sections": {
+      "general": "Chung",
+      "sync": "Đồng bộ & Nhóm",
+      "engine": "Engine"
+    },
+    "groups": {
+      "system": "Hệ thống",
+      "launchChecks": "Kiểm tra khởi chạy",
+      "data": "Dữ liệu & quyền riêng tư",
+      "logs": "Nhật ký",
+      "experimental": "Thử nghiệm"
+    },
+    "experimental": {
+      "description": "Các bề mặt tùy chọn ẩn cho đến khi bạn bật.",
+      "previews": "Xem trước trực tiếp",
+      "previewsDescription": "Hiện Xem trước trực tiếp trong menu Thêm.",
+      "groupBookmarks": "Dấu trang nhóm",
+      "groupBookmarksDescription": "Hiện cột và trình chỉnh sửa dấu trang trên nhóm.",
+      "tips": "Hiện mẹo trên trang Profile",
+      "tipsDescription": "Hiển thị mẹo hằng ngày và dấu hướng dẫn trên trang Profile. Chuyến tham quan lần đầu luôn được hiển thị."
     }
   },
   "header": {
@@ -4629,7 +4653,8 @@
     "sidebar": {
       "live": "Đang chạy",
       "noMatch": "Không có kết quả phù hợp.",
-      "nextRun": "Lần tới {{when}}"
+      "nextRun": "Lần tới {{when}}",
+      "moreTools": "Thêm công cụ"
     },
     "console": {
       "title": "Tác tử đã kết nối",

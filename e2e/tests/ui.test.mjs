@@ -14,7 +14,11 @@ import {
   REMOTE_MCP_EXAMPLES,
 } from "../../src/lib/api-examples.ts";
 import { REMOTE_MCP_URL } from "../../src/lib/mcp.ts";
-import { getDerivedThemeColors, THEMES } from "../../src/lib/themes.ts";
+import {
+  getDerivedThemeColors,
+  THEMES,
+  withAccent,
+} from "../../src/lib/themes.ts";
 import { appFromEnvironment, withApp } from "../lib/app.mjs";
 import { feedbackCaptureServer } from "../lib/feedback.mjs";
 import {
@@ -56,8 +60,10 @@ const THEME_VARIABLES = [
   "--chart-5",
 ];
 
-const DRACULA_THEME = THEMES.find((theme) => theme.id === "dracula").colors;
-const AYU_LIGHT_THEME = THEMES.find((theme) => theme.id === "ayu-light").colors;
+const DARK_THEME = THEMES.find((theme) => theme.id === "dark").colors;
+const LIGHT_THEME = THEMES.find((theme) => theme.id === "light").colors;
+const CUSTOM_ACCENT = "#8250df";
+const LIGHT_ACCENT = "#0f766e";
 
 async function tableRows(app, tableId) {
   return app.execute(
@@ -2395,8 +2401,8 @@ async function assertThemeAcrossNavigation(app, expected) {
   }
 }
 
-async function dragBackgroundColorPicker(app) {
-  await app.clickSelector('[aria-label="Background"]');
+async function dragAccentColorPicker(app) {
+  await app.clickSelector('[data-slot="settings-theme-accent"]');
   const drag = await app.waitFor(
     () =>
       app.execute(`
@@ -2421,7 +2427,7 @@ async function dragBackgroundColorPicker(app) {
           ? { start: points[0], end: points[points.length - 1] }
           : null;
       `),
-    { description: "two pointer-interactive background color picker points" },
+    { description: "two pointer-interactive accent color picker points" },
   );
   await app.execute(`
     window.__donutE2eThemePointerEvents = [];
@@ -2478,13 +2484,13 @@ async function dragBackgroundColorPicker(app) {
   await app.waitFor(
     () =>
       app.execute(
-        `return document.querySelector('[data-slot="settings-theme-preset"][data-value="custom"]')?.getAttribute("aria-checked") === "true";`,
+        `return document.querySelector('[data-slot="settings-theme-accent-option"][aria-checked="true"]') === null;`,
       ),
     {
-      description: `customized theme to be marked as Your Own after ${JSON.stringify(pointerEvents)}`,
+      description: `the custom accent to stop matching a swatch after ${JSON.stringify(pointerEvents)}`,
     },
   );
-  await app.clickSelector('[aria-label="Background"]');
+  await app.clickSelector('[data-slot="settings-theme-accent"]');
   await app.waitFor(
     () =>
       app.execute(
@@ -2568,7 +2574,7 @@ test("soft table and creation surfaces stay quiet and readable in every theme", 
         `tr[data-table-row="${tagged.id}"] [role="checkbox"]`,
       );
       const table = '[data-table-id="profiles"]';
-      const captured = new Set(["dracula", "tokyo-night", "ayu-light"]);
+      const captured = new Set(["light", "dark"]);
       for (const theme of THEMES) {
         await applyThemeForContrastAudit(app, theme);
         const colors = await paintedColors(app, {
@@ -3642,7 +3648,7 @@ test("About exposes a searchable, responsive third-party license inventory", asy
 test("settings tabs, command palette filtering, and responsive layout survive resize", async () => {
   await withApp("ui-settings-responsive", async (app) => {
     await app.clickSelector('[aria-label="Settings"]');
-    await app.waitForText("Appearance");
+    await app.waitForText(en.settings.sections.general);
     for (const tab of ["Appearance", "Sync", "Encryption"]) {
       const exists = await app.execute(
         `return [...document.querySelectorAll("[role='tab']")].some(
@@ -4011,6 +4017,10 @@ test("system and bulk launch settings stay as saved", async () => {
     assert.equal(before.bulk_launch_delay_ms, 800);
     assert.equal(before.bulk_launch_concurrency, 3);
     await app.clickSelector('[aria-label="Settings"]');
+    // The system switches sit folded under General until opened.
+    await app.clickSelector(
+      '[data-slot="settings-group-toggle"][data-group="system"]',
+    );
     await app.waitForText(en.settings.system.launchAtLoginDescription);
     await app.clickSelector("#settings-launch-at-login");
     await app.clickSelector("#settings-reopen-running");
@@ -4039,7 +4049,7 @@ test("system and bulk launch settings stay as saved", async () => {
 test("predefined theme remains rendered across navigation and restart", async () => {
   await withApp("ui-theme-predefined", async (app) => {
     await app.clickSelector('[aria-label="Settings"]');
-    await app.waitForText("Appearance");
+    await app.waitForText(en.settings.sections.general);
     await chooseThemeCard(app, "settings-theme-option", "light");
     await settingsSaved(app);
 
@@ -4066,56 +4076,70 @@ test("predefined theme remains rendered across navigation and restart", async ()
   });
 });
 
-test("preset and manually customized themes survive navigation and restart", async () => {
+test("a custom accent theme survives navigation and restart", async () => {
   await withApp("ui-theme-custom", async (app) => {
     await app.clickSelector('[aria-label="Settings"]');
-    await app.waitForText("Appearance");
+    await app.waitForText(en.settings.sections.general);
+    await chooseThemeCard(app, "settings-theme-option", "dark");
+    await settingsSaved(app);
     await chooseThemeCard(app, "settings-theme-option", "custom");
-    await chooseThemeCard(app, "settings-theme-preset", "dracula");
+    await settingsSaved(app);
+    // Picking "custom" reveals the accent picker over the dark palette. The
+    // base palette is what the app already saved for custom_theme (its dark
+    // default), so only the accent is fixed here; the accent's foreground is
+    // whatever the app persisted and is checked against below.
+    const defaultCustom = await app.invoke("get_app_settings");
+    assert.equal(defaultCustom.theme, "custom");
+    assert.equal(
+      defaultCustom.custom_theme["--primary"],
+      DARK_THEME["--primary"],
+    );
+    await chooseThemeCard(app, "settings-theme-accent-option", CUSTOM_ACCENT);
     await settingsSaved(app);
 
     const presetSettings = await app.invoke("get_app_settings");
     assert.equal(presetSettings.theme, "custom");
-    assert.deepEqual(presetSettings.custom_theme, DRACULA_THEME);
+    const accentTheme = withAccent(DARK_THEME, CUSTOM_ACCENT);
+    assert.deepEqual(presetSettings.custom_theme, accentTheme);
     const preset = await waitForTheme(
       app,
       (snapshot) =>
         snapshot.mode === "dark" &&
-        themeVariablesEqual(snapshot.inline, DRACULA_THEME) &&
-        themeVariablesEqual(snapshot.resolved, DRACULA_THEME),
-      "Dracula preset variables to render",
+        themeVariablesEqual(snapshot.inline, accentTheme) &&
+        themeVariablesEqual(snapshot.resolved, accentTheme),
+      "the custom accent variables to render",
     );
     await assertThemeAcrossNavigation(app, preset);
 
     await app.restart();
     assert.deepEqual(
       (await app.invoke("get_app_settings")).custom_theme,
-      DRACULA_THEME,
+      accentTheme,
     );
     await app.waitFor(
       async () =>
         JSON.stringify(await themeSnapshot(app)) === JSON.stringify(preset),
-      { description: "Dracula preset after restart" },
+      { description: "the custom accent after restart" },
     );
 
     await app.clickSelector('[aria-label="Settings"]');
-    await app.waitForText("Appearance");
+    await app.waitForText(en.settings.sections.general);
     assert.equal(
       await checkedThemeCard(app, "settings-theme-option"),
       "custom",
     );
     assert.equal(
-      await checkedThemeCard(app, "settings-theme-preset"),
-      "dracula",
+      await checkedThemeCard(app, "settings-theme-accent-option"),
+      CUSTOM_ACCENT,
     );
-    await dragBackgroundColorPicker(app);
+    await dragAccentColorPicker(app);
     await settingsSaved(app);
 
     const customizedSettings = await app.invoke("get_app_settings");
     assert.equal(customizedSettings.theme, "custom");
     assert.notEqual(
-      customizedSettings.custom_theme["--background"].toLowerCase(),
-      DRACULA_THEME["--background"],
+      customizedSettings.custom_theme["--primary"].toLowerCase(),
+      CUSTOM_ACCENT,
     );
     assert.deepEqual(
       Object.keys(customizedSettings.custom_theme).sort(),
@@ -4127,9 +4151,13 @@ test("preset and manually customized themes survive navigation and restart", asy
         snapshot.mode === "dark" &&
         themeVariablesEqual(snapshot.inline, customizedSettings.custom_theme) &&
         themeVariablesEqual(snapshot.resolved, customizedSettings.custom_theme),
-      "manually customized variables to render",
+      "manually customized accent variables to render",
     );
-    assert.notEqual(customized.bodyBackground, preset.bodyBackground);
+    assert.equal(
+      customized.bodyBackground,
+      preset.bodyBackground,
+      "the palette follows the base mode, not the accent",
+    );
     await assertThemeAcrossNavigation(app, customized);
 
     await app.restart();
@@ -4140,38 +4168,42 @@ test("preset and manually customized themes survive navigation and restart", asy
     await app.waitFor(
       async () =>
         JSON.stringify(await themeSnapshot(app)) === JSON.stringify(customized),
-      { description: "manually customized theme after restart" },
+      { description: "the manually customized accent after restart" },
     );
   });
 });
 
-test("a light custom preset keeps light component behavior after restart", async () => {
+test("a light custom accent keeps light mode after restart", async () => {
   await withApp("ui-theme-custom-light", async (app) => {
     await app.clickSelector('[aria-label="Settings"]');
-    await app.waitForText("Appearance");
+    await app.waitForText(en.settings.sections.general);
+    await chooseThemeCard(app, "settings-theme-option", "light");
+    await settingsSaved(app);
     await chooseThemeCard(app, "settings-theme-option", "custom");
-    await chooseThemeCard(app, "settings-theme-preset", "ayu-light");
+    await settingsSaved(app);
+    await chooseThemeCard(app, "settings-theme-accent-option", LIGHT_ACCENT);
     await settingsSaved(app);
 
+    const accentTheme = withAccent(LIGHT_THEME, LIGHT_ACCENT);
     const selected = await waitForTheme(
       app,
       (snapshot) =>
         snapshot.mode === "light" &&
-        themeVariablesEqual(snapshot.inline, AYU_LIGHT_THEME) &&
-        themeVariablesEqual(snapshot.resolved, AYU_LIGHT_THEME),
-      "Ayu Light variables and light mode to render",
+        themeVariablesEqual(snapshot.inline, accentTheme) &&
+        themeVariablesEqual(snapshot.resolved, accentTheme),
+      "the light accent variables and light mode to render",
     );
     await assertThemeAcrossNavigation(app, selected);
 
     await app.restart();
     assert.deepEqual(
       (await app.invoke("get_app_settings")).custom_theme,
-      AYU_LIGHT_THEME,
+      accentTheme,
     );
     await app.waitFor(
       async () =>
         JSON.stringify(await themeSnapshot(app)) === JSON.stringify(selected),
-      { description: "Ayu Light preset after restart" },
+      { description: "the light custom accent after restart" },
     );
   });
 });
@@ -5832,6 +5864,11 @@ test("the trash page lists deleted entities by kind and restores one", async () 
 test("the group bookmark editor adds, reorders and removes a row", async () => {
   await withApp("ui-group-bookmarks", async (app) => {
     const group = await app.invoke("create_profile_group", { name: "Client" });
+    // Group bookmarks are an opt-in surface in Settings → Advanced.
+    await app.execute(
+      `localStorage.setItem("fpbox.experimental.groupBookmarks", "1");
+       window.dispatchEvent(new Event("fpbox:experimental-changed"));`,
+    );
 
     await app.clickSelector('[aria-label="Groups"]');
     await app.waitForText("Client");
@@ -9228,6 +9265,8 @@ test("the template gallery searches, filters by category, and a pick fills the b
       await captureBothThemes(app, "agent-templates-picked");
 
       // From the sidebar, a template without a schedule sets the repeat back.
+      // Templates sit folded under More tools.
+      await app.clickSelector('[data-slot="agent-more-tools-toggle"]');
       await app.clickSelector('[data-slot="agent-templates-open"]');
       await app.clickSelector(
         '[data-slot="agent-template"][data-template="postAcross"]',
@@ -10608,6 +10647,14 @@ test("agentic v2 in the agent page: playbooks, memory, the inbox, a routine's ta
           selector,
         ]);
       await shows('[data-slot="agent-inbox-open"]', "the inbox in the sidebar");
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return document.querySelector('[data-slot="agent-more-tools"]')?.open === false;`,
+          ),
+        { description: "the extra agent tools start folded" },
+      );
+      await app.clickSelector('[data-slot="agent-more-tools-toggle"]');
 
       // A chat has the effort, pace and caps; a run adds its limits.
       await app.clickSelector('[data-slot="agent-run-options"]');
@@ -11307,6 +11354,11 @@ test("a running row's eye brings its window forward, and live previews fill thei
           { description: "a click on the eye shows the window" },
         );
 
+        // Live previews are an opt-in surface in Settings → Advanced.
+        await app.execute(
+          `localStorage.setItem("fpbox.experimental.previews", "1");
+           window.dispatchEvent(new Event("fpbox:experimental-changed"));`,
+        );
         await app.clickSelector(`[aria-label="${en.rail.more.label}"]`);
         await app.clickText(en.rail.more.previews, {
           exact: false,
@@ -11526,12 +11578,12 @@ async function openWayfernFontPacksSettings(app) {
   await app.waitFor(
     () =>
       app.execute(
-        `return Boolean(document.querySelector('[data-slot="settings-nav-item"][data-section="wayfern"]'));`,
+        `return Boolean(document.querySelector('[data-slot="settings-nav-item"][data-section="engine"]'));`,
       ),
-    { description: "the settings dialog with the Wayfern section" },
+    { description: "the settings dialog with the Engine section" },
   );
   await app.clickSelector(
-    '[data-slot="settings-nav-item"][data-section="wayfern"]',
+    '[data-slot="settings-nav-item"][data-section="engine"]',
   );
   await app.waitFor(
     () =>

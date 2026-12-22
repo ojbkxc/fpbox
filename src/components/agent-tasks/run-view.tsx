@@ -87,11 +87,7 @@ function RunStrip({
             "relative h-full min-w-0 flex-1 overflow-hidden rounded-[2px] transition-colors duration-300 motion-reduce:transition-none",
             STATE_FILL[taskState(task.status)],
           )}
-        >
-          {isTaskMoving(task.status) && (
-            <span className="absolute inset-0 animate-[agent-sweep_1.8s_ease-in-out_infinite] bg-linear-to-r from-transparent via-background/45 to-transparent motion-reduce:hidden" />
-          )}
-        </span>
+        />
       ))}
     </div>
   );

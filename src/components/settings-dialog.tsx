@@ -16,21 +16,18 @@ import {
   LuBoxes,
   LuBriefcaseBusiness,
   LuCamera,
+  LuChevronRight,
   LuCopy,
-  LuEyeOff,
   LuGlobe,
   LuLogIn,
   LuMic,
   LuMonitor,
   LuMonitorCog,
   LuNetwork,
-  LuPalette,
-  LuRocket,
   LuRotateCcw,
   LuSearch,
   LuTrash2,
   LuType,
-  LuVolume2,
   LuWrench,
   LuX,
 } from "react-icons/lu";
@@ -55,9 +52,8 @@ import {
   soundDraft,
 } from "@/components/settings/sound-settings";
 import {
-  ThemeColorEditor,
+  ThemeAccentPicker,
   ThemeModePicker,
-  ThemePresetGallery,
 } from "@/components/settings/theme-settings";
 import { useAutosavedSettings } from "@/components/settings/use-autosaved-settings";
 import { WayfernFontPacksSettings } from "@/components/settings/wayfern-font-packs";
@@ -88,6 +84,10 @@ import type { SupportedLanguage } from "@/i18n";
 import { translateBackendError } from "@/lib/backend-errors";
 import { activeLocalTeam } from "@/lib/community-identity";
 import { canUseTeamEncryption, effectivePlanOf } from "@/lib/entitlements";
+import {
+  setExperimentalEnabled,
+  useExperimentalFeature,
+} from "@/lib/experimental-features";
 import { INTERFACE_ZOOM_STEPS } from "@/lib/interface-zoom";
 import {
   MOTION_DURATION,
@@ -98,8 +98,10 @@ import { planLabel } from "@/lib/plan-labels";
 import {
   applyThemeColors,
   clearThemeColors,
-  getThemeByColors,
   getThemeById,
+  getThemeMode,
+  THEMES,
+  withAccent,
   withThemeTransition,
 } from "@/lib/themes";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
@@ -134,42 +136,17 @@ const SECTIONS: Array<{
   search: string[];
 }> = [
   {
-    id: "appearance",
-    title: "settings.appearance.title",
-    icon: <LuPalette />,
-    search: ["settings.appearance", "settings.language"],
-  },
-  {
-    id: "sounds",
-    title: "settings.sounds.title",
-    icon: <LuVolume2 />,
-    search: ["settings.sounds"],
-  },
-  {
-    id: "system",
-    title: "settings.system.title",
+    id: "general",
+    title: "settings.sections.general",
     icon: <LuMonitorCog />,
     search: [
+      "settings.appearance",
+      "settings.language",
+      "settings.sounds",
       "settings.system",
       "settings.defaultBrowser",
       "settings.permissions",
       "settings.commercial",
-    ],
-  },
-  {
-    id: "launches",
-    title: "settings.launches.title",
-    icon: <LuRocket />,
-    search: [
-      "settings.launches",
-      "settings.privacy.requireRoute",
-      "settings.privacy.requireRouteDescription",
-      "settings.privacy.askRoute",
-      "settings.privacy.askRouteDescription",
-      "settings.privacy.consistencyWarning",
-      "settings.privacy.consistencyWarningDescription",
-      "settings.privacy.vpnExtensionWarning",
-      "settings.privacy.vpnExtensionWarningDescription",
     ],
   },
   {
@@ -182,34 +159,28 @@ const SECTIONS: Array<{
       "dnsBlocklist.title",
       "dnsBlocklist.settingsDescription",
       "settings.integrations",
+      "settings.launches",
+      "settings.privacy.requireRoute",
+      "settings.privacy.requireRouteDescription",
+      "settings.privacy.askRoute",
+      "settings.privacy.askRouteDescription",
+      "settings.privacy.consistencyWarning",
+      "settings.privacy.consistencyWarningDescription",
+      "settings.privacy.vpnExtensionWarning",
+      "settings.privacy.vpnExtensionWarningDescription",
     ],
   },
   {
-    id: "privacy",
-    title: "settings.privacy.title",
-    icon: <LuEyeOff />,
-    search: [
-      "settings.privacy.title",
-      "settings.privacy.recordSites",
-      "settings.privacy.recordSitesDescription",
-      "settings.privacy.clearTraffic",
-      "settings.privacy.clearTrafficDescription",
-      "settings.trashRetention",
-      "settings.trashRetentionDescription",
-      "settings.encryption",
-    ],
-  },
-  {
-    id: "community",
-    title: "settings.community.title",
+    id: "sync",
+    title: "settings.sections.sync",
     icon: <LuBoxes />,
-    search: ["settings.community", "community.services"],
+    search: ["settings.encryption", "settings.community", "community.services"],
   },
   {
-    id: "wayfern",
-    title: "settings.wayfern.title",
+    id: "engine",
+    title: "settings.sections.engine",
     icon: <LuType />,
-    search: ["settings.wayfern"],
+    search: ["settings.wayfern", "settings.sections.engine"],
   },
   {
     id: "advanced",
@@ -222,9 +193,42 @@ const SECTIONS: Array<{
       "settings.keepDecryptedProfilesInRam",
       "settings.keepDecryptedProfilesInRamDescription",
       "logViewer.title",
+      "settings.privacy.title",
+      "settings.privacy.recordSites",
+      "settings.privacy.recordSitesDescription",
+      "settings.privacy.clearTraffic",
+      "settings.privacy.clearTrafficDescription",
+      "settings.trashRetention",
+      "settings.trashRetentionDescription",
+      "settings.groups.data",
+      "settings.groups.logs",
+      "settings.groups.experimental",
+      "settings.experimental",
     ],
   },
 ];
+
+/** Which folded group holds a jump target, so opening the target opens it. */
+const TARGET_GROUPS: Record<string, string> = {
+  default: "system",
+  permissions: "system",
+  commercial: "system",
+  consistency: "launch-checks",
+  vpn: "launch-checks",
+  data: "data",
+  logs: "logs",
+};
+
+/** Old section ids from links and tips still land in the merged section. */
+const SECTION_ALIASES: Record<string, string> = {
+  appearance: "general",
+  sounds: "general",
+  system: "general",
+  launches: "network",
+  privacy: "advanced",
+  community: "sync",
+  wayfern: "engine",
+};
 
 interface SettingsDialogProps {
   isOpen: boolean;
@@ -268,6 +272,7 @@ export function SettingsDialog({
     useState<PermissionType | null>(null);
   const [dnsBlocklistDialogOpen, setDnsBlocklistDialogOpen] = useState(false);
   const [hasE2ePassword, setHasE2ePassword] = useState(false);
+  const [tipsAutoShow, setTipsAutoShow] = useState<boolean | null>(null);
   const [systemInfo, setSystemInfo] = useState<{
     app_version: string;
     os: string;
@@ -307,6 +312,11 @@ export function SettingsDialog({
       .then(setHasE2ePassword)
       .catch(() => {
         setHasE2ePassword(false);
+      });
+    void invoke<{ auto_show: boolean }>("get_tips_state")
+      .then((state) => setTipsAutoShow(state.auto_show))
+      .catch(() => {
+        setTipsAutoShow(null);
       });
     void invoke<{
       app_version: string;
@@ -383,6 +393,24 @@ export function SettingsDialog({
       setIsClearingTraffic(false);
     }
   }, [t]);
+
+  const toggleTipsAutoShow = useCallback(
+    async (enabled: boolean) => {
+      const previous = tipsAutoShow;
+      setTipsAutoShow(enabled);
+      try {
+        const next = await invoke<{ auto_show: boolean }>(
+          "set_tips_auto_show",
+          { enabled },
+        );
+        setTipsAutoShow(next.auto_show);
+      } catch (error) {
+        setTipsAutoShow(previous);
+        showErrorToast(translateBackendError(t, error));
+      }
+    },
+    [tipsAutoShow, t],
+  );
 
   const handleClearCache = useCallback(async () => {
     setIsClearingCache(true);
@@ -501,11 +529,17 @@ export function SettingsDialog({
   };
 
   const sounds = soundDraft(settings);
+  const previewsOn = useExperimentalFeature("previews");
+  const groupBookmarksOn = useExperimentalFeature("groupBookmarks");
+  // Folded groups start closed; a search or a jump target opens them.
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({});
 
-  const sections = communityMode
-    ? SECTIONS
-    : SECTIONS.filter(({ id }) => id !== "community");
+  const sections = SECTIONS;
   const needle = search.trim().toLocaleLowerCase();
+  const groupOpen = (key: string) => needle !== "" || openGroups[key] === true;
+  const toggleGroup = (key: string) => {
+    setOpenGroups((previous) => ({ ...previous, [key]: !previous[key] }));
+  };
   const matchingSections = sections.filter(({ title, search: keys }) => {
     const text = [title, ...keys]
       .map((key) => JSON.stringify(t(key, { returnObjects: true })))
@@ -568,8 +602,14 @@ export function SettingsDialog({
   useEffect(() => {
     // The page is inert while it loads, and an inert row cannot take focus.
     if (!jumpTo || isLoading) return;
+    const wanted = SECTION_ALIASES[jumpTo] ?? jumpTo;
+    const group = TARGET_GROUPS[wanted];
+    if (group && !groupOpen(group)) {
+      setOpenGroups((previous) => ({ ...previous, [group]: true }));
+      return;
+    }
     const target = sectionsRef.current?.querySelector<HTMLElement>(
-      `[data-settings-section="${jumpTo}"], [data-settings-target="${jumpTo}"]`,
+      `[data-settings-section="${wanted}"], [data-settings-target="${wanted}"]`,
     );
     if (!target) return;
     target.scrollIntoView({ block: "start" });
@@ -585,7 +625,7 @@ export function SettingsDialog({
     }
     setActiveSection(section);
     setJumpTo(null);
-  }, [jumpTo, isLoading, systemInfo, isMacOS]);
+  }, [jumpTo, isLoading, systemInfo, isMacOS, openGroups]);
 
   const jump = (id: string) => {
     setSearch("");
@@ -593,10 +633,31 @@ export function SettingsDialog({
   };
 
   const pickTheme = (value: string) => {
+    // A custom theme starts from the light or dark palette already in use, so
+    // picking an accent has a full palette to recolor.
+    if (
+      value === "custom" &&
+      Object.keys(settings.custom_theme ?? {}).length === 0
+    ) {
+      const prefersDark =
+        settings.theme === "dark" ||
+        (settings.theme === "system" &&
+          window.matchMedia("(prefers-color-scheme: dark)").matches);
+      const base = getThemeById(prefersDark ? "dark" : "light") ?? THEMES[0];
+      update({
+        theme: "custom",
+        custom_theme: withAccent(base.colors, base.colors["--primary"]),
+      });
+      return;
+    }
     update({ theme: value });
   };
   const customColors = settings.custom_theme ?? {};
-  const selectedPresetId = getThemeByColors(customColors)?.id ?? null;
+  const pickAccent = (accent: string) => {
+    const mode = getThemeMode(customColors);
+    const base = getThemeById(mode) ?? THEMES[0];
+    update({ custom_theme: withAccent(base.colors, accent) });
+  };
 
   const plan = cloudUser ? effectivePlanOf(cloudUser) : "free";
   const systemLine = systemInfo
@@ -724,7 +785,7 @@ export function SettingsDialog({
               inert={isLoading}
               className="mx-auto grid w-full max-w-4xl min-w-0 gap-8 pb-6"
             >
-              <SettingsSection {...sectionProps("appearance")}>
+              <SettingsSection {...sectionProps("general")}>
                 <SettingsCard>
                   <SettingBlock
                     label={t("settings.appearance.theme")}
@@ -740,22 +801,13 @@ export function SettingsDialog({
                     open={settings.theme === "custom"}
                     className="divide-y divide-foreground/8"
                   >
-                    <SettingBlock label={t("settings.appearance.themePreset")}>
-                      <ThemePresetGallery
-                        selectedId={selectedPresetId}
+                    <SettingBlock
+                      label={t("settings.appearance.accent")}
+                      description={t("settings.appearance.accentDescription")}
+                    >
+                      <ThemeAccentPicker
                         colors={customColors}
-                        onSelect={(id) => {
-                          const theme = id ? getThemeById(id) : undefined;
-                          if (theme) update({ custom_theme: theme.colors });
-                        }}
-                      />
-                    </SettingBlock>
-                    <SettingBlock label={t("settings.appearance.customColors")}>
-                      <ThemeColorEditor
-                        colors={customColors}
-                        onChange={({ colors }) => {
-                          update({ custom_theme: colors });
-                        }}
+                        onAccent={pickAccent}
                       />
                     </SettingBlock>
                   </AnimatedDisclosureContent>
@@ -830,16 +882,15 @@ export function SettingsDialog({
                     </ChoiceGroup>
                   </SettingBlock>
                 </SettingsCard>
-              </SettingsSection>
-
-              <SettingsSection {...sectionProps("sounds")}>
                 <SettingsCard>
                   <SoundSettings draft={sounds} onChange={update} />
                 </SettingsCard>
-              </SettingsSection>
-
-              <SettingsSection {...sectionProps("system")}>
-                <SettingsCard>
+                <SettingsGroup
+                  group="system"
+                  label={t("settings.groups.system")}
+                  open={groupOpen("system")}
+                  onToggle={() => toggleGroup("system")}
+                >
                   {!systemInfo?.portable && (
                     <SettingRow
                       slot="settings-default-browser"
@@ -926,10 +977,8 @@ export function SettingsDialog({
                     }
                   />
                   <CommercialRow plan={plan} trialStatus={trialStatus} />
-                </SettingsCard>
-                {isMacOS && (
-                  <>
-                    <SettingsCard>
+                  {isMacOS && (
+                    <div className="divide-y divide-foreground/8">
                       {PERMISSION_TYPES.map((type) => {
                         const granted =
                           type === "microphone"
@@ -975,103 +1024,12 @@ export function SettingsDialog({
                           </SettingRow>
                         );
                       })}
-                    </SettingsCard>
-                    <SectionNote>
-                      {t("settings.permissions.description")}
-                    </SectionNote>
-                  </>
-                )}
-              </SettingsSection>
-
-              <SettingsSection {...sectionProps("launches")}>
-                <SettingsCard>
-                  <SettingRow
-                    label={t("settings.launches.delay")}
-                    description={t("settings.launches.delayDescription")}
-                  >
-                    <SettingSlider
-                      slot="settings-bulk-launch-delay"
-                      value={
-                        settings.bulk_launch_delay_ms ??
-                        DEFAULT_BULK_LAUNCH_DELAY_MS
-                      }
-                      stops={BULK_LAUNCH_DELAY_STOPS}
-                      label={t("settings.launches.delay")}
-                      format={(ms) =>
-                        t("settings.launches.seconds", {
-                          value: (ms / 1000).toLocaleString(i18n.language, {
-                            maximumFractionDigits: 1,
-                          }),
-                        })
-                      }
-                      onChange={(ms) => update({ bulk_launch_delay_ms: ms })}
-                    />
-                  </SettingRow>
-                  <SettingRow
-                    label={t("settings.launches.concurrency")}
-                    description={t("settings.launches.concurrencyDescription")}
-                  >
-                    <SettingSlider
-                      slot="settings-bulk-launch-concurrency"
-                      value={
-                        settings.bulk_launch_concurrency ??
-                        DEFAULT_BULK_LAUNCH_CONCURRENCY
-                      }
-                      stops={BULK_LAUNCH_CONCURRENCY_STOPS}
-                      label={t("settings.launches.concurrency")}
-                      format={(count) => String(count)}
-                      onChange={(count) =>
-                        update({ bulk_launch_concurrency: count })
-                      }
-                    />
-                  </SettingRow>
-                  <SwitchRow
-                    id="settings-require-route"
-                    label={t("settings.privacy.requireRoute")}
-                    description={t("settings.privacy.requireRouteDescription")}
-                    checked={settings.require_route_for_launch ?? false}
-                    onCheckedChange={(v) =>
-                      update({ require_route_for_launch: v })
-                    }
-                  />
-                  <AnimatedDisclosureContent
-                    open={!(settings.require_route_for_launch ?? false)}
-                  >
-                    <SwitchRow
-                      id="settings-ask-route"
-                      label={t("settings.privacy.askRoute")}
-                      description={t("settings.privacy.askRouteDescription")}
-                      checked={settings.ask_route_for_launch ?? false}
-                      onCheckedChange={(v) =>
-                        update({ ask_route_for_launch: v })
-                      }
-                    />
-                  </AnimatedDisclosureContent>
-                  <SwitchRow
-                    id="settings-consistency-warning"
-                    label={t("settings.privacy.consistencyWarning")}
-                    description={t(
-                      "settings.privacy.consistencyWarningDescription",
-                    )}
-                    checked={!(settings.fingerprint_gate_disabled ?? false)}
-                    onCheckedChange={(v) =>
-                      update({ fingerprint_gate_disabled: !v })
-                    }
-                  />
-                  <SwitchRow
-                    id="settings-vpn-extension-warning"
-                    label={t("settings.privacy.vpnExtensionWarning")}
-                    description={t(
-                      "settings.privacy.vpnExtensionWarningDescription",
-                    )}
-                    checked={
-                      !(settings.vpn_extension_warning_disabled ?? false)
-                    }
-                    onCheckedChange={(v) =>
-                      update({ vpn_extension_warning_disabled: !v })
-                    }
-                  />
-                </SettingsCard>
+                      <SectionNote className="px-4 py-3">
+                        {t("settings.permissions.description")}
+                      </SectionNote>
+                    </div>
+                  )}
+                </SettingsGroup>
               </SettingsSection>
 
               <SettingsSection {...sectionProps("network")}>
@@ -1104,17 +1062,184 @@ export function SettingsDialog({
                     </Button>
                   </SettingRow>
                 </SettingsCard>
+                <div
+                  data-settings-target="launches"
+                  tabIndex={-1}
+                  className="scroll-mt-3 focus:outline-none"
+                >
+                  <SettingsCard>
+                    <SettingRow
+                      label={t("settings.launches.delay")}
+                      description={t("settings.launches.delayDescription")}
+                    >
+                      <SettingSlider
+                        slot="settings-bulk-launch-delay"
+                        value={
+                          settings.bulk_launch_delay_ms ??
+                          DEFAULT_BULK_LAUNCH_DELAY_MS
+                        }
+                        stops={BULK_LAUNCH_DELAY_STOPS}
+                        label={t("settings.launches.delay")}
+                        format={(ms) =>
+                          t("settings.launches.seconds", {
+                            value: (ms / 1000).toLocaleString(i18n.language, {
+                              maximumFractionDigits: 1,
+                            }),
+                          })
+                        }
+                        onChange={(ms) => update({ bulk_launch_delay_ms: ms })}
+                      />
+                    </SettingRow>
+                    <SettingRow
+                      label={t("settings.launches.concurrency")}
+                      description={t(
+                        "settings.launches.concurrencyDescription",
+                      )}
+                    >
+                      <SettingSlider
+                        slot="settings-bulk-launch-concurrency"
+                        value={
+                          settings.bulk_launch_concurrency ??
+                          DEFAULT_BULK_LAUNCH_CONCURRENCY
+                        }
+                        stops={BULK_LAUNCH_CONCURRENCY_STOPS}
+                        label={t("settings.launches.concurrency")}
+                        format={(count) => String(count)}
+                        onChange={(count) =>
+                          update({ bulk_launch_concurrency: count })
+                        }
+                      />
+                    </SettingRow>
+                    <SwitchRow
+                      id="settings-require-route"
+                      label={t("settings.privacy.requireRoute")}
+                      description={t(
+                        "settings.privacy.requireRouteDescription",
+                      )}
+                      checked={settings.require_route_for_launch ?? false}
+                      onCheckedChange={(v) =>
+                        update({ require_route_for_launch: v })
+                      }
+                    />
+                    <AnimatedDisclosureContent
+                      open={!(settings.require_route_for_launch ?? false)}
+                    >
+                      <SwitchRow
+                        id="settings-ask-route"
+                        label={t("settings.privacy.askRoute")}
+                        description={t("settings.privacy.askRouteDescription")}
+                        checked={settings.ask_route_for_launch ?? false}
+                        onCheckedChange={(v) =>
+                          update({ ask_route_for_launch: v })
+                        }
+                      />
+                    </AnimatedDisclosureContent>
+                  </SettingsCard>
+                </div>
+                <SettingsGroup
+                  group="launch-checks"
+                  label={t("settings.groups.launchChecks")}
+                  open={groupOpen("launch-checks")}
+                  onToggle={() => toggleGroup("launch-checks")}
+                >
+                  <SwitchRow
+                    id="settings-consistency-warning"
+                    label={t("settings.privacy.consistencyWarning")}
+                    description={t(
+                      "settings.privacy.consistencyWarningDescription",
+                    )}
+                    checked={!(settings.fingerprint_gate_disabled ?? false)}
+                    onCheckedChange={(v) =>
+                      update({ fingerprint_gate_disabled: !v })
+                    }
+                  />
+                  <SwitchRow
+                    id="settings-vpn-extension-warning"
+                    label={t("settings.privacy.vpnExtensionWarning")}
+                    description={t(
+                      "settings.privacy.vpnExtensionWarningDescription",
+                    )}
+                    checked={
+                      !(settings.vpn_extension_warning_disabled ?? false)
+                    }
+                    onCheckedChange={(v) =>
+                      update({ vpn_extension_warning_disabled: !v })
+                    }
+                  />
+                </SettingsGroup>
               </SettingsSection>
 
-              <SettingsSection {...sectionProps("community")}>
-                <CommunityServicesSettings
-                  settings={settings}
-                  update={update}
-                />
+              <SettingsSection {...sectionProps("sync")}>
+                <div
+                  data-settings-target="encryption"
+                  tabIndex={-1}
+                  className="scroll-mt-3 focus:outline-none"
+                >
+                  <EncryptionSettings
+                    canUseEncryption={canUseEncryption}
+                    hasPassword={hasE2ePassword}
+                    onHasPasswordChange={setHasE2ePassword}
+                  />
+                </div>
+                {communityMode && (
+                  <CommunityServicesSettings
+                    settings={settings}
+                    update={update}
+                  />
+                )}
               </SettingsSection>
 
-              <SettingsSection {...sectionProps("privacy")}>
+              <SettingsSection {...sectionProps("engine")}>
+                <WayfernFontPacksSettings />
+              </SettingsSection>
+
+              <SettingsSection {...sectionProps("advanced")}>
                 <SettingsCard>
+                  {!isLinux && (
+                    <SwitchRow
+                      id="disable-auto-updates"
+                      label={t("settings.disableAutoUpdates")}
+                      description={t("settings.disableAutoUpdatesDescription")}
+                      checked={settings.disable_auto_updates ?? false}
+                      onCheckedChange={(v) =>
+                        update({ disable_auto_updates: v })
+                      }
+                    />
+                  )}
+                  <SwitchRow
+                    id="keep-decrypted-profiles-in-ram"
+                    label={t("settings.keepDecryptedProfilesInRam")}
+                    description={t(
+                      "settings.keepDecryptedProfilesInRamDescription",
+                    )}
+                    checked={settings.keep_decrypted_profiles_in_ram ?? false}
+                    onCheckedChange={(v) =>
+                      update({ keep_decrypted_profiles_in_ram: v })
+                    }
+                  />
+                  <SettingRow
+                    label={t("settings.advanced.clearCache")}
+                    description={t("settings.advanced.clearCacheDescription")}
+                  >
+                    <LoadingButton
+                      size="sm"
+                      variant="soft"
+                      className="h-8"
+                      isLoading={isClearingCache}
+                      onClick={() => {
+                        void handleClearCache();
+                      }}
+                    >
+                      {t("settings.clear")}
+                    </LoadingButton>
+                  </SettingRow>
+                </SettingsCard>
+                <SettingsGroup
+                  group="data"
+                  label={t("settings.groups.data")}
+                  open={groupOpen("data")}
+                  onToggle={() => toggleGroup("data")}
+                >
                   <SwitchRow
                     id="settings-record-sites"
                     label={t("settings.privacy.recordSites")}
@@ -1166,64 +1291,13 @@ export function SettingsDialog({
                       {t("settings.clear")}
                     </LoadingButton>
                   </SettingRow>
-                </SettingsCard>
-                <div
-                  data-settings-target="encryption"
-                  tabIndex={-1}
-                  className="scroll-mt-3 focus:outline-none"
+                </SettingsGroup>
+                <SettingsGroup
+                  group="logs"
+                  label={t("settings.groups.logs")}
+                  open={groupOpen("logs")}
+                  onToggle={() => toggleGroup("logs")}
                 >
-                  <EncryptionSettings
-                    canUseEncryption={canUseEncryption}
-                    hasPassword={hasE2ePassword}
-                    onHasPasswordChange={setHasE2ePassword}
-                  />
-                </div>
-              </SettingsSection>
-
-              <SettingsSection {...sectionProps("wayfern")}>
-                <WayfernFontPacksSettings />
-              </SettingsSection>
-
-              <SettingsSection {...sectionProps("advanced")}>
-                <SettingsCard>
-                  {!isLinux && (
-                    <SwitchRow
-                      id="disable-auto-updates"
-                      label={t("settings.disableAutoUpdates")}
-                      description={t("settings.disableAutoUpdatesDescription")}
-                      checked={settings.disable_auto_updates ?? false}
-                      onCheckedChange={(v) =>
-                        update({ disable_auto_updates: v })
-                      }
-                    />
-                  )}
-                  <SwitchRow
-                    id="keep-decrypted-profiles-in-ram"
-                    label={t("settings.keepDecryptedProfilesInRam")}
-                    description={t(
-                      "settings.keepDecryptedProfilesInRamDescription",
-                    )}
-                    checked={settings.keep_decrypted_profiles_in_ram ?? false}
-                    onCheckedChange={(v) =>
-                      update({ keep_decrypted_profiles_in_ram: v })
-                    }
-                  />
-                  <SettingRow
-                    label={t("settings.advanced.clearCache")}
-                    description={t("settings.advanced.clearCacheDescription")}
-                  >
-                    <LoadingButton
-                      size="sm"
-                      variant="soft"
-                      className="h-8"
-                      isLoading={isClearingCache}
-                      onClick={() => {
-                        void handleClearCache();
-                      }}
-                    >
-                      {t("settings.clear")}
-                    </LoadingButton>
-                  </SettingRow>
                   <SettingRow
                     label={t("settings.advanced.logs")}
                     description={t("settings.advanced.copyLogsDescription")}
@@ -1264,6 +1338,64 @@ export function SettingsDialog({
                   <SettingBlock label={t("logViewer.title")}>
                     <LogViewer />
                   </SettingBlock>
+                </SettingsGroup>
+                <SettingsCard>
+                  <div className="flex flex-col gap-0.5 px-4 py-3.5">
+                    <span className="text-sm leading-snug font-medium">
+                      {t("settings.groups.experimental")}
+                    </span>
+                    <p className="text-xs leading-relaxed text-pretty text-muted-foreground">
+                      {t("settings.experimental.description")}
+                    </p>
+                  </div>
+                  <SettingRow
+                    htmlFor="settings-experimental-previews"
+                    label={t("settings.experimental.previews")}
+                    description={t("settings.experimental.previewsDescription")}
+                  >
+                    <AnimatedSwitch
+                      id="settings-experimental-previews"
+                      data-slot="settings-experimental-previews"
+                      aria-label={t("settings.experimental.previews")}
+                      checked={previewsOn}
+                      onCheckedChange={(v) =>
+                        setExperimentalEnabled("previews", v === true)
+                      }
+                    />
+                  </SettingRow>
+                  <SettingRow
+                    htmlFor="settings-experimental-tips"
+                    label={t("settings.experimental.tips")}
+                    description={t("settings.experimental.tipsDescription")}
+                  >
+                    <AnimatedSwitch
+                      id="settings-experimental-tips"
+                      data-slot="settings-experimental-tips"
+                      aria-label={t("settings.experimental.tips")}
+                      disabled={tipsAutoShow === null}
+                      checked={tipsAutoShow ?? false}
+                      onCheckedChange={(v) =>
+                        void toggleTipsAutoShow(v === true)
+                      }
+                    />
+                  </SettingRow>
+                  <SettingRow
+                    htmlFor="settings-experimental-group-bookmarks"
+                    label={t("settings.experimental.groupBookmarks")}
+                    description={t(
+                      "settings.experimental.groupBookmarksDescription",
+                    )}
+                  >
+                    <AnimatedSwitch
+                      id="settings-experimental-group-bookmarks"
+                      data-slot="settings-experimental-group-bookmarks"
+                      aria-label={t("settings.experimental.groupBookmarks")}
+                      checked={groupBookmarksOn}
+                      onCheckedChange={(v) =>
+                        setExperimentalEnabled("groupBookmarks", v === true)
+                      }
+                    />
+                  </SettingRow>
                 </SettingsCard>
               </SettingsSection>
 
@@ -1300,6 +1432,57 @@ export function SettingsDialog({
         onClose={() => setDnsBlocklistDialogOpen(false)}
       />
     </>
+  );
+}
+
+/** A folded group of less-used settings inside a section. */
+function SettingsGroup({
+  group,
+  label,
+  open,
+  onToggle,
+  children,
+}: {
+  group: string;
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      data-slot="settings-group"
+      data-group={group}
+      data-open={open ? "true" : "false"}
+      className="rounded-xl bg-foreground/5"
+    >
+      <button
+        type="button"
+        data-slot="settings-group-toggle"
+        data-group={group}
+        aria-expanded={open}
+        onClick={onToggle}
+        className={cn(
+          "flex w-full cursor-pointer items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium",
+          FOCUS_RING,
+        )}
+      >
+        {label}
+        <LuChevronRight
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-150 motion-reduce:transition-none",
+            open && "rotate-90",
+          )}
+        />
+      </button>
+      <AnimatedDisclosureContent
+        open={open}
+        className="divide-y divide-foreground/8 border-t border-foreground/8"
+      >
+        {children}
+      </AnimatedDisclosureContent>
+    </div>
   );
 }
 
@@ -1350,9 +1533,20 @@ function StatusChip({
   );
 }
 
-function SectionNote({ children }: { children: ReactNode }) {
+function SectionNote({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <p className="px-1 text-xs leading-relaxed text-pretty text-muted-foreground">
+    <p
+      className={cn(
+        "px-1 text-xs leading-relaxed text-pretty text-muted-foreground",
+        className,
+      )}
+    >
       {children}
     </p>
   );

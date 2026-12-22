@@ -4892,32 +4892,45 @@ export function ProfilesDataTable({
       >
         {filterControls}
         <div className="flex flex-wrap items-center gap-1.5">
-          <div
-            role="group"
-            aria-label={t("profileTable.columnPresets.label")}
-            className="flex items-center gap-0.5 rounded-lg bg-foreground/5 p-0.5"
-          >
-            {(["daily", "management"] as const).map((preset) => (
-              <Button
-                key={preset}
-                type="button"
-                size="sm"
-                variant={activeColumnPreset === preset ? "soft" : "subtle"}
-                aria-pressed={activeColumnPreset === preset}
-                data-profile-column-preset={preset}
-                disabled={!view.loaded}
-                className="h-7 rounded-md px-2 text-xs"
-                onClick={() =>
-                  view.setVisibility((previous) =>
-                    applyProfileColumnPreset(previous, preset),
-                  )
-                }
-              >
-                {t(`profileTable.columnPresets.${preset}`)}
-              </Button>
-            ))}
-          </div>
-          <TableViewControls table={table} view={view} labels={columnLabels} />
+          <TableViewControls
+            table={table}
+            view={view}
+            labels={columnLabels}
+            presets={
+              <div className="space-y-1">
+                <p className="px-1 text-xs font-medium text-muted-foreground">
+                  {t("profileTable.columnPresets.label")}
+                </p>
+                <div
+                  role="group"
+                  aria-label={t("profileTable.columnPresets.label")}
+                  className="flex items-center gap-0.5 rounded-lg bg-foreground/5 p-0.5"
+                >
+                  {(["daily", "management"] as const).map((preset) => (
+                    <Button
+                      key={preset}
+                      type="button"
+                      size="sm"
+                      variant={
+                        activeColumnPreset === preset ? "soft" : "subtle"
+                      }
+                      aria-pressed={activeColumnPreset === preset}
+                      data-profile-column-preset={preset}
+                      disabled={!view.loaded}
+                      className="h-7 flex-1 rounded-md px-2 text-xs"
+                      onClick={() =>
+                        view.setVisibility((previous) =>
+                          applyProfileColumnPreset(previous, preset),
+                        )
+                      }
+                    >
+                      {t(`profileTable.columnPresets.${preset}`)}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            }
+          />
         </div>
       </div>
       <div

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   LuBookOpen,
   LuBrain,
+  LuChevronRight,
   LuInbox,
   LuLayoutGrid,
   LuLayoutTemplate,
@@ -433,84 +434,115 @@ export function AgentSidebar({
           <LuPlus className="size-4 shrink-0" aria-hidden="true" />
           {t("agent.chat.newChat")}
         </button>
-        <button
-          type="button"
-          data-slot="agent-templates-open"
-          aria-current={selected.kind === "templates" ? "true" : undefined}
-          onClick={() => {
-            choose({ kind: "templates" });
-          }}
-          className={sidebarRow(selected.kind === "templates", "h-9")}
-        >
-          <LuLayoutTemplate
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          {t("agent.templates.title")}
-        </button>
-        <button
-          type="button"
-          data-slot="agent-inbox-open"
-          aria-current={selected.kind === "inbox" ? "true" : undefined}
-          onClick={() => {
-            choose({ kind: "inbox" });
-          }}
-          className={sidebarRow(selected.kind === "inbox", "h-9")}
-        >
-          <LuInbox
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <span className="min-w-0 flex-1 truncate">
-            {t("agent.inbox.title")}
-          </span>
-          {waiting > 0 && (
-            <span
-              data-slot="agent-inbox-count"
-              className="rounded-full bg-warning/15 px-1.5 text-xs tabular-nums text-warning-text"
-            >
-              {waiting}
-            </span>
-          )}
-        </button>
-        {!local && (
-          <button
-            type="button"
-            data-slot="agent-playbooks-open"
-            aria-current={selected.kind === "playbooks" ? "true" : undefined}
-            onClick={() => {
-              choose({ kind: "playbooks" });
-            }}
-            className={sidebarRow(selected.kind === "playbooks", "h-9")}
-          >
-            <LuBookOpen
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-            {t("agent.playbooks.title")}
-          </button>
-        )}
-        <button
-          type="button"
-          data-slot="agent-memory-open"
-          aria-current={selected.kind === "memory" ? "true" : undefined}
-          onClick={() => {
-            choose({ kind: "memory", profileId: null });
-          }}
-          className={sidebarRow(selected.kind === "memory", "h-9")}
-        >
-          <LuBrain
-            className="size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          {t("agent.memory.title")}
-        </button>
         <SearchField
           value={query}
           onChange={setQuery}
           placeholder={t("common.buttons.search")}
           slot="agent-sidebar-search"
         />
+        <details
+          data-slot="agent-more-tools"
+          className="group flex flex-col gap-1"
+        >
+          <summary
+            data-slot="agent-more-tools-toggle"
+            className={cn(
+              sidebarRow(
+                false,
+                "h-9 list-none [&::-webkit-details-marker]:hidden",
+              ),
+            )}
+          >
+            <LuChevronRight
+              className="size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-open:rotate-90 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
+            <span className="min-w-0 flex-1 truncate">
+              {t("agent.sidebar.moreTools")}
+            </span>
+            {waiting > 0 && (
+              <span className="rounded-full bg-warning/15 px-1.5 text-xs tabular-nums text-warning-text">
+                {waiting}
+              </span>
+            )}
+          </summary>
+          <div className="flex flex-col gap-1 pl-2">
+            <button
+              type="button"
+              data-slot="agent-templates-open"
+              aria-current={selected.kind === "templates" ? "true" : undefined}
+              onClick={() => {
+                choose({ kind: "templates" });
+              }}
+              className={sidebarRow(selected.kind === "templates", "h-9")}
+            >
+              <LuLayoutTemplate
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              {t("agent.templates.title")}
+            </button>
+            <button
+              type="button"
+              data-slot="agent-inbox-open"
+              aria-current={selected.kind === "inbox" ? "true" : undefined}
+              onClick={() => {
+                choose({ kind: "inbox" });
+              }}
+              className={sidebarRow(selected.kind === "inbox", "h-9")}
+            >
+              <LuInbox
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              <span className="min-w-0 flex-1 truncate">
+                {t("agent.inbox.title")}
+              </span>
+              {waiting > 0 && (
+                <span
+                  data-slot="agent-inbox-count"
+                  className="rounded-full bg-warning/15 px-1.5 text-xs tabular-nums text-warning-text"
+                >
+                  {waiting}
+                </span>
+              )}
+            </button>
+            {!local && (
+              <button
+                type="button"
+                data-slot="agent-playbooks-open"
+                aria-current={
+                  selected.kind === "playbooks" ? "true" : undefined
+                }
+                onClick={() => {
+                  choose({ kind: "playbooks" });
+                }}
+                className={sidebarRow(selected.kind === "playbooks", "h-9")}
+              >
+                <LuBookOpen
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                {t("agent.playbooks.title")}
+              </button>
+            )}
+            <button
+              type="button"
+              data-slot="agent-memory-open"
+              aria-current={selected.kind === "memory" ? "true" : undefined}
+              onClick={() => {
+                choose({ kind: "memory", profileId: null });
+              }}
+              className={sidebarRow(selected.kind === "memory", "h-9")}
+            >
+              <LuBrain
+                className="size-4 shrink-0 text-muted-foreground"
+                aria-hidden="true"
+              />
+              {t("agent.memory.title")}
+            </button>
+          </div>
+        </details>
       </div>
       {!local && <ChatSyncLock />}
       <FadingScrollArea className="-mx-1 min-h-0 flex-1 px-1">

@@ -127,7 +127,10 @@
       "light": "Clair",
       "dark": "Sombre",
       "system": "Système",
-      "interfaceSize": "Taille de l'interface"
+      "interfaceSize": "Taille de l'interface",
+      "accent": "Couleur d'accent",
+      "accentDescription": "Une seule couleur d'accent pour les boutons, liens et mises en évidence.",
+      "customAccent": "Couleur personnalisée"
     },
     "language": {
       "title": "Langue",
@@ -363,6 +366,27 @@
         "success": "Packs de polices Wayfern complets restaurés.",
         "notNeeded": "Tous les packs de polices sont installés."
       }
+    },
+    "sections": {
+      "general": "Général",
+      "sync": "Synchronisation et équipe",
+      "engine": "Moteur"
+    },
+    "groups": {
+      "system": "Système",
+      "launchChecks": "Vérifications de lancement",
+      "data": "Données et confidentialité",
+      "logs": "Journaux",
+      "experimental": "Expérimental"
+    },
+    "experimental": {
+      "description": "Des surfaces optionnelles qui restent masquées tant que vous ne les activez pas.",
+      "previews": "Aperçus en direct",
+      "previewsDescription": "Afficher Aperçus en direct dans le menu Plus.",
+      "groupBookmarks": "Signets de groupe",
+      "groupBookmarksDescription": "Afficher la colonne et l’éditeur de signets sur les groupes.",
+      "tips": "Afficher des astuces sur la page Profils",
+      "tipsDescription": "Affiche une astuce quotidienne et des repères sur la page Profils. La visite de démarrage est toujours affichée."
     }
   },
   "header": {
@@ -4682,7 +4706,8 @@
     "sidebar": {
       "live": "En cours",
       "noMatch": "Aucun résultat.",
-      "nextRun": "Prochaine {{when}}"
+      "nextRun": "Prochaine {{when}}",
+      "moreTools": "Plus d’outils"
     },
     "console": {
       "title": "Agents connectés",

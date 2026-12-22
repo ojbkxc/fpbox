@@ -127,7 +127,10 @@
       "light": "Claro",
       "dark": "Oscuro",
       "system": "Sistema",
-      "interfaceSize": "Tamaño de la interfaz"
+      "interfaceSize": "Tamaño de la interfaz",
+      "accent": "Color de acento",
+      "accentDescription": "Un solo color de acento para botones, enlaces y resaltados.",
+      "customAccent": "Color personalizado"
     },
     "language": {
       "title": "Idioma",
@@ -363,6 +366,27 @@
         "success": "Paquetes de fuentes completos de Wayfern restaurados.",
         "notNeeded": "Todos los paquetes de fuentes están instalados."
       }
+    },
+    "sections": {
+      "general": "General",
+      "sync": "Sincronización y equipo",
+      "engine": "Motor"
+    },
+    "groups": {
+      "system": "Sistema",
+      "launchChecks": "Comprobaciones de inicio",
+      "data": "Datos y privacidad",
+      "logs": "Registros",
+      "experimental": "Experimental"
+    },
+    "experimental": {
+      "description": "Interfaces opcionales que permanecen ocultas hasta que las actives.",
+      "previews": "Vistas previas en vivo",
+      "previewsDescription": "Mostrar Vistas previas en vivo en el menú Más.",
+      "groupBookmarks": "Marcadores de grupo",
+      "groupBookmarksDescription": "Mostrar la columna y el editor de marcadores en los grupos.",
+      "tips": "Mostrar consejos en la página de perfiles",
+      "tipsDescription": "Muestra un consejo diario y marcas de guía en la página de perfiles. El recorrido inicial siempre se muestra."
     }
   },
   "header": {
@@ -4682,7 +4706,8 @@
     "sidebar": {
       "live": "En curso",
       "noMatch": "No hay coincidencias.",
-      "nextRun": "Próxima {{when}}"
+      "nextRun": "Próxima {{when}}",
+      "moreTools": "Más herramientas"
     },
     "console": {
       "title": "Agentes conectados",

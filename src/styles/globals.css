@@ -73,106 +73,96 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* `.light` scopes the light palette to one element, for theme previews. */
+/* Neutral low-saturation palette: one accent, 1px borders, quiet tints.
+   `.light` scopes the light palette to one element, for theme previews. */
 :root,
 .light {
   --radius: 0.625rem;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --ease-in: cubic-bezier(0.5, 0, 0.75, 0);
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.141 0.005 285.823);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.141 0.005 285.823);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.141 0.005 285.823);
-  --primary: oklch(0.21 0.006 285.885);
-  --primary-foreground: oklch(0.985 0 0);
-  --primary-text: oklch(0.21 0.006 285.885);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.967 0.001 286.375);
-  --muted-foreground: oklch(0.552 0.016 285.938);
-  --accent: oklch(0.967 0.001 286.375);
-  --accent-foreground: oklch(0.21 0.006 285.885);
-  --destructive: oklch(0.577 0.245 27.325);
-  --destructive-foreground: oklch(0.985 0 0);
-  --destructive-text: #b91c1c;
-  --success: oklch(0.6 0.2 145);
-  --success-foreground: oklch(0.985 0 0);
-  --success-text: #15753a;
-  --warning: oklch(0.75 0.15 75);
-  --warning-foreground: oklch(0.141 0.005 285.823);
-  --warning-text: #854d0e;
-  --border: oklch(0.92 0.004 286.32);
-  --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.141 0.005 285.823);
-  --sidebar-primary: oklch(0.21 0.006 285.885);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.967 0.001 286.375);
-  --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-  --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.705 0.015 286.067);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --background: #ffffff;
+  --foreground: #1f2328;
+  --card: #ffffff;
+  --card-foreground: #1f2328;
+  --popover: #ffffff;
+  --popover-foreground: #1f2328;
+  --primary: #3667cf;
+  --primary-foreground: #ffffff;
+  --primary-text: #325fbe;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #1f2328;
+  --muted: #f4f4f5;
+  --muted-foreground: #5c6370;
+  --accent: #f0f1f3;
+  --accent-foreground: #1f2328;
+  --destructive: #c4362b;
+  --destructive-foreground: #ffffff;
+  --destructive-text: #b33127;
+  --success: #1b7f4b;
+  --success-foreground: #ffffff;
+  --success-text: #187243;
+  --warning: #8a5a00;
+  --warning-foreground: #ffffff;
+  --warning-text: #885900;
+  --border: #e3e5e8;
+  --input: #8b8c8e;
+  --ring: #325fbe;
+  --chart-1: #3b6fd9;
+  --chart-2: #1b7f4b;
+  --chart-3: #8a5a00;
+  --chart-4: #7a5bd1;
+  --chart-5: #b3542b;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #1f2328;
+  --sidebar-primary: #3667cf;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f0f1f3;
+  --sidebar-accent-foreground: #1f2328;
+  --sidebar-border: #e3e5e8;
+  --sidebar-ring: #3360bc;
 }
 
 .dark {
-  /* Donut Mono — redesign monochrome palette */
-  --background: #070707;
-  --foreground: #ffffff;
-  --card: #0e0e0e;
-  --card-foreground: #e4e4e4;
-  --popover: #0e0e0e;
-  --popover-foreground: #e4e4e4;
-  --primary: #ffffff;
-  --primary-foreground: #070707;
-  --primary-text: #ffffff;
-  --secondary: #161616;
-  --secondary-foreground: #e4e4e4;
-  --muted: #161616;
-  --muted-foreground: #a0a0a0;
-  --accent: #1f1f1f;
-  --accent-foreground: #ffffff;
-  --destructive: #ec6a5e;
-  --destructive-foreground: #070707;
-  --destructive-text: #ec6a5e;
-  --success: #61c554;
-  --success-foreground: #070707;
-  --success-text: #61c554;
-  --warning: #f4be4f;
-  --warning-foreground: #070707;
-  --warning-text: #f4be4f;
-  --border: rgba(255, 255, 255, 0.06);
-  --input: rgba(255, 255, 255, 0.1);
-  --ring: #6b6b6b;
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.21 0.006 285.885);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.274 0.006 286.033);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.552 0.016 285.938);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
+  --background: #141415;
+  --foreground: #ececec;
+  --card: #1b1b1d;
+  --card-foreground: #ececec;
+  --popover: #1b1b1d;
+  --popover-foreground: #ececec;
+  --primary: #7aa2f7;
+  --primary-foreground: #141415;
+  --primary-text: #7aa2f7;
+  --secondary: #26262a;
+  --secondary-foreground: #ececec;
+  --muted: #26262a;
+  --muted-foreground: #a3a6ad;
+  --accent: #2d2d32;
+  --accent-foreground: #f2f2f2;
+  --destructive: #f07a6f;
+  --destructive-foreground: #141415;
+  --destructive-text: #f07a6f;
+  --success: #6cc28a;
+  --success-foreground: #141415;
+  --success-text: #6cc28a;
+  --warning: #e6b45a;
+  --warning-foreground: #141415;
+  --warning-text: #e6b45a;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.341);
+  --ring: #7aa2f7;
+  --chart-1: #7aa2f7;
+  --chart-2: #6cc28a;
+  --chart-3: #e6b45a;
+  --chart-4: #b18cf2;
+  --chart-5: #f08a7a;
+  --sidebar: #141415;
+  --sidebar-foreground: #ececec;
+  --sidebar-primary: #7aa2f7;
+  --sidebar-primary-foreground: #141415;
+  --sidebar-accent: #2d2d32;
+  --sidebar-accent-foreground: #f2f2f2;
+  --sidebar-border: rgba(255, 255, 255, 0.09);
+  --sidebar-ring: #7aa2f7;
 }
 
 @layer base {
@@ -391,59 +381,12 @@
   }
 }
 
-/* The rail logo's wiggle (`animate-[wiggle_0.3s_ease-in-out]`). */
-@keyframes wiggle {
-  0%,
-  100% {
-    rotate: 0deg;
-  }
-  25% {
-    rotate: -8deg;
-  }
-  75% {
-    rotate: 8deg;
-  }
-}
-
-/* A light that crosses a working segment of an agent run's strip
-   (`animate-[agent-sweep_...]`); the segment keeps its own color. */
-@keyframes agent-sweep {
-  from {
-    translate: -100% 0;
-  }
-  to {
-    translate: 100% 0;
-  }
-}
-
-/* A running profile's eye in the profile table (`WindowEye`): it opens with
-   the window, blinks every few seconds and glances aside now and then. */
+/* A running profile's eye in the profile table (`WindowEye`): it opens once
+   with the window and then stays still. */
 @keyframes eye-open {
   from {
     scale: 1 0;
     opacity: 0;
-  }
-}
-@keyframes eye-blink {
-  0%,
-  94%,
-  100% {
-    scale: 1 1;
-  }
-  97% {
-    scale: 1 0.1;
-  }
-}
-@keyframes eye-look {
-  0%,
-  45%,
-  75%,
-  100% {
-    translate: 0 0;
-  }
-  52%,
-  68% {
-    translate: 2px 0;
   }
 }
 @layer components {
@@ -454,12 +397,6 @@
   .eye-look {
     transform-box: fill-box;
     transform-origin: center;
-  }
-  .eye-blink {
-    animation: eye-blink 5s ease-in-out infinite;
-  }
-  .eye-look {
-    animation: eye-look 10s ease-in-out infinite;
   }
 }
 
@@ -515,42 +452,16 @@
   animation-duration: 200ms;
 }
 
-/* Translucent material for floating chrome (modals, popovers, menus).
-   Uses theme variables so it adapts to every theme; falls back to the solid
-   surface when the user prefers reduced transparency. Never stack two
-   material surfaces on top of each other. */
+/* Solid surfaces for floating chrome (modals, popovers, menus). The
+   GPT-style shell stays flat: no backdrop blur, no translucent mixing. */
 .surface-material {
-  background-color: color-mix(in oklab, var(--background) 85%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
+  background-color: var(--background);
 }
 
 .surface-material-popover {
-  background-color: color-mix(in oklab, var(--popover) 85%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
+  background-color: var(--popover);
 }
 
 .surface-material-card {
-  background-color: color-mix(in oklab, var(--card) 85%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  .surface-material {
-    background-color: var(--background);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .surface-material-popover {
-    background-color: var(--popover);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .surface-material-card {
-    background-color: var(--card);
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
+  background-color: var(--card);
 }

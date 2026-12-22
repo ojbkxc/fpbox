@@ -127,7 +127,10 @@
       "light": "Light",
       "dark": "Dark",
       "system": "System",
-      "interfaceSize": "Interface size"
+      "interfaceSize": "Interface size",
+      "accent": "Accent color",
+      "accentDescription": "One accent color for buttons, links and highlights.",
+      "customAccent": "Custom color"
     },
     "language": {
       "title": "Language",
@@ -362,6 +365,27 @@
         "success": "Full Wayfern font packs restored.",
         "notNeeded": "All font packs are installed."
       }
+    },
+    "sections": {
+      "general": "General",
+      "sync": "Sync & Team",
+      "engine": "Engine"
+    },
+    "groups": {
+      "system": "System",
+      "launchChecks": "Launch checks",
+      "data": "Data & privacy",
+      "logs": "Logs",
+      "experimental": "Experimental"
+    },
+    "experimental": {
+      "description": "Optional surfaces that stay out of the way until you turn them on.",
+      "previews": "Live previews",
+      "previewsDescription": "Show Live previews in the More menu.",
+      "groupBookmarks": "Group bookmarks",
+      "groupBookmarksDescription": "Show the bookmarks column and editor on groups.",
+      "tips": "Show tips on Profiles",
+      "tipsDescription": "Show a daily tip and coach marks on the Profiles page. The first-run tour is always shown."
     }
   },
   "header": {
@@ -4629,7 +4653,8 @@
     "sidebar": {
       "live": "Working now",
       "noMatch": "Nothing matches.",
-      "nextRun": "Next {{when}}"
+      "nextRun": "Next {{when}}",
+      "moreTools": "More tools"
     },
     "console": {
       "title": "Connected agents",

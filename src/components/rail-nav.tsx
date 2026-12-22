@@ -23,6 +23,7 @@ import {
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
 import { type CoachAnchorId, tipAnchor } from "@/lib/coach-mark";
 import { launchDonutClone } from "@/lib/donut-physics";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 import { MOTION_EASE_OUT, MOTION_SPRING_POSITION } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { Logo } from "./icons/logo";
@@ -63,20 +64,8 @@ function useLogoEasterEgg({
   onNavigate: (page: AppPage) => void;
 }) {
   const reduceMotion = useReducedMotion();
-  const playfulMotion = useMotionAllowed();
   const clickTimestamps = useRef<number[]>([]);
-  const [isPressed, setIsPressed] = useState(false);
-  const [wobbleKey, setWobbleKey] = useState(0);
-  /** Wiggles earned by the cheat code, which arrives by keyboard by nature. */
-  const [cheerKey, setCheerKey] = useState(0);
   const [isFalling, setIsFalling] = useState(false);
-  /**
-   * Click count toward the bounce trigger while the user is on the profiles
-   * page. Capped at 4: each click here grows the logo by 25%, so step 4 has
-   * doubled the original size. Click 5 fires `triggerFall` and resets.
-   */
-  const [growStep, setGrowStep] = useState(0);
-  const resetTimeoutRef = useRef<number | null>(null);
   const [isHidden, setIsHidden] = useState(() => {
     try {
       return sessionStorage.getItem(LOGO_HIDDEN_KEY) === "1";
@@ -115,21 +104,13 @@ function useLogoEasterEgg({
     if (isFalling || isHidden) return;
 
     // First behaviour: any click from elsewhere in the app just routes the
-    // user back to the profiles list. Growing the donut requires the user
-    // to already be home — that keeps the easter egg from accidentally
-    // firing during normal navigation.
+    // user back to the profiles list. The easter egg only counts clicks while
+    // the user is already home, so it never fires during normal navigation.
     if (currentPage !== "profiles") {
       onNavigate("profiles");
       clickTimestamps.current = [];
-      setGrowStep(0);
-      if (resetTimeoutRef.current !== null) {
-        window.clearTimeout(resetTimeoutRef.current);
-        resetTimeoutRef.current = null;
-      }
       return;
     }
-
-    if (!playfulMotion) return;
 
     const now = Date.now();
     clickTimestamps.current = clickTimestamps.current.filter(
@@ -139,89 +120,19 @@ function useLogoEasterEgg({
 
     if (clickTimestamps.current.length >= CLICK_THRESHOLD) {
       clickTimestamps.current = [];
-      setGrowStep(0);
-      if (resetTimeoutRef.current !== null) {
-        window.clearTimeout(resetTimeoutRef.current);
-        resetTimeoutRef.current = null;
-      }
       triggerFall();
-    } else {
-      setGrowStep(
-        Math.min(clickTimestamps.current.length, CLICK_THRESHOLD - 1),
-      );
-      setWobbleKey((k) => k + 1);
-      if (resetTimeoutRef.current !== null) {
-        window.clearTimeout(resetTimeoutRef.current);
-      }
-      resetTimeoutRef.current = window.setTimeout(() => {
-        clickTimestamps.current = [];
-        setGrowStep(0);
-        resetTimeoutRef.current = null;
-      }, CLICK_WINDOW_MS);
     }
-  }, [
-    currentPage,
-    isFalling,
-    isHidden,
-    onNavigate,
-    triggerFall,
-    playfulMotion,
-  ]);
-
-  // Leaving the profiles page mid-streak cancels growth so we never end up
-  // with an outsized logo when the user returns later.
-  useEffect(() => {
-    if (currentPage !== "profiles" || !playfulMotion) {
-      clickTimestamps.current = [];
-      setGrowStep(0);
-      if (resetTimeoutRef.current !== null) {
-        window.clearTimeout(resetTimeoutRef.current);
-        resetTimeoutRef.current = null;
-      }
-    }
-  }, [currentPage, playfulMotion]);
-
-  // The cheat code (see useKonamiCode) is received with the same wiggle a
-  // click earns, so the donut visibly takes the credit. It is typed, so the
-  // pointer-only gate on click wiggles cannot apply; only reduced motion does.
-  useEffect(() => {
-    if (reduceMotion) return;
-    const onCheatCode = () => setCheerKey((k) => k + 1);
-    window.addEventListener("donut-cheat-code", onCheatCode);
-    return () => {
-      window.removeEventListener("donut-cheat-code", onCheatCode);
-    };
-  }, [reduceMotion]);
+  }, [currentPage, isFalling, isHidden, onNavigate, triggerFall]);
 
   useEffect(() => {
     if (!reduceMotion) return;
     cancelFallRef.current?.();
     cancelFallRef.current = null;
     setIsFalling(false);
-    setIsPressed(false);
     if (logoRef.current) logoRef.current.style.visibility = "";
   }, [reduceMotion]);
 
-  useEffect(() => {
-    return () => {
-      if (resetTimeoutRef.current !== null) {
-        window.clearTimeout(resetTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  return {
-    logoRef,
-    isPressed,
-    setIsPressed,
-    wobbleKey,
-    cheerKey,
-    isFalling,
-    isHidden,
-    growStep,
-    handleClick,
-    playfulMotion,
-  };
+  return { logoRef, isHidden, handleClick };
 }
 
 type PageIcon = React.ComponentType<{ className?: string }>;
@@ -465,24 +376,20 @@ export function RailNav({
   agentRequests = 0,
 }: RailNavProps) {
   const { t } = useTranslation();
-  const {
-    logoRef,
-    isPressed,
-    setIsPressed,
-    wobbleKey,
-    cheerKey,
-    isFalling,
-    isHidden,
-    growStep,
-    handleClick,
-    playfulMotion,
-  } = useLogoEasterEgg({ currentPage, onNavigate });
+  const { logoRef, isHidden, handleClick } = useLogoEasterEgg({
+    currentPage,
+    onNavigate,
+  });
+  // Live previews stay out of the More menu until turned on in Advanced.
+  const showPreviews = useExperimentalFeature("previews");
 
   const moreActions: Array<MoreMenuItem & { run: () => void }> = [
-    ...MORE_PAGES.map((item) => ({
-      ...item,
-      run: () => onNavigate(item.page),
-    })),
+    ...MORE_PAGES.filter((item) => item.id !== "previews" || showPreviews).map(
+      (item) => ({
+        ...item,
+        run: () => onNavigate(item.page),
+      }),
+    ),
     {
       id: "tips",
       Icon: LuLightbulb,
@@ -520,41 +427,8 @@ export function RailNav({
             FOCUS_RING,
           )}
           onClick={handleClick}
-          onPointerDown={() => {
-            setIsPressed(true);
-          }}
-          onPointerUp={() => {
-            setIsPressed(false);
-          }}
-          onPointerLeave={() => {
-            setIsPressed(false);
-          }}
         >
-          {/* Inner wrapper survives clicks (no `key`) so the scale change
-              animates smoothly across the wiggle layer's remounts. */}
-          <span
-            style={{
-              transform: !playfulMotion
-                ? "none"
-                : isPressed
-                  ? `scale(${(1 + growStep * 0.25) * 0.9})`
-                  : `scale(${1 + growStep * 0.25})`,
-            }}
-            className="inline-grid place-items-center transition-transform duration-300 ease-out motion-reduce:transition-none"
-          >
-            <span
-              key={`${wobbleKey}:${cheerKey}`}
-              className={cn(
-                "inline-grid place-items-center",
-                !isFalling &&
-                  !isPressed &&
-                  ((playfulMotion && wobbleKey > 0) || cheerKey > 0) &&
-                  "animate-[wiggle_0.3s_ease-in-out]",
-              )}
-            >
-              <Logo className="size-5 will-change-transform" />
-            </span>
-          </span>
+          <Logo className="size-5" />
         </button>
       ) : (
         <div className="size-7 shrink-0 [@media(max-height:460px)]:size-6" />

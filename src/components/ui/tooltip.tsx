@@ -52,7 +52,7 @@ function TooltipContent({
         sideOffset={sideOffset}
         alignOffset={alignOffset}
         className={cn(
-          "popup-motion popup-motion-fade z-50000 w-fit max-w-[min(24rem,calc(100vw-2rem))] origin-(--radix-tooltip-content-transform-origin) rounded-md bg-primary px-3 py-1.5 text-xs text-balance text-primary-foreground",
+          "popup-motion popup-motion-fade z-50000 w-fit max-w-[min(24rem,calc(100vw-2rem))] origin-(--radix-tooltip-content-transform-origin) rounded-md bg-foreground px-3 py-1.5 text-xs text-balance text-background",
           className,
         )}
         {...props}
@@ -60,7 +60,7 @@ function TooltipContent({
       >
         {children}
         <TooltipPrimitive.Arrow
-          className="z-50000 fill-primary"
+          className="z-50000 fill-foreground"
           style={
             arrowOffset !== 0
               ? { transform: `translateX(${-arrowOffset}px)` }

@@ -713,7 +713,7 @@ export function useTips({
     tips,
     planTips,
     seen: state?.seen ?? [],
-    autoShow: state?.auto_show ?? true,
+    autoShow: state?.auto_show ?? false,
     dialog,
     openTips,
     closeTips,

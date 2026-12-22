@@ -132,6 +132,7 @@ import {
   getEntitlements,
   isTeamLauncher,
 } from "@/lib/entitlements";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 import { stepInterfaceZoom } from "@/lib/interface-zoom";
 import { lazyNamed, preloadLazyChunks } from "@/lib/lazy-named";
 import { type ProfileSearchContext } from "@/lib/profile-search";
@@ -510,6 +511,8 @@ export default function Home() {
   const [currentPage, setCurrentPage] = useState<AppPage>("profiles");
   const currentPageRef = useRef(currentPage);
   currentPageRef.current = currentPage;
+  // Live previews are an opt-in surface; the page renders only when on.
+  const showPreviews = useExperimentalFeature("previews");
   // Which way the page transition moves: down the rail or back up it.
   const [pageMove, setPageMove] = useState<{ page: AppPage; dir: 1 | -1 }>({
     page: currentPage,
@@ -3336,15 +3339,16 @@ export default function Home() {
                 </div>
               )}
 
-              {currentPage === "previews" && (
-                <div className="flex min-h-0 flex-1 flex-col">
-                  <ProfilePreviewsPage
-                    profiles={profiles}
-                    runningProfileIds={runningProfiles}
-                    unlocked={automationUnlocked}
-                  />
-                </div>
-              )}
+              {currentPage === "previews" &&
+                (showPreviews ? (
+                  <div className="flex min-h-0 flex-1 flex-col">
+                    <ProfilePreviewsPage
+                      profiles={profiles}
+                      runningProfileIds={runningProfiles}
+                      unlocked={automationUnlocked}
+                    />
+                  </div>
+                ) : null)}
 
               {currentPage === "shortcuts" && (
                 <div className="flex min-h-0 flex-1 flex-col">

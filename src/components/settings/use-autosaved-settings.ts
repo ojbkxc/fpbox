@@ -71,7 +71,7 @@ const DEFAULTS: AppSettings = {
   api_port: 10108,
 };
 
-/** A stored palette, or Tokyo Night when none is stored yet. */
+/** A stored palette, or the dark palette when none is stored yet. */
 function withCustomTheme(settings: AppSettings): AppSettings {
   const stored = settings.custom_theme;
   return {
@@ -79,7 +79,7 @@ function withCustomTheme(settings: AppSettings): AppSettings {
     custom_theme:
       stored && Object.keys(stored).length > 0
         ? normalizeThemeColors(stored)
-        : (getThemeById("tokyo-night")?.colors ?? {}),
+        : (getThemeById("dark")?.colors ?? {}),
   };
 }
 

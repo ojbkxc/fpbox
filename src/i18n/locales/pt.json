@@ -127,7 +127,10 @@
       "light": "Claro",
       "dark": "Escuro",
       "system": "Sistema",
-      "interfaceSize": "Tamanho da interface"
+      "interfaceSize": "Tamanho da interface",
+      "accent": "Cor de destaque",
+      "accentDescription": "Uma cor de destaque para botões, links e destaques.",
+      "customAccent": "Cor personalizada"
     },
     "language": {
       "title": "Idioma",
@@ -363,6 +366,27 @@
         "success": "Pacotes de fontes completos do Wayfern restaurados.",
         "notNeeded": "Todos os pacotes de fontes estão instalados."
       }
+    },
+    "sections": {
+      "general": "Geral",
+      "sync": "Sincronização e equipe",
+      "engine": "Motor"
+    },
+    "groups": {
+      "system": "Sistema",
+      "launchChecks": "Verificações de inicialização",
+      "data": "Dados e privacidade",
+      "logs": "Registros",
+      "experimental": "Experimental"
+    },
+    "experimental": {
+      "description": "Telas opcionais que ficam ocultas até você ativá-las.",
+      "previews": "Pré-visualizações ao vivo",
+      "previewsDescription": "Mostrar Pré-visualizações ao vivo no menu Mais.",
+      "groupBookmarks": "Favoritos de grupo",
+      "groupBookmarksDescription": "Mostrar a coluna e o editor de favoritos nos grupos.",
+      "tips": "Mostrar dicas na página Perfis",
+      "tipsDescription": "Mostra uma dica diária e marcas de orientação na página Perfis. O tour inicial é sempre exibido."
     }
   },
   "header": {
@@ -4682,7 +4706,8 @@
     "sidebar": {
       "live": "Em andamento",
       "noMatch": "Nenhum resultado.",
-      "nextRun": "Próxima {{when}}"
+      "nextRun": "Próxima {{when}}",
+      "moreTools": "Mais ferramentas"
     },
     "console": {
       "title": "Agentes conectados",

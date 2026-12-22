@@ -127,7 +127,10 @@
       "light": "浅色",
       "dark": "深色",
       "system": "跟随系统",
-      "interfaceSize": "界面大小"
+      "interfaceSize": "界面大小",
+      "accent": "强调色",
+      "accentDescription": "按钮、链接与高亮共用的单一强调色。",
+      "customAccent": "自定义颜色"
     },
     "language": {
       "title": "语言",
@@ -362,6 +365,27 @@
         "success": "已恢复完整的 Wayfern 字体包。",
         "notNeeded": "全部字体包均已安装。"
       }
+    },
+    "sections": {
+      "general": "通用",
+      "sync": "同步与团队",
+      "engine": "引擎"
+    },
+    "groups": {
+      "system": "系统",
+      "launchChecks": "启动检查",
+      "data": "数据与隐私",
+      "logs": "日志",
+      "experimental": "实验性功能"
+    },
+    "experimental": {
+      "description": "默认收起的高级界面，开启后才会出现。",
+      "previews": "实时预览",
+      "previewsDescription": "在「更多」菜单中显示实时预览。",
+      "groupBookmarks": "分组书签",
+      "groupBookmarksDescription": "在分组中显示书签列与编辑器。",
+      "tips": "在配置文件页面显示提示",
+      "tipsDescription": "在配置文件页面显示每日小贴士与引导标记。首次引导始终会显示。"
     }
   },
   "header": {
@@ -4629,7 +4653,8 @@
     "sidebar": {
       "live": "正在运行",
       "noMatch": "没有匹配项。",
-      "nextRun": "下次 {{when}}"
+      "nextRun": "下次 {{when}}",
+      "moreTools": "更多工具"
     },
     "console": {
       "title": "已连接的智能体",

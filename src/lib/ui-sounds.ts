@@ -456,7 +456,7 @@ export function resolveSoundSettings(
   settings: SoundSettings,
 ): ResolvedSoundSettings {
   return {
-    enabled: settings.ui_sounds ?? true,
+    enabled: settings.ui_sounds ?? false,
     volume: clampVolume(settings.ui_sound_volume),
     pack: resolvePack(settings.ui_sound_pack),
     categories: {

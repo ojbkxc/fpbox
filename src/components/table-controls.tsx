@@ -6,7 +6,7 @@ import type {
   LegacyTable as Table,
 } from "@tanstack/react-table/legacy";
 import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useLayoutEffect, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { useTranslation } from "react-i18next";
 import {
@@ -608,10 +608,13 @@ export function TableViewControls<T extends RowData>({
   table,
   view,
   labels,
+  presets,
 }: {
   table: Table<T>;
   view: TableView;
   labels: TableColumnLabel[];
+  /** Optional quick column layouts shown at the top of the View popover. */
+  presets?: ReactNode;
 }) {
   const { t } = useTranslation();
   const motionAllowed = useMotionAllowed();
@@ -838,6 +841,7 @@ export function TableViewControls<T extends RowData>({
           </Button>
         </PopoverTrigger>
         <PopoverContent align="end" className="w-72 space-y-3 p-3">
+          {presets}
           <div className="space-y-1">
             <p className="px-1 text-xs font-medium text-muted-foreground">
               {t("tables.columns")}

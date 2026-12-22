@@ -10,6 +10,7 @@ import {
 import {
   applyThemeColors,
   clearThemeColors,
+  normalizeThemeId,
   withThemeTransition,
 } from "@/lib/themes";
 
@@ -63,10 +64,11 @@ export function CustomThemeProvider({ children }: CustomThemeProviderProps) {
   // still paying for a full-document snapshot.
   const setTheme = useCallback(
     (newTheme: string, options?: { animate?: boolean }) => {
-      setThemeState(newTheme);
+      const normalized = normalizeThemeId(newTheme);
+      setThemeState(normalized);
       const apply = () => {
-        if (newTheme !== "custom") {
-          applyClassToHtml(newTheme);
+        if (normalized !== "custom") {
+          applyClassToHtml(normalized);
         }
       };
       if (options?.animate === false) {
@@ -83,7 +85,7 @@ export function CustomThemeProvider({ children }: CustomThemeProviderProps) {
     const loadTheme = async () => {
       try {
         const settings = await invoke<AppSettings>("get_app_settings");
-        const themeValue = settings?.theme ?? "system";
+        const themeValue = normalizeThemeId(settings?.theme);
 
         if (themeValue === "custom") {
           setThemeState("custom");

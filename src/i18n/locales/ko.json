@@ -127,7 +127,10 @@
       "light": "라이트",
       "dark": "다크",
       "system": "시스템",
-      "interfaceSize": "인터페이스 크기"
+      "interfaceSize": "인터페이스 크기",
+      "accent": "강조 색상",
+      "accentDescription": "버튼, 링크, 강조 표시에 공통으로 쓰는 강조 색상입니다.",
+      "customAccent": "사용자 지정 색상"
     },
     "language": {
       "title": "언어",
@@ -362,6 +365,27 @@
         "success": "Wayfern 전체 글꼴 팩을 복원했습니다.",
         "notNeeded": "모든 글꼴 팩이 설치되어 있습니다."
       }
+    },
+    "sections": {
+      "general": "일반",
+      "sync": "동기화 및 팀",
+      "engine": "엔진"
+    },
+    "groups": {
+      "system": "시스템",
+      "launchChecks": "실행 확인",
+      "data": "데이터 및 개인정보",
+      "logs": "로그",
+      "experimental": "실험적 기능"
+    },
+    "experimental": {
+      "description": "켜기 전까지 표시되지 않는 선택 화면입니다.",
+      "previews": "실시간 미리보기",
+      "previewsDescription": "더보기 메뉴에 실시간 미리보기를 표시합니다.",
+      "groupBookmarks": "그룹 북마크",
+      "groupBookmarksDescription": "그룹에 북마크 열과 편집기를 표시합니다.",
+      "tips": "프로필 페이지에 팁 표시",
+      "tipsDescription": "프로필 페이지에 매일 팁과 코치 마크를 표시합니다. 첫 실행 투어는 항상 표시됩니다."
     }
   },
   "header": {
@@ -4629,7 +4653,8 @@
     "sidebar": {
       "live": "실행 중",
       "noMatch": "일치하는 항목이 없습니다.",
-      "nextRun": "다음 {{when}}"
+      "nextRun": "다음 {{when}}",
+      "moreTools": "추가 도구"
     },
     "console": {
       "title": "연결된 에이전트",

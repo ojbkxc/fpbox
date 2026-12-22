@@ -61,6 +61,7 @@ import { useGroupOrder } from "@/hooks/use-group-order";
 import { useProfileReferences } from "@/hooks/use-profile-references";
 import { useEntityTrash } from "@/hooks/use-trash-events";
 import { parseBackendError, translateBackendError } from "@/lib/backend-errors";
+import { useExperimentalFeature } from "@/lib/experimental-features";
 import { stepRows } from "@/lib/table-views";
 import { showErrorToast, showSuccessToast } from "@/lib/toast-utils";
 import type { GroupWithCount, ProfileGroup } from "@/types";
@@ -98,6 +99,8 @@ export function GroupManagementDialog({
   const [bookmarksDialogOpen, setBookmarksDialogOpen] = useState(false);
   /** The bookmarks dialog edits every profile's set instead of a group's. */
   const [bookmarksForAll, setBookmarksForAll] = useState(false);
+  // Group bookmarks stay out of the table until turned on in Advanced.
+  const showBookmarks = useExperimentalFeature("groupBookmarks");
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [isBulkDeleting, setIsBulkDeleting] = useState(false);
   const [selectedGroup, setSelectedGroup] = useState<GroupWithCount | null>(
@@ -297,7 +300,7 @@ export function GroupManagementDialog({
     [moveGroups],
   );
 
-  const columns = useMemo<ColumnDef<GroupWithCount>[]>(
+  const allColumns = useMemo<ColumnDef<GroupWithCount>[]>(
     () => [
       { id: "select", size: 36, enableSorting: false },
       {
@@ -459,6 +462,14 @@ export function GroupManagementDialog({
       reorderGroups,
     ],
   );
+  // Group bookmarks stay out of the table until turned on in Advanced.
+  const columns = useMemo<ColumnDef<GroupWithCount>[]>(
+    () =>
+      showBookmarks
+        ? allColumns
+        : allColumns.filter((column) => column.id !== "bookmarks"),
+    [allColumns, showBookmarks],
+  );
 
   const tableTools = useEntityTableTools(
     "groups",
@@ -595,15 +606,17 @@ export function GroupManagementDialog({
                 />
               </p>
               <div className="flex items-center gap-2">
-                <PageAction
-                  data-slot="every-profile-bookmarks"
-                  icon={<LuBookmark className="size-4" />}
-                  label={t("groupBookmarks.everyProfileAction")}
-                  onClick={() => {
-                    setBookmarksForAll(true);
-                    setBookmarksDialogOpen(true);
-                  }}
-                />
+                {showBookmarks && (
+                  <PageAction
+                    data-slot="every-profile-bookmarks"
+                    icon={<LuBookmark className="size-4" />}
+                    label={t("groupBookmarks.everyProfileAction")}
+                    onClick={() => {
+                      setBookmarksForAll(true);
+                      setBookmarksDialogOpen(true);
+                    }}
+                  />
+                )}
               </div>
             </div>
 

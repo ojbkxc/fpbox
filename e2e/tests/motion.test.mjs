@@ -1330,7 +1330,7 @@ test("settings save a RAM-only edit at once and keep the search", async () => {
 
 test("settings sections stay on one row that scrolls, drags, and follows the page", async () => {
   await withApp("motion-settings-nav", async (app) => {
-    await resize(app, 640, 580);
+    await resize(app, 560, 580);
     await app.clickSelector(`[aria-label="${en.rail.settings}"]`);
     // The sections fit the minimum window at 100 %; the largest interface
     // size makes the row overflow.
@@ -1431,16 +1431,16 @@ test("settings sections stay on one row that scrolls, drags, and follows the pag
 
     // A badge click still jumps to its section.
     await app.clickSelector(
-      `${slot("settings-nav-item")}[data-section="privacy"]`,
+      `${slot("settings-nav-item")}[data-section="advanced"]`,
     );
-    await app.waitFor(async () => (await layout()).active === "privacy", {
-      description: "the privacy badge is active after a click",
+    await app.waitFor(async () => (await layout()).active === "advanced", {
+      description: "the advanced badge is active after a click",
     });
     assert.equal(
-      await app.visibleTextIncludes(en.settings.privacy.recordSites),
+      await app.visibleTextIncludes(en.settings.advanced.clearCache),
       true,
     );
-    await app.capture("settings-privacy");
+    await app.capture("settings-advanced");
   });
 });
 

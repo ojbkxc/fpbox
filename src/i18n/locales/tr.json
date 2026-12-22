@@ -127,7 +127,10 @@
       "light": "Açık",
       "dark": "Koyu",
       "system": "Sistem",
-      "interfaceSize": "Arayüz boyutu"
+      "interfaceSize": "Arayüz boyutu",
+      "accent": "Vurgu rengi",
+      "accentDescription": "Düğmeler, bağlantılar ve vurgular için tek bir vurgu rengi.",
+      "customAccent": "Özel renk"
     },
     "language": {
       "title": "Dil",
@@ -362,6 +365,27 @@
         "success": "Tam Wayfern yazı tipi paketleri geri yüklendi.",
         "notNeeded": "Tüm yazı tipi paketleri kurulu."
       }
+    },
+    "sections": {
+      "general": "Genel",
+      "sync": "Eşitleme ve Ekip",
+      "engine": "Motor"
+    },
+    "groups": {
+      "system": "Sistem",
+      "launchChecks": "Başlatma kontrolleri",
+      "data": "Veri ve gizlilik",
+      "logs": "Günlükler",
+      "experimental": "Deneysel"
+    },
+    "experimental": {
+      "description": "Açana kadar gizli kalan isteğe bağlı yüzeyler.",
+      "previews": "Canlı önizlemeler",
+      "previewsDescription": "Canlı önizlemeleri Diğer menüsünde göster.",
+      "groupBookmarks": "Grup yer imleri",
+      "groupBookmarksDescription": "Gruplarda yer imi sütununu ve düzenleyicisini göster.",
+      "tips": "Profiller sayfasında ipuçları göster",
+      "tipsDescription": "Profiller sayfasında günlük bir ipucu ve yönlendirme işaretleri gösterir. İlk tur her zaman gösterilir."
     }
   },
   "header": {
@@ -4629,7 +4653,8 @@
     "sidebar": {
       "live": "Şu anda çalışıyor",
       "noMatch": "Eşleşen bir şey yok.",
-      "nextRun": "Sonraki {{when}}"
+      "nextRun": "Sonraki {{when}}",
+      "moreTools": "Daha fazla araç"
     },
     "console": {
       "title": "Bağlı ajanlar",

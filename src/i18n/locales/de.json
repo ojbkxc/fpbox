@@ -127,7 +127,10 @@
       "light": "Hell",
       "dark": "Dunkel",
       "system": "System",
-      "interfaceSize": "Größe der Oberfläche"
+      "interfaceSize": "Größe der Oberfläche",
+      "accent": "Akzentfarbe",
+      "accentDescription": "Eine Akzentfarbe für Schaltflächen, Links und Hervorhebungen.",
+      "customAccent": "Eigene Farbe"
     },
     "language": {
       "title": "Sprache",
@@ -362,6 +365,27 @@
         "success": "Vollständige Wayfern-Schriftpakete wiederhergestellt.",
         "notNeeded": "Alle Schriftpakete sind installiert."
       }
+    },
+    "sections": {
+      "general": "Allgemein",
+      "sync": "Sync & Team",
+      "engine": "Engine"
+    },
+    "groups": {
+      "system": "System",
+      "launchChecks": "Startprüfungen",
+      "data": "Daten & Datenschutz",
+      "logs": "Protokolle",
+      "experimental": "Experimentell"
+    },
+    "experimental": {
+      "description": "Optionale Oberflächen, die erst erscheinen, wenn du sie einschaltest.",
+      "previews": "Live-Vorschau",
+      "previewsDescription": "Live-Vorschau im Menü „Mehr“ anzeigen.",
+      "groupBookmarks": "Gruppen-Lesezeichen",
+      "groupBookmarksDescription": "Lesezeichen-Spalte und -Editor bei Gruppen anzeigen.",
+      "tips": "Tipps auf der Profilseite anzeigen",
+      "tipsDescription": "Zeigt einen täglichen Tipp und Coach-Markierungen auf der Profilseite. Die erste Tour wird immer gezeigt."
     }
   },
   "header": {
@@ -4629,7 +4653,8 @@
     "sidebar": {
       "live": "Läuft gerade",
       "noMatch": "Keine Treffer.",
-      "nextRun": "Nächster Lauf {{when}}"
+      "nextRun": "Nächster Lauf {{when}}",
+      "moreTools": "Weitere Werkzeuge"
     },
     "console": {
       "title": "Verbundene Agenten",

@@ -127,7 +127,10 @@
       "light": "ライト",
       "dark": "ダーク",
       "system": "システム",
-      "interfaceSize": "表示サイズ"
+      "interfaceSize": "表示サイズ",
+      "accent": "アクセントカラー",
+      "accentDescription": "ボタン、リンク、ハイライトに共通のアクセントカラーです。",
+      "customAccent": "カスタムカラー"
     },
     "language": {
       "title": "言語",
@@ -362,6 +365,27 @@
         "success": "Wayfern のフルのフォントパックを復元しました。",
         "notNeeded": "すべてのフォントパックがインストールされています。"
       }
+    },
+    "sections": {
+      "general": "一般",
+      "sync": "同期とチーム",
+      "engine": "エンジン"
+    },
+    "groups": {
+      "system": "システム",
+      "launchChecks": "起動チェック",
+      "data": "データとプライバシー",
+      "logs": "ログ",
+      "experimental": "実験的機能"
+    },
+    "experimental": {
+      "description": "オンにするまで表示されない任意の画面です。",
+      "previews": "ライブプレビュー",
+      "previewsDescription": "「その他」メニューにライブプレビューを表示します。",
+      "groupBookmarks": "グループのブックマーク",
+      "groupBookmarksDescription": "グループにブックマーク列と編集画面を表示します。",
+      "tips": "プロファイルページにヒントを表示",
+      "tipsDescription": "プロファイルページに毎日のヒントとガイドマークを表示します。初回ツアーは常に表示されます。"
     }
   },
   "header": {
@@ -4629,7 +4653,8 @@
     "sidebar": {
       "live": "実行中",
       "noMatch": "一致するものはありません。",
-      "nextRun": "次回 {{when}}"
+      "nextRun": "次回 {{when}}",
+      "moreTools": "その他のツール"
     },
     "console": {
       "title": "接続中のエージェント",

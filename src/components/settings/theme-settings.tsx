@@ -1,18 +1,15 @@
 import Color from "color";
 import type { CSSProperties, ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { LuMonitor, LuMoon, LuPalette, LuPipette, LuSun } from "react-icons/lu";
+import { LuMonitor, LuMoon, LuPalette, LuSun } from "react-icons/lu";
 import {
   ChoiceCard,
   ChoiceGroup,
 } from "@/components/settings/settings-primitives";
 import {
   ColorPicker,
-  ColorPickerAlpha,
   ColorPickerEyeDropper,
-  ColorPickerFormat,
   ColorPickerHue,
-  ColorPickerOutput,
   ColorPickerSelection,
 } from "@/components/ui/color-picker";
 import { FOCUS_RING } from "@/components/ui/focus-ring";
@@ -21,13 +18,13 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { getThemeByColors, THEME_VARIABLES, THEMES } from "@/lib/themes";
+import { ACCENT_CHOICES } from "@/lib/themes";
 import { cn } from "@/lib/utils";
 
 /**
  * A small drawing of the app in one palette: the rail, a header with its
  * primary button, and a few profile rows. `scheme` scopes the built-in light
- * or dark palette; `colors` scopes a preset's.
+ * or dark palette; `colors` scopes a custom accent palette's.
  */
 export function ThemePreview({
   scheme,
@@ -112,7 +109,7 @@ function CardCaption({
 const CARD_CLASS =
   "p-1.5 hover:bg-foreground/5 data-[state=unchecked]:hover:-translate-y-px";
 
-/** Light, Dark, System and Custom, each drawn in its own palette. */
+/** Light, Dark, System and Custom (one accent color), drawn in their palettes. */
 export function ThemeModePicker({
   value,
   onValueChange,
@@ -168,127 +165,91 @@ export function ThemeModePicker({
       >
         <ThemePreview colors={customColors} />
         <CardCaption icon={<LuPalette />}>
-          {t("common.labels.custom")}
+          {t("settings.appearance.accent")}
         </CardCaption>
       </ChoiceCard>
     </ChoiceGroup>
   );
 }
 
-/** Every preset drawn in its own colors, plus the user's own palette. */
-export function ThemePresetGallery({
-  selectedId,
+/**
+ * The one choice a custom theme offers: its accent color, as a row of swatches
+ * plus a picker for any other color.
+ */
+export function ThemeAccentPicker({
   colors,
-  onSelect,
+  onAccent,
 }: {
-  selectedId: string | null;
   colors: Record<string, string>;
-  onSelect: (id: string | null) => void;
+  onAccent: (accent: string) => void;
 }) {
   const { t } = useTranslation();
+  const current = (colors["--primary"] ?? "").toLowerCase();
   return (
-    <ChoiceGroup
-      value={selectedId ?? "custom"}
-      onValueChange={(value) => onSelect(value === "custom" ? null : value)}
-      label={t("settings.appearance.themePreset")}
-      slot="settings-theme-presets"
-      className="grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-1.5"
-    >
-      {THEMES.map((theme) => (
-        <ChoiceCard
-          key={theme.id}
-          value={theme.id}
-          slot="settings-theme-preset"
-          className={CARD_CLASS}
-        >
-          <ThemePreview colors={theme.colors} />
-          <CardCaption>{theme.name}</CardCaption>
-        </ChoiceCard>
-      ))}
-      <ChoiceCard
-        value="custom"
-        slot="settings-theme-preset"
-        className={CARD_CLASS}
+    <div className="flex flex-wrap items-center gap-2">
+      <div
+        role="radiogroup"
+        aria-label={t("settings.appearance.accent")}
+        data-slot="settings-theme-accent-choices"
+        className="flex flex-wrap items-center gap-1.5"
       >
-        <ThemePreview colors={colors} />
-        <CardCaption icon={<LuPipette />}>
-          {t("settings.appearance.yourOwn")}
-        </CardCaption>
-      </ChoiceCard>
-    </ChoiceGroup>
-  );
-}
-
-/** Every theme color as a chip that opens a picker. */
-export function ThemeColorEditor({
-  colors,
-  onChange,
-}: {
-  colors: Record<string, string>;
-  onChange: (next: {
-    colors: Record<string, string>;
-    presetId: string | null;
-  }) => void;
-}) {
-  return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-1.5">
-      {THEME_VARIABLES.map(({ key, label }) => {
-        const value = colors[key] ?? "#000000";
-        return (
-          <Popover key={key}>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                aria-label={label}
-                className={cn(
-                  "flex min-w-0 cursor-pointer items-center gap-2 rounded-lg bg-foreground/5 p-1.5 pr-2 text-left transition-colors duration-150 hover:bg-foreground/8 aria-expanded:bg-foreground/8",
-                  FOCUS_RING,
-                )}
-              >
-                <span
-                  className="size-6 shrink-0 rounded-md shadow-sm ring-1 ring-foreground/15"
-                  style={{ backgroundColor: value }}
-                />
-                <span className="flex min-w-0 flex-col">
-                  <span className="truncate text-xs font-medium">{label}</span>
-                  <span className="truncate font-mono text-[11px] text-muted-foreground uppercase">
-                    {value}
-                  </span>
-                </span>
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-[320px] p-3" sideOffset={6}>
-              <ColorPicker
-                className="rounded-md border bg-background p-3 shadow-sm"
-                value={value}
-                onColorChange={([r, g, b, a]) => {
-                  const next = {
-                    ...colors,
-                    [key]: Color({ r, g, b }).alpha(a).hexa(),
-                  };
-                  onChange({
-                    colors: next,
-                    presetId: getThemeByColors(next)?.id ?? null,
-                  });
-                }}
-              >
-                <ColorPickerSelection className="h-36 rounded" />
-                <div className="mt-3 flex items-center gap-3">
-                  <ColorPickerEyeDropper />
-                  <div className="grid w-full gap-1">
-                    <ColorPickerHue />
-                    <ColorPickerAlpha />
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center gap-2">
-                  <ColorPickerOutput />
-                  <ColorPickerFormat />
-                </div>
-              </ColorPicker>
-            </PopoverContent>
-          </Popover>
-        );
-      })}
+        {ACCENT_CHOICES.map((accent) => {
+          const selected = current === accent.toLowerCase();
+          return (
+            <button
+              key={accent}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              aria-label={accent}
+              data-slot="settings-theme-accent-option"
+              data-value={accent}
+              onClick={() => onAccent(accent)}
+              className={cn(
+                "size-6 rounded-full ring-1 ring-foreground/15 transition-shadow duration-150",
+                selected &&
+                  "ring-2 ring-foreground/60 ring-offset-2 ring-offset-background",
+                FOCUS_RING,
+              )}
+              style={{ backgroundColor: accent }}
+            />
+          );
+        })}
+      </div>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            data-slot="settings-theme-accent"
+            aria-label={t("settings.appearance.accent")}
+            className={cn(
+              "flex h-7 items-center gap-2 rounded-lg bg-foreground/5 px-2.5 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-foreground/8 hover:text-foreground",
+              FOCUS_RING,
+            )}
+          >
+            <span
+              className="size-4 rounded-full ring-1 ring-foreground/15"
+              style={{ backgroundColor: colors["--primary"] ?? "#3b6fd9" }}
+            />
+            {t("settings.appearance.customAccent")}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[280px] p-3" sideOffset={6}>
+          <ColorPicker
+            className="rounded-md border bg-background p-3 shadow-sm"
+            value={colors["--primary"] ?? "#3b6fd9"}
+            onColorChange={([r, g, b]) => {
+              onAccent(Color({ r, g, b }).hex().toLowerCase());
+            }}
+          >
+            <ColorPickerSelection className="h-32 rounded" />
+            <div className="mt-3 flex items-center gap-3">
+              <ColorPickerEyeDropper />
+              <ColorPickerHue className="flex-1" />
+            </div>
+          </ColorPicker>
+        </PopoverContent>
+      </Popover>
     </div>
   );
 }

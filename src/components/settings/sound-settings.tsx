@@ -28,7 +28,7 @@ import { cn } from "@/lib/utils";
 /** The sound settings with their saved defaults filled in. */
 export function soundDraft(settings: SoundSettings): Required<SoundSettings> {
   return {
-    ui_sounds: settings.ui_sounds ?? true,
+    ui_sounds: settings.ui_sounds ?? false,
     ui_sound_volume: settings.ui_sound_volume ?? DEFAULT_SOUND_VOLUME,
     ui_sound_interface: settings.ui_sound_interface ?? true,
     ui_sound_feedback: settings.ui_sound_feedback ?? true,

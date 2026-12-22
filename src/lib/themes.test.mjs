@@ -2,11 +2,15 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import Color from "color";
 import {
+  ACCENT_CHOICES,
   getDerivedThemeColors,
   getThemeByColors,
+  getThemeById,
   getThemeMode,
   normalizeThemeColors,
+  normalizeThemeId,
   THEMES,
+  withAccent,
 } from "./themes.ts";
 
 const AA_TEXT = 4.5;
@@ -25,14 +29,7 @@ const SEMANTIC_PAIRS = [
 ];
 const CONTENT_SURFACES = ["background", "card", "popover", "muted"];
 const CONTEXTUAL_ROLES = ["primary", "destructive", "success", "warning"];
-const LIGHT_THEMES = new Set([
-  "ayu-light",
-  "catppuccin-latte",
-  "github-light",
-  "gruvbox-light",
-  "rose-pine-dawn",
-  "solarized-light",
-]);
+const LIGHT_THEMES = new Set(["light"]);
 
 function contrast(foreground, background) {
   return Color(foreground).contrast(Color(background));
@@ -47,7 +44,7 @@ function assertNoContrastFailures(failures) {
 }
 
 test("every theme declares the intended appearance mode", () => {
-  assert.equal(THEMES.length, 20);
+  assert.equal(THEMES.length, 2);
   assert.equal(new Set(THEMES.map((theme) => theme.id)).size, THEMES.length);
   assert.deepEqual(
     THEMES.filter((theme) => theme.mode === "light")
@@ -58,6 +55,7 @@ test("every theme declares the intended appearance mode", () => {
   for (const theme of THEMES) {
     assert.equal(theme.mode, LIGHT_THEMES.has(theme.id) ? "light" : "dark");
     assert.equal(getThemeMode(theme.colors), theme.mode);
+    assert.equal(getThemeById(theme.id), theme);
   }
 });
 
@@ -146,18 +144,49 @@ test("unmatched custom palettes derive their mode from the background", () => {
   assert.equal(getThemeMode(lightCustom), "light");
 });
 
-test("saved copies of the previous presets migrate without claiming edits", () => {
-  const houston = THEMES.find((theme) => theme.id === "houston");
-  const legacyHouston = {
-    ...houston.colors,
-    "--secondary-foreground": "#f7f7f8",
-    "--accent-foreground": "#f7f7f8",
-    "--destructive-foreground": "#f7f7f8",
-  };
-  assert.equal(getThemeByColors(legacyHouston)?.id, "houston");
-  assert.deepEqual(normalizeThemeColors(legacyHouston), houston.colors);
+test("old preset ids fold into the palette they became", () => {
+  assert.equal(normalizeThemeId("dracula"), "dark");
+  assert.equal(normalizeThemeId("ayu-light"), "light");
+  assert.equal(normalizeThemeId("github-light"), "light");
+  assert.equal(normalizeThemeId("nonsense"), "system");
+  assert.equal(normalizeThemeId("system"), "system");
+  assert.equal(normalizeThemeId("custom"), "custom");
+  assert.equal(getThemeById("dracula")?.mode, "dark");
+  assert.equal(getThemeById("ayu-light")?.mode, "light");
+  assert.equal(getThemeById("nonsense"), undefined);
+});
 
-  const editedHouston = { ...legacyHouston, "--accent": "#123456" };
-  assert.equal(getThemeByColors(editedHouston), undefined);
-  assert.equal(normalizeThemeColors(editedHouston), editedHouston);
+test("a palette saved from an old preset keeps rendering instead of failing", () => {
+  const legacy = { ...THEMES[1].colors, "--primary": "#bd93f9" };
+  assert.equal(getThemeByColors(legacy), undefined);
+  assert.equal(normalizeThemeColors(legacy), legacy);
+  assert.equal(getThemeMode(legacy), "dark");
+});
+
+test("the accent color becomes the primary with readable text", () => {
+  for (const accent of ACCENT_CHOICES) {
+    for (const base of THEMES) {
+      const colors = withAccent(base.colors, accent);
+      assert.equal(colors["--primary"], accent);
+      const ratio = contrast(
+        colors["--primary-foreground"],
+        colors["--primary"],
+      );
+      assert.ok(
+        ratio >= AA_TEXT,
+        `${base.id}/${accent} primary text ${ratio.toFixed(2)}:1`,
+      );
+      const derived = getDerivedThemeColors(colors);
+      for (const surface of CONTENT_SURFACES) {
+        const textRatio = contrast(
+          derived["--primary-text"],
+          colors[`--${surface}`],
+        );
+        assert.ok(
+          textRatio >= AA_TEXT,
+          `${base.id}/${accent} primary-text/${surface} ${textRatio.toFixed(2)}:1`,
+        );
+      }
+    }
+  }
 });

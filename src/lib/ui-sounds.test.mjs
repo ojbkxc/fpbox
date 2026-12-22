@@ -88,7 +88,7 @@ test("an unknown pack falls back to the default", () => {
   assert.equal(resolvePack("retro"), "retro");
   assert.deepEqual(compileSound("success", "nope"), compileSound("success"));
   assert.deepEqual(
-    planSound("tap", { ui_sound_pack: "gone" })?.compiled,
+    planSound("tap", { ui_sounds: true, ui_sound_pack: "gone" })?.compiled,
     compileSound("tap", "soft"),
   );
 });
@@ -105,22 +105,23 @@ test("every sound belongs to a category, and each category has a sample", () => 
 });
 
 test("the switches turn sounds off", () => {
-  assert.ok(planSound("tap", {}), "everything is on by default");
+  assert.equal(planSound("tap", {}), null, "sounds stay off until turned on");
+  assert.ok(planSound("tap", { ui_sounds: true }));
   assert.equal(planSound("tap", { ui_sounds: false }), null);
   assert.equal(planSound("launch", { ui_sounds: false }), null);
 
-  const noInterface = { ui_sound_interface: false };
+  const noInterface = { ui_sounds: true, ui_sound_interface: false };
   assert.equal(planSound("tap", noInterface), null);
   assert.equal(planSound("toggleOn", noInterface), null);
   assert.ok(planSound("success", noInterface));
   assert.ok(planSound("launch", noInterface));
 
-  const noFeedback = { ui_sound_feedback: false };
+  const noFeedback = { ui_sounds: true, ui_sound_feedback: false };
   assert.equal(planSound("error", noFeedback), null);
   assert.equal(planSound("copy", noFeedback), null);
   assert.ok(planSound("tap", noFeedback));
 
-  const noEvents = { ui_sound_events: false };
+  const noEvents = { ui_sounds: true, ui_sound_events: false };
   assert.equal(planSound("launch", noEvents), null);
   assert.equal(planSound("attention", noEvents), null);
   assert.ok(planSound("success", noEvents));
@@ -129,8 +130,14 @@ test("the switches turn sounds off", () => {
 test("volume 0 is silent, and the default is the tuned level", () => {
   assert.equal(DEFAULT_SOUND_VOLUME, 60);
   assert.equal(volumeGain(0), 0);
-  assert.equal(planSound("success", { ui_sound_volume: 0 }), null);
-  assert.equal(planSound("success", { ui_sound_volume: -20 }), null);
+  assert.equal(
+    planSound("success", { ui_sounds: true, ui_sound_volume: 0 }),
+    null,
+  );
+  assert.equal(
+    planSound("success", { ui_sounds: true, ui_sound_volume: -20 }),
+    null,
+  );
   assert.equal(volumeGain(DEFAULT_SOUND_VOLUME), 0.6);
   assert.ok(volumeGain(30) < volumeGain(60));
   assert.ok(volumeGain(100) > volumeGain(60));
@@ -140,7 +147,7 @@ test("volume 0 is silent, and the default is the tuned level", () => {
   assert.equal(clampVolume(42.6), 43);
   assert.equal(clampVolume(140), 100);
   assert.equal(
-    planSound("tap", { ui_sound_volume: 100 })?.gain,
+    planSound("tap", { ui_sounds: true, ui_sound_volume: 100 })?.gain,
     volumeGain(100),
   );
 });
