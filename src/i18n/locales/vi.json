@@ -364,6 +364,10 @@
         "progress": "Đang tải lại Wayfern… {{percent}}%",
         "success": "Đã khôi phục gói phông chữ Wayfern đầy đủ.",
         "notNeeded": "Tất cả gói phông chữ đã được cài đặt."
+      },
+      "autoSlim": {
+        "label": "Tự động thu gọn",
+        "description": "Tự động xóa các gói phông chữ mà máy tính này và hồ sơ của bạn không cần. Tắt để giữ mọi gói; bạn vẫn có thể thu gọn hoặc khôi phục thủ công."
       }
     },
     "sections": {
@@ -2822,6 +2826,7 @@
     "cloudUnreachable": "Không kết nối được tới máy chủ Donut Browser. Hãy kiểm tra kết nối và thử lại.",
     "cloudRequestFailed": "Yêu cầu thất bại. Hãy thử lại sau giây lát.",
     "cloudBrowserUpdating": "Trình duyệt đám mây đang cập nhật lên phiên bản Wayfern của bạn. Hãy thử lại sau vài phút.",
+    "officialCloudDisabled": "Bản dựng này không bao gồm dịch vụ đám mây chính thức. Hãy dùng chế độ cộng đồng hoặc tự lưu trữ.",
     "remoteRateLimited": "Quá nhiều yêu cầu. Hãy đợi một lát rồi thử lại.",
     "remoteNoCapacity": "Hiện không có máy từ xa nào rảnh. Hãy thử lại sau vài phút.",
     "remoteNotEntitled": "Gói của bạn không bao gồm chạy từ xa.",
@@ -3281,6 +3286,7 @@
     "loggedOut": "Đã đăng xuất",
     "signedOut": "Đã đăng xuất",
     "signedOutDescription": "Đăng nhập để bật đồng bộ đám mây, profile mã hóa và tính năng nhóm.",
+    "communitySignedOutDescription": "Bản dựng cộng đồng này không bao gồm tài khoản Donut Cloud chính thức. Các tính năng cục bộ vẫn hoạt động mà không cần đăng nhập.",
     "plan": "Gói {{plan}} · {{period}}",
     "teamSeat": "Ghế {{role}} trong {{team}}",
     "teamSeatUnnamed": "Ghế {{role}} trong một nhóm",

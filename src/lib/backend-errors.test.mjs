@@ -456,3 +456,24 @@ test("engine errors name the engine, feature and version in the locale's words",
     assert.ok(!downloads.includes("This feature"), downloads);
   }
 });
+
+test("OFFICIAL_CLOUD_DISABLED explains the build instead of showing the raw code", () => {
+  // A build without the `official-cloud` feature answers this code wherever an
+  // official cloud command would reach Donut's cloud. It is a plain string, so
+  // both the bare code and the JSON envelope must resolve to a sentence.
+  for (const [locale, bundle] of localeFiles()) {
+    const t = translatorFor(bundle, locale);
+    for (const error of [
+      JSON.stringify({ code: "OFFICIAL_CLOUD_DISABLED" }),
+      "OFFICIAL_CLOUD_DISABLED",
+    ]) {
+      const rendered = translateBackendError(t, error);
+      assert.ok(rendered.length > 0, `${locale} rendered an empty string`);
+      assert.ok(
+        !rendered.includes("OFFICIAL_CLOUD_DISABLED"),
+        `${locale} fell through to the raw code: ${rendered}`,
+      );
+      assert.ok(!rendered.startsWith("{"), `${locale} rendered JSON`);
+    }
+  }
+});

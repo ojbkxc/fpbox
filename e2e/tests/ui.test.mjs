@@ -3120,7 +3120,9 @@ test("the local API page shows a one-line example and opens runnable examples in
       await dismissSurface(app);
 
       await app.clickSelector(`[aria-label="${en.rail.account}"]`);
-      await app.waitForText(en.account.signedOutDescription);
+      // Default settings are community mode: this build has no official cloud
+      // account to sign in to, so the account tab says so instead.
+      await app.waitForText(en.account.communitySignedOutDescription);
       await app.capture("account-signed-out");
       await dismissSurface(app);
     },
@@ -3170,6 +3172,47 @@ test("all primary navigation buttons and sub-page tabs render and remain interac
     assert.match(await app.bodyText(), /profile/i);
     await dismissSurface(app);
   });
+});
+
+test("community mode keeps the official cloud sign-in off the Account page", async () => {
+  await withApp("ui-account-community", async (app) => {
+    await app.clickSelector(`[aria-label="${en.rail.account}"]`);
+    await app.waitForText(en.account.communitySignedOutDescription);
+    const present = (slot) =>
+      app.execute(
+        `return Boolean(document.querySelector('[data-slot="' + arguments[0] + '"]'));`,
+        [slot],
+      );
+    assert.equal(
+      await present("account-sign-in"),
+      false,
+      "a community build has no official cloud to sign in to",
+    );
+    assert.equal(await present("account-see-plans"), false);
+    assert.equal(await present("account-benefits"), false);
+    assert.equal(await present("account-signed-out-description"), true);
+    await dismissSurface(app);
+  });
+});
+
+test("official mode keeps the cloud sign-in entry on the Account page", async () => {
+  await withApp(
+    "ui-account-official",
+    async (app) => {
+      await app.clickSelector(`[aria-label="${en.rail.account}"]`);
+      await app.waitForText(en.account.signedOutDescription);
+      const present = (slot) =>
+        app.execute(
+          `return Boolean(document.querySelector('[data-slot="' + arguments[0] + '"]'));`,
+          [slot],
+        );
+      assert.equal(await present("account-sign-in"), true);
+      assert.equal(await present("account-see-plans"), true);
+      assert.equal(await present("account-benefits"), true);
+      await dismissSurface(app);
+    },
+    { settings: { community_mode: false } },
+  );
 });
 
 test("every custom theme keeps tabs, counts, the groups summary, and rail states readable", async () => {
@@ -3970,10 +4013,25 @@ test("the first profile gets one coach mark on its Launch button, and the page s
 test("interface sounds, their pack, volume and kinds stay as saved", async () => {
   await withApp("ui-sounds-setting", async (app) => {
     const sounds = async () => (await app.invoke("get_app_settings")).ui_sounds;
-    assert.equal(await sounds(), false, "the harness keeps the suite silent");
+    const initial = await app.invoke("get_app_settings");
+    assert.equal(
+      initial.ui_sounds,
+      false,
+      "the harness keeps the suite silent",
+    );
+    // Every kind of sound starts off with the master switch, so turning one
+    // on is what the assertions below look for.
+    assert.equal(
+      initial.ui_sound_interface,
+      false,
+      "interface sounds start off",
+    );
+    assert.equal(initial.ui_sound_feedback, false, "feedback sounds start off");
+    assert.equal(initial.ui_sound_events, false, "event sounds start off");
     await app.clickSelector('[aria-label="Settings"]');
     await app.waitForText(en.settings.sounds.enabledDescription);
     const toggle = `[role="switch"][aria-label="${en.settings.sounds.enabled}"]`;
+    const events = `[role="switch"][aria-label="${en.settings.sounds.categories.events.label}"]`;
     const pack = '[data-slot="settings-sound-pack-option"][data-value="retro"]';
     assert.equal(
       await app.execute(
@@ -3985,9 +4043,7 @@ test("interface sounds, their pack, volume and kinds stay as saved", async () =>
     );
     await app.clickSelector(toggle);
     await app.clickSelector(pack);
-    await app.clickSelector(
-      `[role="switch"][aria-label="${en.settings.sounds.categories.events.label}"]`,
-    );
+    await app.clickSelector(events);
     await app.execute(
       `document.querySelector('[data-slot="settings-sound-volume"] [role="slider"]').focus();`,
     );
@@ -3996,7 +4052,7 @@ test("interface sounds, their pack, volume and kinds stay as saved", async () =>
     const saved = await app.invoke("get_app_settings");
     assert.equal(saved.ui_sounds, true);
     assert.equal(saved.ui_sound_pack, "retro");
-    assert.equal(saved.ui_sound_events, false);
+    assert.equal(saved.ui_sound_events, true);
     assert.equal(saved.ui_sound_volume, 55);
     await app.clickSelector(toggle);
     await settingsSaved(app);
@@ -11724,6 +11780,38 @@ test("Wayfern font packs show usage and slim after confirmation", async () => {
     assert.equal(
       await app.visibleTextIncludes(en.settings.wayfern.slim.already),
       true,
+    );
+  });
+});
+
+test("Wayfern automatic slimming can be turned off from the Engine settings", async () => {
+  await withApp("ui-wayfern-font-auto-slim", async (app) => {
+    await stubCommand(app, "get_wayfern_font_packs", wayfernFontPacksStatus());
+    await openWayfernFontPacksSettings(app);
+    await app.waitFor(
+      async () =>
+        (await wayfernFontPacksView(app)).version === WAYFERN_FONT_VERSION,
+      { description: "font pack status loaded" },
+    );
+    const autoSlim = '[data-slot="settings-wayfern-auto-slim"]';
+    const checked = () =>
+      app.execute(
+        `return document.querySelector(arguments[0])?.getAttribute("aria-checked");`,
+        [autoSlim],
+      );
+    assert.equal(await checked(), "true", "automatic slimming ships on");
+    await app.clickSelector(autoSlim);
+    await settingsSaved(app);
+    assert.equal(
+      (await app.invoke("get_app_settings")).wayfern_auto_slim,
+      false,
+    );
+    assert.equal(await checked(), "false");
+    await app.restart();
+    assert.equal(
+      (await app.invoke("get_app_settings")).wayfern_auto_slim,
+      false,
+      "the choice survives a restart",
     );
   });
 });

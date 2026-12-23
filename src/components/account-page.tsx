@@ -101,6 +101,7 @@ export function AccountPage({
     isLoading: isCloudLoading,
     logout,
     refreshProfile,
+    communityMode,
   } = useCloudAuth();
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -559,8 +560,13 @@ export function AccountPage({
                           <h2 className="text-sm font-semibold">
                             {t("account.signedOut")}
                           </h2>
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {t("account.signedOutDescription")}
+                          <p
+                            data-slot="account-signed-out-description"
+                            className="mt-0.5 text-xs text-muted-foreground"
+                          >
+                            {communityMode
+                              ? t("account.communitySignedOutDescription")
+                              : t("account.signedOutDescription")}
                           </p>
                         </>
                       )}
@@ -601,11 +607,12 @@ export function AccountPage({
                             {t("account.logout")}
                           </LoadingButton>
                         </>
-                      ) : (
+                      ) : communityMode ? null : (
                         <>
                           <Button
                             size="sm"
                             variant="soft"
+                            data-slot="account-see-plans"
                             onClick={() => void openUrl(PRICING_URL)}
                             className="h-8 gap-1.5 rounded-lg text-xs"
                           >
@@ -614,6 +621,7 @@ export function AccountPage({
                           </Button>
                           <RippleButton
                             size="sm"
+                            data-slot="account-sign-in"
                             onClick={onOpenSignIn}
                             className="h-8 gap-1.5 rounded-lg text-xs"
                           >
@@ -625,7 +633,7 @@ export function AccountPage({
                     </div>
                   </div>
 
-                  {!isLoggedIn && (
+                  {!isLoggedIn && !communityMode && (
                     <ul
                       data-slot="account-benefits"
                       className="grid gap-1.5 text-xs @xl:grid-cols-2"

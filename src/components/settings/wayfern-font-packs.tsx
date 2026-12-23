@@ -14,6 +14,7 @@ import {
   SettingRow,
   SettingsCard,
 } from "@/components/settings/settings-primitives";
+import { AnimatedSwitch } from "@/components/ui/animated-switch";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -150,8 +151,17 @@ function FontPackConfirmDialog({
  * Wayfern font packs: what is on disk, which packs are kept and why, and the
  * explicit slim / restore actions. The decision helpers live in
  * `src/lib/wayfern-font-packs.ts` so they run without Tauri under `node --test`.
+ *
+ * `autoSlim` is the app-wide `wayfern_auto_slim` preference (on by default).
+ * Turning it off keeps every pack; the manual buttons below still work.
  */
-export function WayfernFontPacksSettings() {
+export function WayfernFontPacksSettings({
+  autoSlim,
+  onAutoSlimChange,
+}: {
+  autoSlim: boolean;
+  onAutoSlimChange: (enabled: boolean) => void;
+}) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<WayfernFontPacksStatus | null>(null);
   const [loading, setLoading] = useState(true);
@@ -416,6 +426,21 @@ export function WayfernFontPacksSettings() {
           )}
 
           <SettingsCard>
+            <SettingRow
+              slot="wayfern-font-auto-slim-row"
+              label={t("settings.wayfern.autoSlim.label")}
+              description={t("settings.wayfern.autoSlim.description")}
+            >
+              <AnimatedSwitch
+                id="wayfern-auto-slim"
+                data-slot="settings-wayfern-auto-slim"
+                aria-label={t("settings.wayfern.autoSlim.label")}
+                checked={autoSlim}
+                onCheckedChange={(checked) =>
+                  onAutoSlimChange(checked === true)
+                }
+              />
+            </SettingRow>
             <SettingBlock
               label={t("settings.wayfern.packsTitle")}
               description={t("settings.wayfern.packsDescription")}

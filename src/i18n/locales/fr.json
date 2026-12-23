@@ -365,6 +365,10 @@
         "progress": "Nouveau téléchargement de Wayfern… {{percent}}%",
         "success": "Packs de polices Wayfern complets restaurés.",
         "notNeeded": "Tous les packs de polices sont installés."
+      },
+      "autoSlim": {
+        "label": "Réduire automatiquement",
+        "description": "Supprime automatiquement les packs de polices dont cet ordinateur et vos profils n'ont pas besoin. Désactivez-le pour conserver tous les packs ; la réduction ou la restauration manuelle reste possible."
       }
     },
     "sections": {
@@ -2841,6 +2845,7 @@
     "cloudUnreachable": "Impossible de joindre les serveurs de Donut Browser. Vérifiez votre connexion et réessayez.",
     "cloudRequestFailed": "La requête a échoué. Réessayez dans un instant.",
     "cloudBrowserUpdating": "Le navigateur cloud se met à jour vers votre version de Wayfern. Réessayez dans quelques minutes.",
+    "officialCloudDisabled": "Cette version n'inclut pas le service cloud officiel. Utilisez plutôt le mode communauté ou auto-hébergé.",
     "remoteRateLimited": "Trop de requêtes. Patientez un instant et réessayez.",
     "remoteNoCapacity": "Aucune machine distante n'est libre pour le moment. Réessayez dans quelques minutes.",
     "remoteNotEntitled": "Votre forfait n'inclut pas l'exécution à distance.",
@@ -3301,6 +3306,7 @@
     "loggedOut": "Déconnecté",
     "signedOut": "Déconnecté",
     "signedOutDescription": "Connectez-vous pour activer la synchronisation cloud, les profils chiffrés et les fonctionnalités d’équipe.",
+    "communitySignedOutDescription": "Cette version communautaire n'inclut pas le compte officiel Donut Cloud. Les fonctionnalités locales fonctionnent sans connexion.",
     "plan": "Offre {{plan}} · {{period}}",
     "teamSeat": "Siège {{role}} dans {{team}}",
     "teamSeatUnnamed": "Siège {{role}} dans une équipe",

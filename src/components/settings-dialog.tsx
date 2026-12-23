@@ -1189,7 +1189,12 @@ export function SettingsDialog({
               </SettingsSection>
 
               <SettingsSection {...sectionProps("engine")}>
-                <WayfernFontPacksSettings />
+                <WayfernFontPacksSettings
+                  autoSlim={settings.wayfern_auto_slim ?? true}
+                  onAutoSlimChange={(enabled) =>
+                    update({ wayfern_auto_slim: enabled })
+                  }
+                />
               </SettingsSection>
 
               <SettingsSection {...sectionProps("advanced")}>

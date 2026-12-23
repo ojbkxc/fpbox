@@ -364,6 +364,10 @@
         "progress": "Wayfern を再ダウンロード中… {{percent}}%",
         "success": "Wayfern のフルのフォントパックを復元しました。",
         "notNeeded": "すべてのフォントパックがインストールされています。"
+      },
+      "autoSlim": {
+        "label": "自動的にスリム化",
+        "description": "このコンピューターとプロファイルに不要なフォントパックを自動的に削除します。オフにするとすべてのパックを保持します。手動でのスリム化や復元は引き続き可能です。"
       }
     },
     "sections": {
@@ -2822,6 +2826,7 @@
     "cloudUnreachable": "Donut Browser のサーバーに接続できませんでした。接続を確認してもう一度お試しください。",
     "cloudRequestFailed": "リクエストに失敗しました。しばらくしてからもう一度お試しください。",
     "cloudBrowserUpdating": "クラウドブラウザーをお使いの Wayfern のバージョンに更新しています。数分後にもう一度お試しください。",
+    "officialCloudDisabled": "このビルドには公式クラウドサービスが含まれていません。代わりにコミュニティモードまたはセルフホストモードを使用してください。",
     "remoteRateLimited": "リクエストが多すぎます。少し待ってからもう一度お試しください。",
     "remoteNoCapacity": "現在空いているリモートマシンがありません。数分後にもう一度お試しください。",
     "remoteNotEntitled": "ご利用のプランにはリモート実行が含まれていません。",
@@ -3281,6 +3286,7 @@
     "loggedOut": "ログアウトしました",
     "signedOut": "未ログイン",
     "signedOutDescription": "クラウド同期、暗号化プロファイル、チーム機能を有効にするにはサインインしてください。",
+    "communitySignedOutDescription": "このコミュニティビルドには Donut 公式クラウドアカウントが含まれていません。ローカル機能はサインインなしで引き続き使えます。",
     "plan": "{{plan}} プラン · {{period}}",
     "teamSeat": "{{team}} の{{role}}シート",
     "teamSeatUnnamed": "チームの{{role}}シート",

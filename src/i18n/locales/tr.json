@@ -364,6 +364,10 @@
         "progress": "Wayfern yeniden indiriliyor… {{percent}}%",
         "success": "Tam Wayfern yazı tipi paketleri geri yüklendi.",
         "notNeeded": "Tüm yazı tipi paketleri kurulu."
+      },
+      "autoSlim": {
+        "label": "Otomatik küçültme",
+        "description": "Bu bilgisayarın ve profillerinizin ihtiyaç duymadığı yazı tipi paketlerini otomatik olarak kaldırır. Tüm paketleri tutmak için kapatın; elle küçültme veya geri yükleme yine de yapılabilir."
       }
     },
     "sections": {
@@ -2822,6 +2826,7 @@
     "cloudUnreachable": "Donut Browser sunucularına ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.",
     "cloudRequestFailed": "İstek başarısız oldu. Birazdan tekrar deneyin.",
     "cloudBrowserUpdating": "Bulut tarayıcısı Wayfern sürümünüze güncelleniyor. Birkaç dakika sonra tekrar deneyin.",
+    "officialCloudDisabled": "Bu derleme resmi bulut hizmetini içermez. Bunun yerine topluluk veya kendi barındırılan modu kullanın.",
     "remoteRateLimited": "Çok fazla istek. Biraz bekleyip tekrar deneyin.",
     "remoteNoCapacity": "Şu anda boş uzak makine yok. Birkaç dakika sonra tekrar deneyin.",
     "remoteNotEntitled": "Planınız uzaktan çalıştırmayı içermiyor.",
@@ -3281,6 +3286,7 @@
     "loggedOut": "Çıkış yapıldı",
     "signedOut": "Oturum kapatıldı",
     "signedOutDescription": "Bulut eşitlemesi, şifreli profiller ve ekip özelliklerini etkinleştirmek için oturum açın.",
+    "communitySignedOutDescription": "Bu topluluk derlemesi resmi Donut Cloud hesabını içermez. Yerel özellikler oturum açmadan çalışmaya devam eder.",
     "plan": "{{plan}} planı · {{period}}",
     "teamSeat": "{{team}} ekibinde {{role}} koltuğu",
     "teamSeatUnnamed": "Bir ekipte {{role}} koltuğu",

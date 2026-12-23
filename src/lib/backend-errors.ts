@@ -214,6 +214,9 @@ export type BackendErrorCode =
   | "CLOUD_UNREACHABLE"
   | "CLOUD_REQUEST_FAILED"
   | "CLOUD_BROWSER_UPDATING"
+  // The official cloud client was compiled out (`official-cloud` feature off):
+  // the command refused instead of reaching Donut's cloud.
+  | "OFFICIAL_CLOUD_DISABLED"
   | "REMOTE_RATE_LIMITED"
   | "REMOTE_NO_CAPACITY"
   // The deployment has no fleet credential at all, which is not the same as a
@@ -1133,6 +1136,8 @@ export function translateBackendError(t: TFunction, err: unknown): string {
       return t("backendErrors.cloudRequestFailed");
     case "CLOUD_BROWSER_UPDATING":
       return t("backendErrors.cloudBrowserUpdating");
+    case "OFFICIAL_CLOUD_DISABLED":
+      return t("backendErrors.officialCloudDisabled");
     case "REMOTE_RATE_LIMITED":
       return t("backendErrors.remoteRateLimited");
     case "REMOTE_NO_CAPACITY": {

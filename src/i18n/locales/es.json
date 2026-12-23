@@ -365,6 +365,10 @@
         "progress": "Descargando Wayfern de nuevo… {{percent}}%",
         "success": "Paquetes de fuentes completos de Wayfern restaurados.",
         "notNeeded": "Todos los paquetes de fuentes están instalados."
+      },
+      "autoSlim": {
+        "label": "Reducir automáticamente",
+        "description": "Elimina automáticamente los paquetes de fuentes que este equipo y tus perfiles no necesitan. Desactívalo para conservar todos los paquetes; aún puedes reducir o restaurar a mano."
       }
     },
     "sections": {
@@ -2841,6 +2845,7 @@
     "cloudUnreachable": "No se pudo contactar con los servidores de Donut Browser. Comprueba tu conexión e inténtalo de nuevo.",
     "cloudRequestFailed": "La solicitud falló. Inténtalo de nuevo en un momento.",
     "cloudBrowserUpdating": "El navegador en la nube se está actualizando a tu versión de Wayfern. Vuelve a intentarlo en unos minutos.",
+    "officialCloudDisabled": "Esta compilación no incluye el servicio oficial en la nube. Usa el modo comunitario o autoalojado.",
     "remoteRateLimited": "Demasiadas solicitudes. Espera un momento e inténtalo de nuevo.",
     "remoteNoCapacity": "Ahora mismo no hay ninguna máquina remota libre. Inténtalo de nuevo en unos minutos.",
     "remoteNotEntitled": "Tu plan no incluye la ejecución remota.",
@@ -3301,6 +3306,7 @@
     "loggedOut": "Sesión cerrada",
     "signedOut": "Sin sesión",
     "signedOutDescription": "Inicia sesión para activar la sincronización en la nube, perfiles cifrados y funciones de equipo.",
+    "communitySignedOutDescription": "Esta compilación comunitaria no incluye la cuenta oficial de Donut Cloud. Las funciones locales siguen funcionando sin iniciar sesión.",
     "plan": "Plan {{plan}} · {{period}}",
     "teamSeat": "Asiento de {{role}} en {{team}}",
     "teamSeatUnnamed": "Asiento de {{role}} en un equipo",

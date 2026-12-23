@@ -364,6 +364,10 @@
         "progress": "Downloading Wayfern again… {{percent}}%",
         "success": "Full Wayfern font packs restored.",
         "notNeeded": "All font packs are installed."
+      },
+      "autoSlim": {
+        "label": "Automatic slimming",
+        "description": "Automatically removes font packs this computer and your profiles do not need. Turn this off to keep every pack; you can still slim or restore by hand."
       }
     },
     "sections": {
@@ -2822,6 +2826,7 @@
     "cloudUnreachable": "Could not reach Donut Browser's servers. Check your connection and try again.",
     "cloudRequestFailed": "The request failed. Try again in a moment.",
     "cloudBrowserUpdating": "The cloud browser is updating to your Wayfern version. Try again in a few minutes.",
+    "officialCloudDisabled": "This build does not include the official cloud service. Use community or self-hosted mode instead.",
     "remoteRateLimited": "Too many requests. Wait a moment and try again.",
     "remoteNoCapacity": "No remote host is free right now. Try again in a few minutes.",
     "remoteNotEntitled": "Your plan does not include remote execution.",
@@ -3281,6 +3286,7 @@
     "loggedOut": "Logged out",
     "signedOut": "Signed out",
     "signedOutDescription": "Sign in to enable cloud sync, encrypted profiles, and team features.",
+    "communitySignedOutDescription": "This community build does not include the official Donut cloud account. Local features keep working without signing in.",
     "plan": "{{plan}} plan · {{period}}",
     "teamSeat": "{{role}} seat on {{team}}",
     "teamSeatUnnamed": "{{role}} seat on a team",

@@ -364,6 +364,10 @@
         "progress": "Wayfern wird erneut heruntergeladen… {{percent}}%",
         "success": "Vollständige Wayfern-Schriftpakete wiederhergestellt.",
         "notNeeded": "Alle Schriftpakete sind installiert."
+      },
+      "autoSlim": {
+        "label": "Automatisch verkleinern",
+        "description": "Entfernt automatisch Schriftpakete, die dieser Computer und deine Profile nicht brauchen. Schalte dies aus, um alle Pakete zu behalten; Verkleinern oder Wiederherstellen von Hand bleibt möglich."
       }
     },
     "sections": {
@@ -2822,6 +2826,7 @@
     "cloudUnreachable": "Die Server von Donut Browser sind nicht erreichbar. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "cloudRequestFailed": "Die Anfrage ist fehlgeschlagen. Versuchen Sie es gleich noch einmal.",
     "cloudBrowserUpdating": "Der Cloud-Browser wird auf Ihre Wayfern-Version aktualisiert. Versuchen Sie es in ein paar Minuten erneut.",
+    "officialCloudDisabled": "Dieser Build enthält den offiziellen Cloud-Dienst nicht. Verwende stattdessen den Community- oder selbst gehosteten Modus.",
     "remoteRateLimited": "Zu viele Anfragen. Warten Sie einen Moment und versuchen Sie es erneut.",
     "remoteNoCapacity": "Derzeit ist kein entfernter Host frei. Versuchen Sie es in einigen Minuten erneut.",
     "remoteNotEntitled": "Ihr Tarif umfasst keine entfernte Ausführung.",
@@ -3281,6 +3286,7 @@
     "loggedOut": "Abgemeldet",
     "signedOut": "Abgemeldet",
     "signedOutDescription": "Melden Sie sich an, um Cloud-Synchronisierung, verschlüsselte Profile und Team-Funktionen zu nutzen.",
+    "communitySignedOutDescription": "Dieser Community-Build enthält kein offizielles Donut-Cloud-Konto. Lokale Funktionen funktionieren weiterhin ohne Anmeldung.",
     "plan": "{{plan}}-Tarif · {{period}}",
     "teamSeat": "Platz als {{role}} in {{team}}",
     "teamSeatUnnamed": "Platz als {{role}} in einem Team",

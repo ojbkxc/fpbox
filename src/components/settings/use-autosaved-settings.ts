@@ -59,6 +59,8 @@ export interface AppSettings extends SoundFields {
   system_notifications?: boolean;
   launch_at_login?: boolean;
   reopen_running_profiles?: boolean;
+  /** Automatically slim Wayfern font packs on a verified Windows host. */
+  wayfern_auto_slim?: boolean;
 }
 
 /** Edits close together (a slider drag, color picks) go out as one save. */

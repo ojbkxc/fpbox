@@ -364,6 +364,10 @@
         "progress": "正在重新下载 Wayfern… {{percent}}%",
         "success": "已恢复完整的 Wayfern 字体包。",
         "notNeeded": "全部字体包均已安装。"
+      },
+      "autoSlim": {
+        "label": "自动精简",
+        "description": "自动删除此电脑和你的配置文件不需要的字体包。关闭后会保留全部字体包，仍可手动精简或恢复。"
       }
     },
     "sections": {
@@ -2822,6 +2826,7 @@
     "cloudUnreachable": "无法连接 Donut Browser 服务器。检查网络后重试。",
     "cloudRequestFailed": "请求失败。稍后再试。",
     "cloudBrowserUpdating": "云端浏览器正在更新到你的 Wayfern 版本。几分钟后再试。",
+    "officialCloudDisabled": "当前构建未包含官方云服务，请改用社区模式或自托管模式。",
     "remoteRateLimited": "请求过于频繁。稍候再试。",
     "remoteNoCapacity": "当前没有空闲的远程机器。几分钟后再试。",
     "remoteNotEntitled": "你的套餐不包含远程运行。",
@@ -3281,6 +3286,7 @@
     "loggedOut": "已退出",
     "signedOut": "未登录",
     "signedOutDescription": "登录以启用云同步、加密配置文件和团队功能。",
+    "communitySignedOutDescription": "此社区版不包含 Donut 官方云账户。本地功能无需登录即可使用。",
     "plan": "{{plan}} 套餐 · {{period}}",
     "teamSeat": "{{team}} 的{{role}}席位",
     "teamSeatUnnamed": "团队{{role}}席位",

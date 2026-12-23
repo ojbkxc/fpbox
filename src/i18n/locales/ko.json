@@ -364,6 +364,10 @@
         "progress": "Wayfern을 다시 다운로드하는 중… {{percent}}%",
         "success": "Wayfern 전체 글꼴 팩을 복원했습니다.",
         "notNeeded": "모든 글꼴 팩이 설치되어 있습니다."
+      },
+      "autoSlim": {
+        "label": "자동 슬림",
+        "description": "이 컴퓨터와 프로필에 필요 없는 글꼴 패키지를 자동으로 제거합니다. 끄면 모든 패키지를 유지하며, 수동으로 슬림 또는 복원할 수 있습니다."
       }
     },
     "sections": {
@@ -2822,6 +2826,7 @@
     "cloudUnreachable": "Donut Browser 서버에 연결하지 못했습니다. 연결 상태를 확인하고 다시 시도하세요.",
     "cloudRequestFailed": "요청이 실패했습니다. 잠시 후 다시 시도하세요.",
     "cloudBrowserUpdating": "클라우드 브라우저를 사용 중인 Wayfern 버전으로 업데이트하고 있습니다. 몇 분 후에 다시 시도하세요.",
+    "officialCloudDisabled": "이 빌드에는 공식 클라우드 서비스가 포함되어 있지 않습니다. 대신 커뮤니티 모드 또는 자체 호스팅 모드를 사용하세요.",
     "remoteRateLimited": "요청이 너무 많습니다. 잠시 기다렸다가 다시 시도하세요.",
     "remoteNoCapacity": "지금은 사용 가능한 원격 머신이 없습니다. 몇 분 후에 다시 시도하세요.",
     "remoteNotEntitled": "현재 요금제에는 원격 실행이 포함되어 있지 않습니다.",
@@ -3281,6 +3286,7 @@
     "loggedOut": "로그아웃됨",
     "signedOut": "로그아웃됨",
     "signedOutDescription": "클라우드 동기화, 암호화된 프로필 및 팀 기능을 사용하려면 로그인하세요.",
+    "communitySignedOutDescription": "이 커뮤니티 빌드에는 Donut 공식 클라우드 계정이 포함되어 있지 않습니다. 로컬 기능은 로그인 없이 계속 작동합니다.",
     "plan": "{{plan}} 요금제 · {{period}}",
     "teamSeat": "{{team}}의 {{role}} 시트",
     "teamSeatUnnamed": "팀의 {{role}} 시트",
