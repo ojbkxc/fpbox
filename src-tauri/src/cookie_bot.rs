@@ -29,9 +29,12 @@ const MAX_PROFILE_NAME_UNITS: usize = 200;
 
 static ENROLLED_PROFILES: std::sync::Mutex<Option<HashSet<String>>> = std::sync::Mutex::new(None);
 
-#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
+// Only the official-cloud `http()` client reads these two. They stay compiled
+// in a community test build (where `http()` is gated out), so the allow must
+// follow the feature alone, not `cfg(test)`.
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(20);
-#[cfg_attr(not(any(test, feature = "official-cloud")), allow(dead_code))]
+#[cfg_attr(not(feature = "official-cloud"), allow(dead_code))]
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Failure codes for the schedule routes.

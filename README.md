@@ -68,7 +68,7 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 
 `donut-sync/` 与 `services/*` 各自有独立 `Cargo.toml`；本机测试 `donut-sync` 时，集成测试需要 `127.0.0.1:8987` 的 rclone S3 服务；Windows 本地须加 `--vfs-cache-mode off`（见 `donut-sync/README.md`）。
 
-**官方云路径默认不编译**：默认构建（无 `official-cloud` Cargo feature）不包含 Donut 官方云客户端路径（官方账户登录、云端 routine、官方加密聊天同步、官方云中继/同步分支），相关调用在运行期返回 `OFFICIAL_CLOUD_DISABLED`，命令与前端契约不变。需要官方云客户端时加 `--features official-cloud`（如 `pnpm tauri build --features official-cloud`）。详见 [`docs/FORK.md`](docs/FORK.md) §7.0。
+**官方云路径默认不编译**：默认构建（无 `official-cloud` Cargo feature）不包含 Donut 官方云客户端路径（官方账户登录、云端 routine 的在线调用与调度、官方加密聊天同步、官方云中继/同步分支），相关调用在运行期返回 `OFFICIAL_CLOUD_DISABLED`，命令与前端契约不变。需要官方云客户端时加 `--features official-cloud`（如 `pnpm tauri build --features official-cloud`）。详见 [`docs/FORK.md`](docs/FORK.md) §7.0。
 
 **字体包默认精简**：在已验证的 Windows 宿主上，Wayfern 字体包会自动简化为只保留 Windows 包（安装包内约 3.4GB 的多 OS 字体多为冗余），设置里的 `wayfern_auto_slim`（默认开）可关闭；不满足安全条件或未验证时一律不删。详见 [`docs/FORK.md`](docs/FORK.md) §7.2。
 

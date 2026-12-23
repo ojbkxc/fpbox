@@ -128,12 +128,13 @@ pnpm tauri build --target x86_64-pc-windows-msvc
 
 随后 Tauri CLI 以 release 配置编译应用并调用 NSIS bundler。
 
-> **Cargo feature `official-cloud`（默认关闭）**：社区/发布构建不编译 Donut 官方云客户端路径（`cloud_auth.rs`、
-> 云端 routine、官方加密聊天同步、官方云中继/同步分支），凡触达官方云的调用在运行期返回错误码 `OFFICIAL_CLOUD_DISABLED`；
-> 命令/REST/MCP 注册面与前端契约不变。默认 `cargo check --lib`、`cargo test --lib`、`pnpm tauri build` 均按 feature off 构建。
-> 需要官方云客户端时显式加 `--features official-cloud`（例如 `cargo build --features official-cloud`、
-> `pnpm tauri build --features official-cloud`）；e2e 应用在 `e2e/app/Cargo.toml` 主动启用 `["e2e", "official-cloud"]`。
-> 详见 `docs/FORK.md` §7.0。pre-commit 钩子的 `cargo clippy --all-targets --all-features` 会同时覆盖两种 feature 组合。
+> **Cargo feature `official-cloud`（默认关闭）**：社区/发布构建不编译 Donut 官方云客户端路径（`cloud_auth.rs` 换成社区 stub、
+> 官方加密聊天同步换成 stub、云端 routine 的在线调用/调度与官方云中继/同步分支被 cfg 门控），凡触达官方云的调用在运行期
+> 返回错误码 `OFFICIAL_CLOUD_DISABLED`；命令/REST/MCP 注册面与前端契约不变。默认 `cargo check --lib`、`cargo test --lib`、
+> `pnpm tauri build` 均按 feature off 构建。需要官方云客户端时显式加 `--features official-cloud`（例如
+> `cargo build --features official-cloud`、`pnpm tauri build --features official-cloud`）；e2e 应用在 `e2e/app/Cargo.toml` 主动启用
+> `["e2e", "official-cloud"]`。详见 `docs/FORK.md` §7.0。pre-commit 钩子的 `cargo clippy --all-targets --all-features` 会同时
+> 覆盖两种 feature 组合。
 
 ## 4. 本机必需的工具链补丁（机器级，不入库）
 

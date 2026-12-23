@@ -108,26 +108,28 @@ cd src-tauri && cargo build   # 仅编译 Rust 后端
 ### 7.0 官方云路径的编译期裁剪（`official-cloud` Cargo feature）
 
 本 fork 的默认构建（`pnpm tauri build` / `cargo build`）**不编译官方云客户端路径**：`src-tauri/Cargo.toml` 的
-`default = []`，`official-cloud` 非默认启用。被裁剪的是"只对 Donut 官方云根 `api.donutbrowser.com` 说话"的代码：
+`default = ["custom-protocol"]` 不含 `official-cloud`，该 feature 默认关闭。被裁掉的是"只对 Donut 官方云根
+`api.donutbrowser.com` 说话"的代码：
 
-- `cloud_auth.rs`（官方账户/登录/设备码/额度/官方 Wayfern token/官方云代理/官方云备份与同步 token）→ feature off 时由
-  同模块的 `cloud_auth_community.rs` stub 接管：类型与命令面不变，本地能力仍工作，凡触达官方云的调用返回
+- `cloud_auth.rs`（官方账户/登录/设备码/额度/官方 Wayfern token/官方云代理/官方云备份与同步 token，3125 行）→ feature off
+  时由同模块的 `cloud_auth_community.rs` stub 接管（548 行）：类型与命令面不变，本地能力仍工作，凡触达官方云的调用返回
   `OFFICIAL_CLOUD_DISABLED`；
-- `agent_tasks/cloud.rs`（云端 routine 抓取/claim/上报）与 `agent_tasks/schedule.rs` 的云调度 loop（feature off 为 no-op，
-  本地 routine 由 `local_agent::scheduler` 调度）；
-- `agent_tasks/chat_sync/*`（官方加密聊天同步）→ feature off 由 `agent_tasks/chat_sync_stub.rs` 接管（本地安装返回未锁定，
-  其余返回 `OFFICIAL_CLOUD_DISABLED`）；
-- `cookie_bot.rs` 的官方云中继段、`sync/engine.rs` 的官方云同步分支、若干仅官方云使用的辅助函数（以 `allow(dead_code)` 在
-  社区构建下标注）。
+- `agent_tasks/cloud.rs`（843 行）仍参与编译（Routine 等类型与本地调度共用），但 `call_with` 的云端 wire 调用、`report_run`
+  的上报体、`claim_fires` 等只在 `official-cloud` 下启用；`agent_tasks/schedule.rs` 的云调度 loop 在 feature off 下为 no-op
+  （本地 routine 由 `local_agent::scheduler` 调度）；
+- `agent_tasks/chat_sync/*`（官方加密聊天同步，非测试/非 e2e 生产构建 1869 行）→ feature off 由 `agent_tasks/chat_sync_stub.rs`
+  （68 行）接管（本地安装返回未锁定，其余返回 `OFFICIAL_CLOUD_DISABLED`）；
+- `cookie_bot.rs` 的官方云中继段、`sync/engine.rs` 的官方云同步分支，以及若干仅官方云使用的辅助函数（社区构建下以
+  `allow(dead_code)` 标注）。
 
 命令面、REST、MCP 注册与前端契约不变：社区构建下这些命令仍然注册，只是对官方云调用返回 `OFFICIAL_CLOUD_DISABLED`，
 前端据此走本地/自托管分支，不会因命令缺失而崩。`mcp_only_commands` 中 `cloud_get_wayfern_token` / `cloud_refresh_wayfern_token`
 的社区门控逻辑保留（见 `entitlement-gates.md` §4-5）。
 
 **恢复官方云客户端**：`cargo build --features official-cloud`（或 `pnpm tauri build --features official-cloud`）；e2e 应用
-`e2e/app/Cargo.toml` 主动启用 `["e2e", "official-cloud"]`，以便官方聊天同步/云调度用例继续覆盖原路径。裁剪后社区构建少编译
-约 6–7k 行客户端代码（`cloud_auth.rs` ~3.1k、`agent_tasks/cloud.rs` ~0.8k、`agent_tasks/chat_sync/*` ~2.5k 等）；安装包体积
-主要由 Wayfern 内核与字体包决定，feature 裁剪对二进制体积影响较小，主要节省编译时间与依赖面。
+`e2e/app/Cargo.toml` 主动启用 `["e2e", "official-cloud"]`，以便官方聊天同步/云调度用例继续覆盖原路径。裁剪后社区生产构建
+净少编译约 4.4k 行客户端代码（`cloud_auth.rs` 3125 → stub 548 净 2577；`agent_tasks/chat_sync/*` 1869 → stub 68 净 1801）；
+安装包体积主要由 Wayfern 内核与字体包决定，feature 裁剪对二进制体积影响较小，主要节省编译时间与依赖面。
 
 ### 7.1 社区/自托管能力模式
 
