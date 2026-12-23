@@ -1,13 +1,30 @@
 # Changelog
 
 
-## Unreleased
+## v0.38.3 (2026-12-23)
 
 ### Features
 
+- a calmer, GPT-style shell: one neutral light/dark palette plus a single accent colour, and a custom theme that keeps the chosen base and only recolours `--primary` (with a contrast-picked foreground) instead of the per-variable colour editor; the 20 named presets are gone and old theme ids map onto `light`/`dark` so existing settings keep working
+- glass surfaces and decorative animations are gone (solid materials, fewer keyframes, the reduced-motion block kept)
+- Settings shrinks from nine sections to five (General / Network / Sync / Engine / Advanced) with the secondary panels in collapsible groups; search and jump open the group they land in
+- optional surfaces sit behind experimental toggles in Settings -> Advanced and are off by default: live previews and group bookmarks; the Agent sidebar's secondary tools fold under a More section
+- the profile table's column presets move into the table controls menu, so the toolbar keeps only the primary actions
+- interface sounds and daily tips are off on a fresh install until each is turned on (the tips and sound-settings defaults are `false`)
+- on a verified Windows host, Wayfern font packs are slimmed to the Windows pack automatically (at startup and when the font pack screen opens, and after a download), so the bundled install keeps only the packs it can use; the `wayfern_auto_slim` setting (on by default, switched from Settings -> Engine) turns it off and leaves every pack in place. Unverified builds, hosts or OS usage, a running Wayfern, and a missing required pack are never slimmed; the full packs come back with the existing restore
 - official cloud is behind a Cargo feature, off by default: community builds no longer compile the Donut cloud client path (`cloud_auth.rs` is replaced by a community stub, the official encrypted chat sync module by a stub, and the cloud routine wire/scheduling branches and the official cloud relay/sync branches are gated out); every call that would reach the cloud answers `OFFICIAL_CLOUD_DISABLED` while the command, REST and MCP surface and the frontend contract stay the same. Build with `--features official-cloud` to restore it (the e2e app enables it on purpose); see `docs/FORK.md` §7.0
-- tips and interface sounds are off on a fresh install until each is turned on (the tips and sound-settings defaults are `false`)
-- on a verified Windows host, Wayfern font packs are slimmed to the Windows pack automatically (at startup and when the font pack screen opens, and after a download), so the bundled install keeps only the packs it can use; a setting `wayfern_auto_slim` (on by default) turns it off and leaves every pack in place. Unverified builds, hosts or OS usage, a running Wayfern, and a missing required pack are never slimmed; the full packs come back with the existing restore
+
+### Bug Fixes
+
+- picking Light (or Dark) and then Custom keeps the live base instead of the palette stored earlier, so the accent picker no longer recolours a dark base into a dark custom theme
+- `OFFICIAL_CLOUD_DISABLED` (returned by every official cloud command in a build without `official-cloud`) has a sentence in all 11 locales; in community mode the Account page no longer offers the official sign-in, pricing call to action or cloud benefits and says local features work without signing in (an official-mode install keeps the sign-in entry)
+- `cargo clippy --all-targets` with default features is clean again: the cookie_bot request/connect timeout constants are marked as the official-cloud client's and no longer trip dead-code in the community lib-test build
+- the interface-sounds e2e follows the new sound defaults (every kind starts off with the master switch)
+- `docs/FORK.md` §7.0, README, BUILD.md and the changelog describe the feature gate accurately (`default = ["custom-protocol"]`, `agent_tasks/cloud.rs` stays compiled with only its wire/schedule branches gated, net ~4.4k lines less in a community production build)
+
+### Maintenance
+
+- independent verification of the slim wave (F9 + G3): `cargo test --lib` 2232 passed (community) / 2277 passed (`--features official-cloud`), clippy `--all-targets` clean with default and all features, fmt clean; targeted e2e 6/6 after the G1/G2 fixes (community sign-in hidden, official sign-in kept in official mode, interface sounds, auto-slim switch, local API page, navigation); details in `SLIM-WAVE-VERIFICATION.md`
 
 ## v0.38.2 (2026-12-21)
 
