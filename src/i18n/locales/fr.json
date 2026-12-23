@@ -4027,7 +4027,12 @@
       "nothingScheduled": "Rien de planifié",
       "blocked": "Aucun profil ne peut s'exécuter. Voir la liste ci-dessous."
     },
-    "requiresWayfern": "Cookie Bot ne prend en charge que les profils Wayfern (ce moteur utilise l'empreinte réelle de Chrome)."
+    "requiresWayfern": "Cookie Bot ne prend en charge que les profils Wayfern (ce moteur utilise l'empreinte réelle de Chrome).",
+    "community": {
+      "title": "Cookie Bot s'exécute sur un service local",
+      "hint": "Dans cette version communautaire, le Cookie Bot maintient les profils actifs avec un bot sur cet ordinateur, pas via le cloud Donut : aucun compte n'est nécessaire. Activez-le et terminez la configuration dans Paramètres → Services communautaires.",
+      "open": "Ouvrir les services communautaires"
+    }
   },
   "prelaunchGate": {
     "titleBlocked": "Lancement bloqué",
@@ -5756,7 +5761,8 @@
     "locked": "Les aperçus en direct des profils lancés font partie de Pro et des forfaits supérieurs.",
     "seePlans": "Voir les forfaits",
     "empty": "Aucun profil n'est lancé",
-    "emptyBody": "Lancez un profil pour voir sa fenêtre ici."
+    "emptyBody": "Lancez un profil pour voir sa fenêtre ici.",
+    "unavailable": "Les aperçus en direct des profils en cours d'exécution nécessitent le cloud officiel Donut, absent de cette version communautaire."
   },
   "whatsNew": {
     "updated": "Mis à jour vers {{version}}",
@@ -5891,7 +5897,22 @@
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
     },
-    "localBadge": "Auto-hébergé"
+    "localBadge": "Auto-hébergé",
+    "agent": {
+      "signedOutTitle": "Votre agent passe par des services locaux",
+      "signedOutBody": "Cette version communautaire atteint votre agent via des services que vous exécutez, sans compte Donut. Activez l'agent local dans Services communautaires et renseignez l'adresse de son modèle pour démarrer ; le tableau des profils fonctionne sans lui.",
+      "signedOutAction": "Configurer l'agent local",
+      "planAction": "Ouvrir le compte",
+      "scheduleBuiltIn": "Les planifications viennent du planificateur local dans Services communautaires.",
+      "recipesUnavailable": "Les recettes ouvrent et pilotent des navigateurs, ce qui nécessite le cloud officiel Donut. Cette version communautaire garde profils, proxys et groupes en local.",
+      "schedulesUnavailable": "Les recettes planifiées s'exécutent sur la flotte distante de Donut, absente de cette version communautaire. Les routines locales se lancent toujours à la main depuis l'agent."
+    },
+    "fingerprint": {
+      "lockedTitle": "Afficher et modifier l'empreinte nécessite le cloud officiel Donut",
+      "lockedDescription": "L'édition de l'empreinte par profil utilise le cloud officiel Donut, absent de cette version communautaire. Les profils se lancent toujours avec leurs réglages enregistrés.",
+      "customValuesKept": "Vos valeurs d'empreinte personnalisées sont conservées ; elles s'appliquent quand cette installation accède au cloud officiel Donut.",
+      "unavailable": "Ce réglage d'empreinte nécessite le cloud officiel Donut"
+    }
   },
   "teamInvites": {
     "title": "Invitations d'équipe",

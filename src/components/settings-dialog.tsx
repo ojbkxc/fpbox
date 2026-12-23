@@ -975,7 +975,11 @@ export function SettingsDialog({
                       </RowIcon>
                     }
                   />
-                  <CommercialRow plan={plan} trialStatus={trialStatus} />
+                  {/* A community build sells nothing: the trial and license
+                      rows would describe a purchase it cannot offer. */}
+                  {!communityMode && (
+                    <CommercialRow plan={plan} trialStatus={trialStatus} />
+                  )}
                   {isMacOS && (
                     <div className="divide-y divide-foreground/8">
                       {PERMISSION_TYPES.map((type) => {

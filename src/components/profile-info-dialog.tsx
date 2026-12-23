@@ -110,6 +110,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { LaunchArgumentsEditor } from "@/components/wayfern-config-form";
 import { WindowDragArea } from "@/components/window-drag-area";
+import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { useInputModality } from "@/hooks/use-input-modality";
 import { useLocalEngines } from "@/hooks/use-local-engines";
 import { useMotionAllowed } from "@/hooks/use-motion-allowed";
@@ -2835,7 +2836,10 @@ function FingerprintSectionInline({
   const [isSaving, setIsSaving] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const { saved, flash, clear } = useSavedFlash();
+  const { communityMode } = useCloudAuth();
   const isWayfern = profile.browser === "wayfern";
+  // A community build cannot buy the official plan its lock describes, so it
+  // names what is missing without a price.
   const dirty = isWayfern && JSON.stringify(wayfernConfig) !== initial;
 
   // Keyed on the stored value, not the object: a profile list refresh hands a
@@ -2936,17 +2940,29 @@ function FingerprintSectionInline({
           <div className="flex flex-col items-center gap-3 rounded-lg bg-foreground/5 p-6 text-center">
             <LuLock className="size-4 shrink-0 text-muted-foreground" />
             <h3 className="text-sm font-medium text-foreground">
-              {t("profileInfo.fingerprint.lockedTitle")}
+              {t(
+                communityMode
+                  ? "community.fingerprint.lockedTitle"
+                  : "profileInfo.fingerprint.lockedTitle",
+              )}
             </h3>
             <p className="max-w-[48ch] text-sm text-pretty text-muted-foreground">
-              {t("profileInfo.fingerprint.lockedDescription")}
+              {t(
+                communityMode
+                  ? "community.fingerprint.lockedDescription"
+                  : "profileInfo.fingerprint.lockedDescription",
+              )}
             </p>
             {hasCustomValues && (
               <p
                 data-slot="profile-fingerprint-overrides-kept"
                 className="max-w-[48ch] text-xs text-pretty text-muted-foreground"
               >
-                {t("profileInfo.fingerprint.customValuesKept")}
+                {t(
+                  communityMode
+                    ? "community.fingerprint.customValuesKept"
+                    : "profileInfo.fingerprint.customValuesKept",
+                )}
               </p>
             )}
           </div>

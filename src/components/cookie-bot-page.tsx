@@ -87,6 +87,10 @@ interface CookieBotPageProps {
   /** Opens proxy assignment for profiles with no exit node. */
   onAssignProxy: (profileIds: string[]) => void;
   onOpenSignIn: () => void;
+  /** Community build: offer the local-service setup instead of a price. */
+  communityMode?: boolean;
+  /** Opens Settings → Community services (where the local bot is configured). */
+  onOpenCommunityServices?: () => void;
 }
 
 export function CookieBotPage({
@@ -99,6 +103,8 @@ export function CookieBotPage({
   onOpenProfileSync,
   onAssignProxy,
   onOpenSignIn,
+  communityMode = false,
+  onOpenCommunityServices,
 }: CookieBotPageProps) {
   const { t } = useTranslation();
   const entitlements = getEntitlements(cloudUser);
@@ -264,7 +270,11 @@ export function CookieBotPage({
     localCookieBotState.state === "degraded" ? (
       <LocalSetupState state={localCookieBotState} />
     ) : (
-      <LockedState onOpenSignIn={cloudUser ? undefined : onOpenSignIn} />
+      <LockedState
+        onOpenSignIn={cloudUser ? undefined : onOpenSignIn}
+        communityMode={communityMode}
+        onOpenCommunityServices={onOpenCommunityServices}
+      />
     )
   ) : (
     <div className="@container flex min-h-0 w-full flex-1 flex-col">
@@ -515,8 +525,43 @@ function LocalSetupState({ state }: { state: CapabilityState }) {
 }
 
 /** Without the plan: what Cookie Bot does, and the way to get it. */
-function LockedState({ onOpenSignIn }: { onOpenSignIn?: () => void }) {
+function LockedState({
+  onOpenSignIn,
+  communityMode,
+  onOpenCommunityServices,
+}: {
+  onOpenSignIn?: () => void;
+  communityMode: boolean;
+  onOpenCommunityServices?: () => void;
+}) {
   const { t } = useTranslation();
+  if (communityMode) {
+    // This build sells nothing: the Cookie Bot runs on a local service, not
+    // Donut's cloud, so show how to finish that setup instead of a price.
+    return (
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
+        <span className="grid size-12 place-items-center rounded-2xl bg-foreground/5 text-muted-foreground">
+          <LuCookie className="size-6" />
+        </span>
+        <p className="text-sm font-medium text-foreground">
+          {t("cookieBot.community.title")}
+        </p>
+        <p className="max-w-sm text-xs leading-relaxed text-muted-foreground">
+          {t("cookieBot.community.hint")}
+        </p>
+        {onOpenCommunityServices && (
+          <Button
+            size="sm"
+            data-slot="cookie-bot-open-community"
+            className="mt-1 h-8 gap-1.5 rounded-lg text-xs"
+            onClick={onOpenCommunityServices}
+          >
+            {t("cookieBot.community.open")}
+          </Button>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-3 py-16 text-center">
       <span className="grid size-12 place-items-center rounded-2xl bg-foreground/5 text-muted-foreground">

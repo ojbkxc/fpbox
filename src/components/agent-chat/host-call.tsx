@@ -40,6 +40,10 @@ export interface HostContext {
   batches: AgentBatch[];
   canSchedule: boolean;
   onUpgrade: () => void;
+  /** Community build: no plan to sell, so say what is missing instead. */
+  communityMode?: boolean;
+  /** Opens Settings → Community services from a community card. */
+  onOpenCommunity?: () => void;
   onOpen: (selection: PaneSelection) => void;
 }
 
@@ -305,17 +309,33 @@ function HostCallCard({
           className="flex items-center gap-2 text-xs text-muted-foreground"
         >
           <span className="min-w-0 flex-1">
-            {t("agent.chat.repeat.needsPlan")}
+            {t(
+              host.communityMode
+                ? "community.agent.scheduleBuiltIn"
+                : "agent.chat.repeat.needsPlan",
+            )}
           </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="soft"
-            className="h-7 rounded-lg text-xs"
-            onClick={host.onUpgrade}
-          >
-            {t("agent.setup.planAction")}
-          </Button>
+          {(host.communityMode ? host.onOpenCommunity : host.onUpgrade) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="soft"
+              className="h-7 rounded-lg text-xs"
+              onClick={
+                host.communityMode
+                  ? () => {
+                      host.onOpenCommunity?.();
+                    }
+                  : host.onUpgrade
+              }
+            >
+              {t(
+                host.communityMode
+                  ? "cookieBot.community.open"
+                  : "agent.setup.planAction",
+              )}
+            </Button>
+          )}
         </div>
       )}
       <div className="flex items-center gap-1.5">

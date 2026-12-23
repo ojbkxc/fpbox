@@ -3986,7 +3986,12 @@
       "nothingScheduled": "Chưa lên lịch gì",
       "blocked": "Chưa có hồ sơ nào chạy được. Xem danh sách bên dưới."
     },
-    "requiresWayfern": "Cookie Bot chỉ hỗ trợ hồ sơ Wayfern (nhân này dùng dấu vân tay Chrome thật)."
+    "requiresWayfern": "Cookie Bot chỉ hỗ trợ hồ sơ Wayfern (nhân này dùng dấu vân tay Chrome thật).",
+    "community": {
+      "title": "Cookie Bot chạy trên dịch vụ cục bộ",
+      "hint": "Trong bản dựng cộng đồng này, Cookie Bot giữ ấm hồ sơ bằng bot trên chính máy này, không qua đám mây Donut, nên không cần tài khoản. Hãy bật và hoàn tất thiết lập trong Cài đặt → Dịch vụ cộng đồng.",
+      "open": "Mở dịch vụ cộng đồng"
+    }
   },
   "prelaunchGate": {
     "titleBlocked": "Đã chặn khởi chạy",
@@ -5700,7 +5705,8 @@
     "locked": "Xem trước trực tiếp các profile đang chạy có trong gói Pro trở lên.",
     "seePlans": "Xem các gói",
     "empty": "Không có profile nào đang chạy",
-    "emptyBody": "Chạy một hồ sơ để xem cửa sổ của nó tại đây."
+    "emptyBody": "Chạy một hồ sơ để xem cửa sổ của nó tại đây.",
+    "unavailable": "Bản xem trước trực tiếp của hồ sơ đang chạy cần đám mây Donut chính thức, mà bản cộng đồng này bỏ qua."
   },
   "whatsNew": {
     "updated": "Đã cập nhật lên {{version}}",
@@ -5835,7 +5841,22 @@
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
     },
-    "localBadge": "Tự lưu trữ"
+    "localBadge": "Tự lưu trữ",
+    "agent": {
+      "signedOutTitle": "Tác nhân của bạn chạy qua dịch vụ cục bộ",
+      "signedOutBody": "Bản cộng đồng này kết nối tới tác nhân của bạn qua các dịch vụ do chính bạn chạy, không cần tài khoản Donut. Bật tác nhân cục bộ trong Dịch vụ cộng đồng và nhập địa chỉ mô hình để bắt đầu; bảng hồ sơ vẫn dùng được khi chưa có nó.",
+      "signedOutAction": "Thiết lập tác nhân cục bộ",
+      "planAction": "Mở tài khoản",
+      "scheduleBuiltIn": "Lịch chạy đến từ bộ lập lịch cục bộ trong Dịch vụ cộng đồng.",
+      "recipesUnavailable": "Công thức mở và điều khiển trình duyệt, việc này cần đám mây Donut chính thức. Bản cộng đồng này vẫn giữ hồ sơ, proxy và nhóm hoạt động cục bộ.",
+      "schedulesUnavailable": "Công thức theo lịch chạy trên đội máy từ xa của Donut, thứ mà bản cộng đồng này bỏ qua. Quy trình cục bộ vẫn chạy thủ công từ tác nhân."
+    },
+    "fingerprint": {
+      "lockedTitle": "Xem và sửa dấu vân tay cần đám mây Donut chính thức",
+      "lockedDescription": "Việc sửa dấu vân tay theo từng hồ sơ dùng đám mây Donut chính thức, mà bản cộng đồng này bỏ qua. Hồ sơ vẫn khởi chạy với cài đặt đã lưu.",
+      "customValuesKept": "Các giá trị dấu vân tay tùy chỉnh của bạn được lưu lại; chúng áp dụng khi bản cài này kết nối tới đám mây Donut chính thức.",
+      "unavailable": "Cài đặt dấu vân tay này cần đám mây Donut chính thức"
+    }
   },
   "teamInvites": {
     "title": "Lời mời nhóm",

@@ -3346,6 +3346,10 @@ export default function Home() {
                       profiles={profiles}
                       runningProfileIds={runningProfiles}
                       unlocked={automationUnlocked}
+                      onOpenCommunityServices={() => {
+                        setSettingsInitialSection("community");
+                        setSettingsDialogOpen(true);
+                      }}
                     />
                   </div>
                 ) : null)}
@@ -3451,6 +3455,14 @@ export default function Home() {
                       closeSubPage(() => {
                         setCookieBotDialogOpen(false);
                         setDeviceCodeDialogOpen(true);
+                      });
+                    }}
+                    communityMode={communityMode}
+                    onOpenCommunityServices={() => {
+                      closeSubPage(() => {
+                        setCookieBotDialogOpen(false);
+                        setSettingsInitialSection("community");
+                        setSettingsDialogOpen(true);
                       });
                     }}
                   />

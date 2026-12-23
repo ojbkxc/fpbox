@@ -4027,7 +4027,12 @@
       "nothingScheduled": "Nada agendado",
       "blocked": "Nenhum perfil pode ser executado. Veja a lista abaixo."
     },
-    "requiresWayfern": "O Cookie Bot suporta apenas perfis Wayfern (este motor usa a impressão digital real do Chrome)."
+    "requiresWayfern": "O Cookie Bot suporta apenas perfis Wayfern (este motor usa a impressão digital real do Chrome).",
+    "community": {
+      "title": "O Cookie Bot roda em um serviço local",
+      "hint": "Nesta versão comunitária, o Cookie Bot mantém os perfis aquecidos com um bot neste computador, não na nuvem da Donut, então não é preciso conta. Ative-o e conclua a configuração em Configurações → Serviços da comunidade.",
+      "open": "Abrir serviços da comunidade"
+    }
   },
   "prelaunchGate": {
     "titleBlocked": "Inicialização bloqueada",
@@ -5756,7 +5761,8 @@
     "locked": "As pré-visualizações ao vivo de perfis em execução fazem parte do Pro e de planos superiores.",
     "seePlans": "Ver planos",
     "empty": "Nenhum perfil está em execução",
-    "emptyBody": "Inicie um perfil para ver a janela dele aqui."
+    "emptyBody": "Inicie um perfil para ver a janela dele aqui.",
+    "unavailable": "As prévias ao vivo dos perfis em execução precisam da nuvem oficial da Donut, ausente nesta versão comunitária."
   },
   "whatsNew": {
     "updated": "Atualizado para {{version}}",
@@ -5891,7 +5897,22 @@
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
     },
-    "localBadge": "Auto-hospedado"
+    "localBadge": "Auto-hospedado",
+    "agent": {
+      "signedOutTitle": "Seu agente roda por serviços locais",
+      "signedOutBody": "Esta versão comunitária chega ao seu agente por serviços que você mesmo executa, sem conta Donut. Ative o agente local em Serviços comunitários e informe o endereço do modelo para começar; a tabela de perfis funciona sem ele.",
+      "signedOutAction": "Configurar agente local",
+      "planAction": "Abrir conta",
+      "scheduleBuiltIn": "Os agendamentos vêm do agendador local em Serviços comunitários.",
+      "recipesUnavailable": "As receitas abrem e controlam navegadores, o que exige a nuvem oficial da Donut. Esta versão comunitária mantém perfis, proxies e grupos no local.",
+      "schedulesUnavailable": "Receitas agendadas rodam na frota remota da Donut, que esta versão comunitária deixa de fora. Rotinas locais continuam rodando à mão a partir do agente."
+    },
+    "fingerprint": {
+      "lockedTitle": "Ver e editar a impressão digital exige a nuvem oficial da Donut",
+      "lockedDescription": "A edição da impressão digital por perfil usa a nuvem oficial da Donut, ausente nesta versão comunitária. Os perfis continuam abrindo com as configurações salvas.",
+      "customValuesKept": "Seus valores de impressão digital personalizados estão salvos; eles se aplicam quando esta instalação acessar a nuvem oficial da Donut.",
+      "unavailable": "Esta opção de impressão digital exige a nuvem oficial da Donut"
+    }
   },
   "teamInvites": {
     "title": "Convites da equipe",

@@ -87,7 +87,8 @@ function Option({
 
 /**
  * How often a task runs. Schedules need the plan; without it they show the
- * way to it instead.
+ * way to it instead — or, in a community build, say schedules come with the
+ * local scheduler rather than a plan.
  */
 export function RepeatPicker({
   value,
@@ -95,6 +96,8 @@ export function RepeatPicker({
   allowOnce,
   canSchedule,
   onUpgrade,
+  communityMode = false,
+  onOpenCommunity,
   labelled = false,
   className,
 }: {
@@ -104,6 +107,10 @@ export function RepeatPicker({
   allowOnce: boolean;
   canSchedule: boolean;
   onUpgrade: () => void;
+  /** Community build: no plan to sell, so say what is missing instead. */
+  communityMode?: boolean;
+  /** Opens Settings → Community services from the community prompt. */
+  onOpenCommunity?: () => void;
   /** Name the control even while the task runs once. */
   labelled?: boolean;
   className?: string;
@@ -295,20 +302,31 @@ export function RepeatPicker({
             className="flex items-center gap-2 px-2 pt-1 pb-1"
           >
             <span className="min-w-0 flex-1 text-xs text-muted-foreground">
-              {t("agent.chat.repeat.needsPlan")}
+              {t(
+                communityMode
+                  ? "community.agent.scheduleBuiltIn"
+                  : "agent.chat.repeat.needsPlan",
+              )}
             </span>
-            <Button
-              type="button"
-              size="sm"
-              variant="soft"
-              className="h-7 rounded-lg text-xs"
-              onClick={() => {
-                setOpen(false);
-                onUpgrade();
-              }}
-            >
-              {t("agent.setup.planAction")}
-            </Button>
+            {(communityMode ? onOpenCommunity : true) && (
+              <Button
+                type="button"
+                size="sm"
+                variant="soft"
+                className="h-7 rounded-lg text-xs"
+                onClick={() => {
+                  setOpen(false);
+                  if (communityMode) onOpenCommunity?.();
+                  else onUpgrade();
+                }}
+              >
+                {t(
+                  communityMode
+                    ? "cookieBot.community.open"
+                    : "agent.setup.planAction",
+                )}
+              </Button>
+            )}
           </div>
         )}
       </PopoverContent>

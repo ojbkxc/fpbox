@@ -6,6 +6,7 @@ import { EntityEmptyState } from "@/components/entity-empty-state";
 import { LiveWindow } from "@/components/live-window";
 import { Button } from "@/components/ui/button";
 import { FOCUS_RING } from "@/components/ui/focus-ring";
+import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { type LiveViewSize, useLiveViews } from "@/hooks/use-live-views";
 import { showProfileWindow } from "@/lib/agent-console";
 import { translateBackendError } from "@/lib/backend-errors";
@@ -36,13 +37,21 @@ export function ProfilePreviewsPage({
   profiles,
   runningProfileIds,
   unlocked,
+  onOpenCommunityServices,
 }: {
   profiles: BrowserProfile[];
   runningProfileIds: ReadonlySet<string>;
   /** Live previews come with browser automation (Pro and up). */
   unlocked: boolean;
+  /** Community build: opens Settings → Community services, not a price. */
+  onOpenCommunityServices?: () => void;
 }) {
   const { t } = useTranslation();
+  const { communityMode } = useCloudAuth();
+  // Written out in full so the translation parity test can see the key.
+  const lockedTitle = communityMode
+    ? t("previews.unavailable")
+    : t("previews.locked");
   const running = useMemo(
     () =>
       profiles
@@ -77,15 +86,28 @@ export function ProfilePreviewsPage({
           <EntityEmptyState
             entity="previews"
             icon={LuLayoutGrid}
-            title={t("previews.locked")}
+            title={lockedTitle}
           >
-            <Button
-              variant="soft"
-              size="sm"
-              onClick={() => void openUrl(PRICING_URL)}
-            >
-              {t("previews.seePlans")}
-            </Button>
+            {communityMode ? (
+              onOpenCommunityServices && (
+                <Button
+                  variant="soft"
+                  size="sm"
+                  data-slot="previews-open-community"
+                  onClick={onOpenCommunityServices}
+                >
+                  {t("cookieBot.community.open")}
+                </Button>
+              )
+            ) : (
+              <Button
+                variant="soft"
+                size="sm"
+                onClick={() => void openUrl(PRICING_URL)}
+              >
+                {t("previews.seePlans")}
+              </Button>
+            )}
           </EntityEmptyState>
         ) : inUse ? (
           <>

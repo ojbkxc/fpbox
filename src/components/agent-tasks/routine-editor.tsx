@@ -50,6 +50,8 @@ export function RoutineEditor({
   showPlaybooks = true,
   hideCredits = false,
   onUpgrade,
+  communityMode = false,
+  onOpenCommunity,
   onCancel,
   onSaved,
 }: {
@@ -63,6 +65,9 @@ export function RoutineEditor({
   /** A local run has no credits to cap; hide the field. */
   hideCredits?: boolean;
   onUpgrade: () => void;
+  /** Community build: point at the local scheduler, not a plan. */
+  communityMode?: boolean;
+  onOpenCommunity?: () => void;
   onCancel: () => void;
   onSaved: (routine: AgentRoutine) => void;
 }) {
@@ -198,6 +203,8 @@ export function RoutineEditor({
           allowOnce={false}
           canSchedule={canSchedule}
           onUpgrade={onUpgrade}
+          communityMode={communityMode}
+          onOpenCommunity={onOpenCommunity}
         />
         {showPlaybooks && (
           <PlaybookPicker selected={playbookIds} onChange={setPlaybookIds} />

@@ -72,6 +72,8 @@ export function Composer({
   profileCount,
   canSchedule,
   onUpgrade,
+  communityMode = false,
+  onOpenCommunity,
   disabled,
   focusKey,
   onSend,
@@ -86,6 +88,9 @@ export function Composer({
   profileCount: number;
   canSchedule: boolean;
   onUpgrade: () => void;
+  /** Community build: point at the local scheduler, not a plan. */
+  communityMode?: boolean;
+  onOpenCommunity?: () => void;
   disabled: boolean;
   focusKey: string;
   onSend: (send: ComposerSend) => Promise<boolean>;
@@ -280,6 +285,8 @@ export function Composer({
             labelled={hero}
             canSchedule={canSchedule}
             onUpgrade={onUpgrade}
+            communityMode={communityMode}
+            onOpenCommunity={onOpenCommunity}
           />
         </>
       )}

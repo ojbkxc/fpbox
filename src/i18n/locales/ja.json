@@ -3986,7 +3986,12 @@
       "nothingScheduled": "予定はありません",
       "blocked": "実行できるプロファイルがありません。下の一覧を確認してください。"
     },
-    "requiresWayfern": "Cookie Bot は Wayfern プロファイルのみに対応しています（このエンジンは実際の Chrome 指紋を使用します）。"
+    "requiresWayfern": "Cookie Bot は Wayfern プロファイルのみに対応しています（このエンジンは実際の Chrome 指紋を使用します）。",
+    "community": {
+      "title": "Cookie Bot はローカルサービスで動作します",
+      "hint": "このコミュニティビルドでは、Cookie Bot は Donut クラウドではなくこのコンピューター上のボットでプロファイルを保温するため、アカウントは不要です。設定 → コミュニティサービスで有効にしてセットアップを完了してください。",
+      "open": "コミュニティサービスを開く"
+    }
   },
   "prelaunchGate": {
     "titleBlocked": "起動をブロックしました",
@@ -5700,7 +5705,8 @@
     "locked": "実行中のプロファイルのライブプレビューは Pro 以上のプランに含まれます。",
     "seePlans": "プランを見る",
     "empty": "実行中のプロファイルはありません",
-    "emptyBody": "プロファイルを起動すると、そのウィンドウがここに表示されます。"
+    "emptyBody": "プロファイルを起動すると、そのウィンドウがここに表示されます。",
+    "unavailable": "実行中プロファイルのライブプレビューには公式の Donut クラウドが必要で、このコミュニティビルドには含まれません。"
   },
   "whatsNew": {
     "updated": "{{version}} にアップデートしました",
@@ -5835,7 +5841,22 @@
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
     },
-    "localBadge": "セルフホスト"
+    "localBadge": "セルフホスト",
+    "agent": {
+      "signedOutTitle": "エージェントはローカルサービスで動作します",
+      "signedOutBody": "このコミュニティビルドは、Donut アカウントなしで、ご自身で実行するサービスを通じてエージェントに接続します。コミュニティサービスでローカルエージェントを有効にし、モデルのアドレスを入力すると開始できます。プロファイル一覧はこれがなくても使えます。",
+      "signedOutAction": "ローカルエージェントを設定",
+      "planAction": "アカウントを開く",
+      "scheduleBuiltIn": "スケジュールはコミュニティサービスのローカルスケジューラから提供されます。",
+      "recipesUnavailable": "レシピはブラウザを開いて操作するため、公式の Donut クラウドが必要です。このコミュニティビルドでは、プロファイル・プロキシ・グループをローカルで使い続けられます。",
+      "schedulesUnavailable": "スケジュールされたレシピは Donut のリモートフリートで実行され、このコミュニティビルドには含まれません。ローカルのルーティンはエージェントから手動で実行できます。"
+    },
+    "fingerprint": {
+      "lockedTitle": "フィンガープリントの表示・編集には公式の Donut クラウドが必要です",
+      "lockedDescription": "プロファイルごとのフィンガープリント編集は公式の Donut クラウドを使うため、このコミュニティビルドには含まれません。プロファイルは保存済みの設定で起動します。",
+      "customValuesKept": "カスタムのフィンガープリント値は保存されています。このインストールが公式の Donut クラウドに接続すると適用されます。",
+      "unavailable": "このフィンガープリント設定には公式の Donut クラウドが必要です"
+    }
   },
   "teamInvites": {
     "title": "チームの招待",

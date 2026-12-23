@@ -3986,7 +3986,12 @@
       "nothingScheduled": "Zamanlanmış bir şey yok",
       "blocked": "Hiçbir profil çalışamıyor. Aşağıdaki listeye bakın."
     },
-    "requiresWayfern": "Cookie Bot yalnızca Wayfern profillerini destekler (bu motor gerçek Chrome parmak izini kullanır)."
+    "requiresWayfern": "Cookie Bot yalnızca Wayfern profillerini destekler (bu motor gerçek Chrome parmak izini kullanır).",
+    "community": {
+      "title": "Cookie Bot yerel bir hizmette çalışır",
+      "hint": "Bu topluluk derlemesinde Cookie Bot, profilleri Donut bulutu yerine bu bilgisayardaki bir botla sıcak tutar, bu yüzden hesap gerekmez. Ayarlar → Topluluk hizmetlerinden açıp kurulumu tamamlayın.",
+      "open": "Topluluk hizmetlerini aç"
+    }
   },
   "prelaunchGate": {
     "titleBlocked": "Başlatma engellendi",
@@ -5700,7 +5705,8 @@
     "locked": "Çalışan profillerin canlı önizlemeleri Pro ve üstü planlara dahildir.",
     "seePlans": "Planları gör",
     "empty": "Çalışan profil yok",
-    "emptyBody": "Penceresini burada görmek için bir profil çalıştırın."
+    "emptyBody": "Penceresini burada görmek için bir profil çalıştırın.",
+    "unavailable": "Çalışan profillerin canlı önizlemeleri resmi Donut bulutunu gerektirir; bu topluluk derlemesinde yoktur."
   },
   "whatsNew": {
     "updated": "{{version}} sürümüne güncellendi",
@@ -5835,7 +5841,22 @@
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
     },
-    "localBadge": "Kendi sunucunuzda"
+    "localBadge": "Kendi sunucunuzda",
+    "agent": {
+      "signedOutTitle": "Aracınız yerel hizmetler üzerinden çalışır",
+      "signedOutBody": "Bu topluluk derlemesi, Donut hesabı olmadan aracınıza kendi çalıştırdığınız hizmetler üzerinden erişir. Topluluk hizmetlerinde yerel aracı açın ve model adresini girin; profil tablosu bu olmadan da çalışır.",
+      "signedOutAction": "Yerel aracı ayarla",
+      "planAction": "Hesabı aç",
+      "scheduleBuiltIn": "Zamanlamalar topluluk hizmetlerindeki yerel zamanlayıcıdan gelir.",
+      "recipesUnavailable": "Tarifler tarayıcı açar ve yönetir; bunun için resmi Donut bulutu gerekir. Bu topluluk derlemesi profilleri, vekilleri ve grupları yerelde çalıştırmaya devam eder.",
+      "schedulesUnavailable": "Planlanmış tarifler Donut'un uzak filosunda çalışır ve bu topluluk derlemesinde yoktur. Yerel rutinler yine de aracıdan elle çalıştırılabilir."
+    },
+    "fingerprint": {
+      "lockedTitle": "Parmak izini görüntülemek ve düzenlemek resmi Donut bulutunu gerektirir",
+      "lockedDescription": "Profil başına parmak izi düzenleme resmi Donut bulutunu kullanır; bu topluluk derlemesinde yoktur. Profiller kayıtlı ayarlarıyla açılmaya devam eder.",
+      "customValuesKept": "Özel parmak izi değerleriniz saklanıyor; bu kurulum resmi Donut bulutuna ulaştığında uygulanır.",
+      "unavailable": "Bu parmak izi ayarı resmi Donut bulutunu gerektirir"
+    }
   },
   "teamInvites": {
     "title": "Takım davetleri",

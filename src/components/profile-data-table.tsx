@@ -2496,7 +2496,10 @@ export function ProfilesDataTable({
 
   const { storedProxies } = useProxyEvents();
   const { vpnConfigs } = useVpnEvents();
-  const { user } = useCloudAuth();
+  const { user, communityMode } = useCloudAuth();
+  // Community mode never has the official Cookie Bot entitlement, so its
+  // "Pro" badge would sell a plan this build cannot grant; the local Cookie
+  // Bot is switched on in Community services instead.
   const localIdentity = useCommunityIdentity();
   // A local team member's own lease must not grey out their own profiles; the
   // cloud account id wins when one is signed in, since the local plane is
@@ -5362,7 +5365,7 @@ export function ProfilesDataTable({
             >
               <LuMoon />
               {t("cookieBot.actionBar.enrol")}
-              {!cookieBotUnlocked && <ProBadge />}
+              {!cookieBotUnlocked && !communityMode && <ProBadge />}
             </DropdownMenuItem>
             {onBulkDelete && (
               <>

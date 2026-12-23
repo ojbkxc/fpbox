@@ -205,8 +205,10 @@ export function LaunchArgumentsEditor({
   readOnly: boolean;
 }) {
   const { t } = useTranslation();
-  const { user } = useCloudAuth();
+  const { user, communityMode } = useCloudAuth();
   const unlocked = getEntitlements(user).browserAutomation;
+  // Community mode never has the official fingerprint entitlement, so its
+  // "Pro" badge would sell a plan this build cannot grant.
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -215,7 +217,7 @@ export function LaunchArgumentsEditor({
           className="flex items-center gap-2"
         >
           {t("fingerprint.launchArgs")}
-          {!unlocked && <ProBadge />}
+          {!unlocked && !communityMode && <ProBadge />}
         </Label>
         {config.launch_args?.some((arg) => arg.trim()) && (
           <RippleButton
@@ -295,6 +297,9 @@ export function WayfernConfigForm({
   nativeOS,
 }: WayfernConfigFormProps) {
   const { t } = useTranslation();
+  const { communityMode } = useCloudAuth();
+  // A community build cannot buy the plan the blur describes; it names the
+  // missing capability without a price.
   const [activeTab, setActiveTab] = useState(
     forceAdvanced ? "manual" : "automatic",
   );
@@ -1637,9 +1642,13 @@ export function WayfernConfigForm({
             <div className="absolute inset-x-0 bottom-0 z-2 h-6 bg-linear-to-t from-background to-transparent" />
             <div className="absolute inset-0 z-3 flex items-center justify-center">
               <div className="flex items-center gap-2 rounded-md bg-background/80 px-3 py-1.5">
-                <ProBadge />
+                {!communityMode && <ProBadge />}
                 <span className="text-sm font-medium text-muted-foreground">
-                  {t("fingerprint.proFeature")}
+                  {t(
+                    communityMode
+                      ? "community.fingerprint.unavailable"
+                      : "fingerprint.proFeature",
+                  )}
                 </span>
               </div>
             </div>
@@ -1908,9 +1917,13 @@ export function WayfernConfigForm({
                     <div className="absolute inset-x-0 bottom-0 z-2 h-6 bg-linear-to-t from-background to-transparent" />
                     <div className="absolute inset-0 z-3 flex items-center justify-center">
                       <div className="flex items-center gap-2 rounded-md bg-background/80 px-3 py-1.5">
-                        <ProBadge />
+                        {!communityMode && <ProBadge />}
                         <span className="text-sm font-medium text-muted-foreground">
-                          {t("fingerprint.proFeature")}
+                          {t(
+                            communityMode
+                              ? "community.fingerprint.unavailable"
+                              : "fingerprint.proFeature",
+                          )}
                         </span>
                       </div>
                     </div>

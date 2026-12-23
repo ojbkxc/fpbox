@@ -3986,7 +3986,12 @@
       "nothingScheduled": "没有安排",
       "blocked": "没有可运行的配置文件。查看下方列表。"
     },
-    "requiresWayfern": "Cookie Bot 仅支持 Wayfern profile（此引擎使用真实 Chrome 指纹）。"
+    "requiresWayfern": "Cookie Bot 仅支持 Wayfern profile（此引擎使用真实 Chrome 指纹）。",
+    "community": {
+      "title": "Cookie Bot 走本地服务",
+      "hint": "这个社区版用本机的机器人来保温 profile，不依赖 Donut 云端，因此无需账号。请在「设置 → 社区服务」中开启并完成它还需要的内容。",
+      "open": "打开社区服务"
+    }
   },
   "prelaunchGate": {
     "titleBlocked": "启动已阻止",
@@ -5700,7 +5705,8 @@
     "locked": "运行中配置文件的实时预览包含在 Pro 及更高套餐中。",
     "seePlans": "查看套餐",
     "empty": "没有正在运行的配置文件",
-    "emptyBody": "运行一个配置文件即可在此处看到它的窗口。"
+    "emptyBody": "运行一个配置文件即可在此处看到它的窗口。",
+    "unavailable": "运行中 profile 的实时预览需要 Donut 官方云，此社区版不含该能力。"
   },
   "whatsNew": {
     "updated": "已更新到 {{version}}",
@@ -5835,7 +5841,22 @@
       "degraded": "已配置，但当前不可用",
       "unreachable": "无法连接服务"
     },
-    "localBadge": "自托管"
+    "localBadge": "自托管",
+    "agent": {
+      "signedOutTitle": "你的 Agent 通过本地服务运行",
+      "signedOutBody": "此社区版通过你自行运行的服务连接 Agent，无需 Donut 账户。在「社区服务」中开启本地 Agent 并填写模型地址即可开始；未开启时 profile 列表仍可正常使用。",
+      "signedOutAction": "设置本地 Agent",
+      "planAction": "打开账户",
+      "scheduleBuiltIn": "定时任务由「社区服务」中的本地调度器提供。",
+      "recipesUnavailable": "Recipe 会打开并驱动浏览器，这需要 Donut 官方云。此社区版会让 profile、代理与分组继续在本地工作。",
+      "schedulesUnavailable": "定时 Recipe 在 Donut 的远程集群上运行，此社区版不含该能力。本地 routine 仍可从 Agent 手动运行。"
+    },
+    "fingerprint": {
+      "lockedTitle": "查看与编辑指纹需要 Donut 官方云",
+      "lockedDescription": "按 profile 编辑指纹使用 Donut 官方云，此社区版不含该能力。profile 仍会以已保存的设置启动。",
+      "customValuesKept": "你自定义的指纹值已保存；此安装能访问 Donut 官方云时会生效。",
+      "unavailable": "此指纹设置需要 Donut 官方云"
+    }
   },
   "teamInvites": {
     "title": "团队邀请",

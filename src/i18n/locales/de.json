@@ -3986,7 +3986,12 @@
       "nothingScheduled": "Nichts geplant",
       "blocked": "Kein Profil kann laufen. Siehe die Liste unten."
     },
-    "requiresWayfern": "Cookie Bot unterstützt nur Wayfern-Profile (diese Engine verwendet den echten Chrome-Fingerprint)."
+    "requiresWayfern": "Cookie Bot unterstützt nur Wayfern-Profile (diese Engine verwendet den echten Chrome-Fingerprint).",
+    "community": {
+      "title": "Cookie Bot läuft auf einem lokalen Dienst",
+      "hint": "In diesem Community-Build wärmt der Cookie Bot Profile mit einem Bot auf diesem Computer, nicht über die Donut-Cloud, daher ist kein Konto nötig. Aktiviere ihn und schließe die Einrichtung unter Einstellungen → Community-Dienste ab.",
+      "open": "Community-Dienste öffnen"
+    }
   },
   "prelaunchGate": {
     "titleBlocked": "Start blockiert",
@@ -5700,7 +5705,8 @@
     "locked": "Die Live-Vorschau laufender Profile gehört zu Pro und höheren Tarifen.",
     "seePlans": "Tarife ansehen",
     "empty": "Kein Profil läuft",
-    "emptyBody": "Starte ein Profil, um sein Fenster hier zu sehen."
+    "emptyBody": "Starte ein Profil, um sein Fenster hier zu sehen.",
+    "unavailable": "Live-Vorschauen laufender Profile brauchen die offizielle Donut-Cloud, die dieser Community-Build auslässt."
   },
   "whatsNew": {
     "updated": "Auf {{version}} aktualisiert",
@@ -5835,7 +5841,22 @@
       "degraded": "Configured, but not usable right now",
       "unreachable": "The service cannot be reached"
     },
-    "localBadge": "Selbst gehostet"
+    "localBadge": "Selbst gehostet",
+    "agent": {
+      "signedOutTitle": "Dein Agent läuft über lokale Dienste",
+      "signedOutBody": "Dieser Community-Build erreicht deinen Agenten über Dienste, die du selbst betreibst, ganz ohne Donut-Konto. Aktiviere den lokalen Agenten unter Community-Dienste und trage seine Modelladresse ein; die Profiltabelle funktioniert auch ohne ihn.",
+      "signedOutAction": "Lokalen Agenten einrichten",
+      "planAction": "Konto öffnen",
+      "scheduleBuiltIn": "Zeitpläne kommen vom lokalen Scheduler unter Community-Dienste.",
+      "recipesUnavailable": "Rezepte öffnen und steuern Browser, wofür die offizielle Donut-Cloud nötig ist. Dieser Community-Build hält Profile, Proxys und Gruppen lokal am Laufen.",
+      "schedulesUnavailable": "Geplante Rezepte laufen auf der entfernten Donut-Flotte, die dieser Community-Build auslässt. Lokale Routinen laufen weiterhin von Hand über den Agenten."
+    },
+    "fingerprint": {
+      "lockedTitle": "Anzeigen und Bearbeiten des Fingerabdrucks braucht die offizielle Donut-Cloud",
+      "lockedDescription": "Das Bearbeiten des Fingerabdrucks pro Profil nutzt die offizielle Donut-Cloud, die dieser Community-Build auslässt. Profile starten weiterhin mit ihren gespeicherten Einstellungen.",
+      "customValuesKept": "Deine eigenen Fingerabdruck-Werte sind gespeichert; sie greifen, sobald diese Installation die offizielle Donut-Cloud erreicht.",
+      "unavailable": "Diese Fingerabdruck-Einstellung braucht die offizielle Donut-Cloud"
+    }
   },
   "teamInvites": {
     "title": "Teameinladungen",

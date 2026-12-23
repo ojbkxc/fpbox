@@ -235,6 +235,8 @@ export function AgentWorkspace({
   seed,
   onConnectAgent,
   onOpenAccount,
+  communityMode = false,
+  onOpenCommunity,
 }: {
   /** The page is open: lists load and stay live. */
   enabled: boolean;
@@ -251,6 +253,10 @@ export function AgentWorkspace({
   seed: ChatSeed | null;
   onConnectAgent: () => void;
   onOpenAccount: () => void;
+  /** Community build: explain what is missing instead of selling a plan. */
+  communityMode?: boolean;
+  /** Opens Settings → Community services, where local switches live. */
+  onOpenCommunity?: () => void;
 }) {
   const { t } = useTranslation();
   const agentBatches = useAgentBatches(enabled);
@@ -452,6 +458,8 @@ export function AgentWorkspace({
     batches,
     canSchedule,
     onUpgrade: onOpenAccount,
+    communityMode,
+    onOpenCommunity,
     onOpen: select,
   };
 
@@ -461,6 +469,8 @@ export function AgentWorkspace({
       profileCount={chosen.length}
       canSchedule={canSchedule}
       onUpgrade={onOpenAccount}
+      communityMode={communityMode}
+      onOpenCommunity={onOpenCommunity}
       disabled={!shown && chosen.length === 0}
       focusKey={focusKey}
       onSend={send}
@@ -508,6 +518,8 @@ export function AgentWorkspace({
           profiles={profiles}
           onConnectAgent={onConnectAgent}
           onOpenAccount={onOpenAccount}
+          communityMode={communityMode}
+          onOpenCommunity={onOpenCommunity}
         />
       );
     }
@@ -546,6 +558,8 @@ export function AgentWorkspace({
           integrations={integrations}
           local={local}
           onUpgrade={onOpenAccount}
+          communityMode={communityMode}
+          onOpenCommunity={onOpenCommunity}
           finishedRuns={finishedRuns}
           onSaved={(saved) => {
             adoptRoutines((current) => upsertRoutine(current, saved));
@@ -589,6 +603,8 @@ export function AgentWorkspace({
                 showPlaybooks={!local}
                 hideCredits={local}
                 onUpgrade={onOpenAccount}
+                communityMode={communityMode}
+                onOpenCommunity={onOpenCommunity}
                 onCancel={() => {
                   select({ kind: "new" });
                 }}

@@ -12,6 +12,7 @@ import {
   LuPlug,
   LuPower,
   LuScrollText,
+  LuSparkles,
   LuUsers,
 } from "react-icons/lu";
 import { AgentActivityFeed } from "@/components/agent-activity";
@@ -407,17 +408,19 @@ function PlanPanel({
   title,
   body,
   onOpenAccount,
+  communityMode = false,
 }: {
   testId: string;
   title: string;
   body: string;
   onOpenAccount: () => void;
+  communityMode?: boolean;
 }) {
   const { t } = useTranslation();
   return (
     <SetupPanel testId={testId} icon={<LuLock />} title={title} body={body}>
       <div className="flex items-center gap-2">
-        <ProBadge />
+        {!communityMode && <ProBadge />}
         <Button
           size="sm"
           variant="soft"
@@ -425,9 +428,47 @@ function PlanPanel({
           data-testid={`${testId}-account`}
           onClick={onOpenAccount}
         >
-          {t("agent.setup.planAction")}
+          {t(
+            communityMode
+              ? "community.agent.planAction"
+              : "agent.setup.planAction",
+          )}
         </Button>
       </div>
+    </SetupPanel>
+  );
+}
+
+/**
+ * A console view a community build cannot offer: there is no Donut cloud to
+ * sell a plan on, so it says what the build lacks and points at the local
+ * switches in Community services instead of a Pro badge and a plan button.
+ */
+function CommunityPlanPanel({
+  testId,
+  title,
+  body,
+  onOpenCommunity,
+}: {
+  testId: string;
+  title: string;
+  body: string;
+  onOpenCommunity?: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <SetupPanel testId={testId} icon={<LuSparkles />} title={title} body={body}>
+      {onOpenCommunity && (
+        <Button
+          size="sm"
+          variant="soft"
+          className="h-8 rounded-lg text-xs"
+          data-testid={`${testId}-community`}
+          onClick={onOpenCommunity}
+        >
+          {t("cookieBot.community.open")}
+        </Button>
+      )}
     </SetupPanel>
   );
 }
@@ -441,6 +482,8 @@ export function ConnectedAgentsPane({
   profiles,
   onConnectAgent,
   onOpenAccount,
+  communityMode = false,
+  onOpenCommunity,
 }: {
   tab: ConsoleTab;
   onTab: (tab: ConsoleTab) => void;
@@ -449,6 +492,10 @@ export function ConnectedAgentsPane({
   profiles: BrowserProfile[];
   onConnectAgent: () => void;
   onOpenAccount: () => void;
+  /** Community build: explain what is missing instead of selling a plan. */
+  communityMode?: boolean;
+  /** Opens Settings → Community services, where local switches live. */
+  onOpenCommunity?: () => void;
 }) {
   const { t } = useTranslation();
   const profileNames = useMemo(
@@ -474,6 +521,7 @@ export function ConnectedAgentsPane({
           title={t("agent.setup.planTitle")}
           body={t("agent.setup.planBody")}
           onOpenAccount={onOpenAccount}
+          communityMode={communityMode}
         />
       );
     }
@@ -599,6 +647,13 @@ export function ConnectedAgentsPane({
             canRunOnDesktop={state.automation}
             desktopConnected={remote?.connected ?? false}
           />
+        ) : communityMode ? (
+          <CommunityPlanPanel
+            testId="agent-recipes-plan"
+            title={t("agent.tabs.recipes")}
+            body={t("community.agent.recipesUnavailable")}
+            onOpenCommunity={onOpenCommunity}
+          />
         ) : (
           <PlanPanel
             testId="agent-recipes-plan"
@@ -612,6 +667,13 @@ export function ConnectedAgentsPane({
           <AgentSchedules
             profiles={profiles}
             canRunOnDesktop={state.automation}
+          />
+        ) : communityMode ? (
+          <CommunityPlanPanel
+            testId="agent-schedules-plan"
+            title={t("agent.tabs.schedules")}
+            body={t("community.agent.schedulesUnavailable")}
+            onOpenCommunity={onOpenCommunity}
           />
         ) : (
           <PlanPanel

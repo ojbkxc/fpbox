@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { SoftFields } from "@/components/ui/field-variant";
 import type { AgentConsole } from "@/hooks/use-agent-console";
 import type { AgentAvailability } from "@/hooks/use-agent-tasks";
+import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import { useLocalCapabilityReady } from "@/hooks/use-local-capabilities";
 import {
   canUseScheduledAutomation,
@@ -74,6 +75,7 @@ export function AgentPage({
   chatSeed,
 }: AgentPageProps) {
   const { t } = useTranslation();
+  const { communityMode } = useCloudAuth();
   const localScheduler = useLocalCapabilityReady("scheduler");
   // A community install's own relay is the remote-control face too; without
   // it, the console stays unreachable for a signed-out install.
@@ -90,11 +92,6 @@ export function AgentPage({
     setAdopted(asked);
     setView(asked);
   }
-  const shownView: AgentView = localOnly
-    ? "chat"
-    : view === "chat" && !agent.entitled
-      ? "conversation"
-      : view;
   const changeView = useCallback(
     (next: AgentView) => {
       setView(next);
@@ -107,6 +104,11 @@ export function AgentPage({
     cloudUser,
     agentConsole,
   });
+  const shownView: AgentView = localOnly
+    ? "chat"
+    : view === "chat" && !agent.entitled
+      ? "conversation"
+      : view;
 
   const body = () => {
     if (agent.entitled) {
@@ -124,6 +126,8 @@ export function AgentPage({
           seed={chatSeed}
           onConnectAgent={onConnectAgent}
           onOpenAccount={onOpenAccount}
+          communityMode={communityMode}
+          onOpenCommunity={onOpenSettings}
         />
       );
     }
@@ -132,8 +136,16 @@ export function AgentPage({
         <SetupPanel
           testId="agent-setup-signed-out"
           icon={<LuLogIn />}
-          title={t("agent.setup.signedOutTitle")}
-          body={t("agent.setup.signedOutBody")}
+          title={t(
+            communityMode
+              ? "community.agent.signedOutTitle"
+              : "agent.setup.signedOutTitle",
+          )}
+          body={
+            communityMode
+              ? t("community.agent.signedOutBody")
+              : t("agent.setup.signedOutBody")
+          }
         >
           <CommunityNotice />
           <LocalAgentSetup onOpenSettings={onOpenSettings} />
@@ -141,9 +153,13 @@ export function AgentPage({
             size="sm"
             className="h-8 rounded-lg text-xs"
             data-testid="agent-setup-sign-in"
-            onClick={onOpenAccount}
+            onClick={communityMode ? onOpenSettings : onOpenAccount}
           >
-            {t("agent.setup.signedOutAction")}
+            {t(
+              communityMode
+                ? "community.agent.signedOutAction"
+                : "agent.setup.signedOutAction",
+            )}
           </Button>
         </SetupPanel>
       );
@@ -170,6 +186,8 @@ export function AgentPage({
           profiles={profiles}
           onConnectAgent={onConnectAgent}
           onOpenAccount={onOpenAccount}
+          communityMode={communityMode}
+          onOpenCommunity={onOpenSettings}
         />
       </AgentShell>
     );

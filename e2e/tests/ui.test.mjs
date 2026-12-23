@@ -304,10 +304,12 @@ test("profile creation stays compact and saves basic, protected, and ephemeral p
         osOptions.filter((option) => !option.disabled).map((o) => o.text),
         [hostOs],
       );
+      // Default settings are community mode: the locked options carry the
+      // community "Cloud" label (the Pro badge in an official build).
       assert.ok(
         osOptions
           .filter((option) => option.disabled)
-          .every((option) => option.text.endsWith("PRO")),
+          .every((option) => option.text.endsWith(en.community.badge)),
         JSON.stringify(osOptions),
       );
       await app.pressShortcut({ key: "Escape" });
@@ -3215,6 +3217,71 @@ test("official mode keeps the cloud sign-in entry on the Account page", async ()
   );
 });
 
+test("a community build sells nothing: Cookie Bot and the agent point at local services", async () => {
+  await withApp(
+    "ui-community-no-paid",
+    async (app) => {
+      const present = (selector) =>
+        app.execute(`return Boolean(document.querySelector(arguments[0]));`, [
+          selector,
+        ]);
+
+      // Cookie Bot: the local switch is on but its browser is not downloaded,
+      // so the page names what is missing under Community services, never a
+      // plan. The SetupState and the LockedState both must stay price-free; here
+      // the SetupState is what renders (needsSetup).
+      await app.clickSelector(`[aria-label="${en.rail.cookieBot}"]`);
+      await app.waitForText(en.cookieBot.localSetup.title);
+      assert.equal(
+        await present('[data-slot="pro-badge"]'),
+        false,
+        "no Pro badge on the community Cookie Bot",
+      );
+      assert.equal(await present('[data-slot="cookie-bot-sign-in"]'), false);
+      assert.equal(await present('[data-slot="cookie-bot-see-plans"]'), false);
+      await app.capture("cookie-bot-community");
+      await dismissSurface(app);
+      // The Cookie Bot page stays on screen; go back to Profiles so the agent
+      // opens from a clean page.
+      await app.clickSelector(`[aria-label="${en.rail.profiles}"]`);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+
+      // A community install has no agent entitlement; its signed-out page says
+      // how to set up the local runtime under Community services, never a plan.
+      await app.clickSelector(`[aria-label="${en.rail.agent}"]`);
+      await app.waitFor(
+        () =>
+          app.execute(
+            `return Boolean(document.querySelector('[data-testid="agent-setup-signed-out"]'));`,
+          ),
+        { description: "the community agent setup" },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const setupText = await app.execute(
+        `return document.querySelector('[data-testid="agent-setup-signed-out"]').innerText;`,
+      );
+      assert.match(setupText, new RegExp(en.community.agent.signedOutTitle));
+      assert.match(setupText, new RegExp(en.community.agent.signedOutAction));
+      assert.equal(
+        await present('[data-testid="agent-setup-plan"]'),
+        false,
+        "no plan setup in a community build",
+      );
+      assert.equal(
+        await app.execute(
+          `return document.querySelector('[data-testid="agent-setup-sign-in"]').innerText.trim();`,
+        ),
+        en.community.agent.signedOutAction,
+        "the community setup button opens Community services",
+      );
+      assert.equal(await present('[data-slot="pro-badge"]'), false);
+      await app.capture("agent-community-setup");
+      await dismissSurface(app);
+    },
+    { settings: { community_services: { cookie_bot_local: true } } },
+  );
+});
+
 test("every custom theme keeps tabs, counts, the groups summary, and rail states readable", async () => {
   await withApp("ui-theme-contrast", async (app) => {
     await app.clickSelector('[aria-label="Extensions"]');
@@ -4892,7 +4959,10 @@ test("scheduled recipes stay behind the plan, and a schedule is built from the f
       assert.equal(run.profileId, profile.id);
       assert.equal(run.target, "desktop", "a connected desktop runs it here");
     },
-    { seedDownloadedBrowser: true },
+    {
+      seedDownloadedBrowser: true,
+      settings: { community_mode: false },
+    },
   );
 });
 
@@ -5542,7 +5612,9 @@ test("the agent page guides setup, then shows agents, requests, notes, take-over
         await restoreStubs(app);
       }
     },
-    { settings: { paid_welcome_seen_for: ["ui-agent"] } },
+    {
+      settings: { paid_welcome_seen_for: ["ui-agent"], community_mode: false },
+    },
   );
 });
 
@@ -9340,7 +9412,9 @@ test("the template gallery searches, filters by category, and a pick fills the b
         { description: "the post template, once, as a chat" },
       );
     },
-    { settings: { paid_welcome_seen_for: ["ui-agent"] } },
+    {
+      settings: { paid_welcome_seen_for: ["ui-agent"], community_mode: false },
+    },
   );
 });
 

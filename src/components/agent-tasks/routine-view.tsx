@@ -314,6 +314,8 @@ export function RoutineView({
   integrations,
   local,
   onUpgrade,
+  communityMode = false,
+  onOpenCommunity,
   finishedRuns,
   onSaved,
   onRan,
@@ -329,6 +331,9 @@ export function RoutineView({
   /** This install's local agent: a paused schedule is about its scheduler. */
   local: boolean;
   onUpgrade: () => void;
+  /** Community build: no plan to sell, so point at the local scheduler. */
+  communityMode?: boolean;
+  onOpenCommunity?: () => void;
   /** Moves when a run finishes, so the history is read again. */
   finishedRuns: number;
   onSaved: (routine: AgentRoutine) => void;
@@ -505,7 +510,9 @@ export function RoutineView({
                       ? t("agent.routines.pausedResume")
                       : local
                         ? t("agent.routines.pausedScheduler")
-                        : t("agent.routines.pausedPlan")}
+                        : communityMode
+                          ? t("community.agent.scheduleBuiltIn")
+                          : t("agent.routines.pausedPlan")}
                   </span>
                   {canSchedule ? (
                     <Button
@@ -518,6 +525,18 @@ export function RoutineView({
                     >
                       {t("agent.tasks.resume")}
                     </Button>
+                  ) : communityMode ? (
+                    onOpenCommunity && (
+                      <Button
+                        variant="soft"
+                        size="sm"
+                        data-slot="agent-routine-community"
+                        className="h-7 rounded-lg text-xs"
+                        onClick={onOpenCommunity}
+                      >
+                        {t("cookieBot.community.open")}
+                      </Button>
+                    )
                   ) : (
                     <Button
                       variant="soft"
