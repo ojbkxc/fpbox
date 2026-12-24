@@ -11,7 +11,7 @@
 
 ### Maintenance
 
-- regression test for activity pruning at the retention extremes (1 day and the 36500-day maximum keep old batches, an overflowing day count prunes nothing); the `1..=36500` clamp itself already shipped in v0.38.1
+- regression test for activity pruning at the retention extremes (1 day removes a year-old batch, the 36500-day maximum keeps it, and an overflowing day count prunes nothing); the `1..=36500` clamp itself already shipped in v0.38.1
 - CHANGELOG now records the v0.38.3 community-mode paid-feel removals (Cookie Bot, Agent, fingerprint locks, live previews, settings trial row)
 
 ## v0.38.3 (2026-12-23)

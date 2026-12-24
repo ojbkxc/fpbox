@@ -785,17 +785,19 @@ mod tests {
         .await
         .unwrap();
     }
-    // 1 day keeps the one-year-old batch.
-    assert_eq!(prune_older_than(&store, 1, now).await.unwrap(), 0);
-    assert!(store.head_object(&year_old).await.is_ok());
+    // 1 day removes the one-year-old batch and keeps the fresh one.
+    assert_eq!(prune_older_than(&store, 1, now).await.unwrap(), 1);
+    assert!(store.head_object(&year_old).await.is_err());
+    assert!(store.head_object(&fresh).await.is_ok());
     // The maximum keeps every batch; an overflowing count (u64::MAX) wraps to
     // i64::MAX instead of a negative span and still deletes nothing.
     assert_eq!(
-      prune_older_than(&store, MAX_RETENTION_DAYS, now).await.unwrap(),
+      prune_older_than(&store, MAX_RETENTION_DAYS, now)
+        .await
+        .unwrap(),
       0
     );
     assert_eq!(prune_older_than(&store, u64::MAX, now).await.unwrap(), 0);
-    assert!(store.head_object(&year_old).await.is_ok());
     assert!(store.head_object(&fresh).await.is_ok());
   }
 
