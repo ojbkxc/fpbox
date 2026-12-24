@@ -5902,10 +5902,12 @@
       "signedOutTitle": "Votre agent passe par des services locaux",
       "signedOutBody": "Cette version communautaire atteint votre agent via des services que vous exécutez, sans compte Donut. Activez l'agent local dans Services communautaires et renseignez l'adresse de son modèle pour démarrer ; le tableau des profils fonctionne sans lui.",
       "signedOutAction": "Configurer l'agent local",
-      "planAction": "Ouvrir le compte",
       "scheduleBuiltIn": "Les planifications viennent du planificateur local dans Services communautaires.",
       "recipesUnavailable": "Les recettes ouvrent et pilotent des navigateurs, ce qui nécessite le cloud officiel Donut. Cette version communautaire garde profils, proxys et groupes en local.",
-      "schedulesUnavailable": "Les recettes planifiées s'exécutent sur la flotte distante de Donut, absente de cette version communautaire. Les routines locales se lancent toujours à la main depuis l'agent."
+      "schedulesUnavailable": "Les recettes planifiées s'exécutent sur la flotte distante de Donut, absente de cette version communautaire. Les routines locales se lancent toujours à la main depuis l'agent.",
+      "open": "Ouvrir les services communautaires",
+      "remoteControlTitle": "Le contrôle à distance nécessite un relais que vous hébergez",
+      "remoteControlBody": "Joindre votre agent depuis un autre appareil passe par un relais auto-hébergé. Activez le contrôle à distance auto-hébergé dans Services communautaires et associez cette installation à votre relais."
     },
     "fingerprint": {
       "lockedTitle": "Afficher et modifier l'empreinte nécessite le cloud officiel Donut",

@@ -84,10 +84,13 @@ function formatWhen(iso: string | null, language: string): string {
 export function AgentSchedules({
   profiles,
   canRunOnDesktop,
+  communityMode = false,
 }: {
   profiles: BrowserProfile[];
   /** A schedule on this computer needs browser automation (Pro and up). */
   canRunOnDesktop: boolean;
+  /** Community build: no remote fleet, and the desktop target is local. */
+  communityMode?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const weekdays = useWeekdayNames();
@@ -234,6 +237,7 @@ export function AgentSchedules({
           recipes={recipes}
           profiles={profiles}
           canRunOnDesktop={canRunOnDesktop}
+          communityMode={communityMode}
           weekdays={weekdays}
           onCancel={() => setEditing(null)}
           onSaved={() => {
@@ -391,6 +395,7 @@ function ScheduleEditor({
   recipes,
   profiles,
   canRunOnDesktop,
+  communityMode,
   weekdays,
   onCancel,
   onSaved,
@@ -399,6 +404,7 @@ function ScheduleEditor({
   recipes: AgentRecipe[];
   profiles: BrowserProfile[];
   canRunOnDesktop: boolean;
+  communityMode: boolean;
   weekdays: string[];
   onCancel: () => void;
   onSaved: () => void;
@@ -412,7 +418,7 @@ function ScheduleEditor({
     schedule?.profileIds ?? [],
   );
   const [target, setTarget] = useState<ScheduleTarget>(
-    schedule?.target ?? "fleet",
+    schedule?.target ?? (communityMode ? "desktop" : "fleet"),
   );
   const [cadence, setCadence] = useState<ScheduleCadence>(
     schedule?.cadence ?? "weekly",
@@ -614,13 +620,16 @@ function ScheduleEditor({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="fleet">
-                {t("agent.schedules.targetFleet")}
-              </SelectItem>
+              {/* A community build has no Donut remote fleet to run on. */}
+              {!communityMode && (
+                <SelectItem value="fleet">
+                  {t("agent.schedules.targetFleet")}
+                </SelectItem>
+              )}
               <SelectItem value="desktop" disabled={!canRunOnDesktop}>
                 <span className="flex items-center gap-2">
                   {t("agent.schedules.targetDesktop")}
-                  {!canRunOnDesktop && <ProBadge />}
+                  {!canRunOnDesktop && !communityMode && <ProBadge />}
                 </span>
               </SelectItem>
             </SelectContent>

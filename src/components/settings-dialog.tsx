@@ -226,7 +226,6 @@ const SECTION_ALIASES: Record<string, string> = {
   system: "general",
   launches: "network",
   privacy: "advanced",
-  community: "sync",
   wayfern: "engine",
 };
 
@@ -1185,10 +1184,16 @@ export function SettingsDialog({
                   />
                 </div>
                 {communityMode && (
-                  <CommunityServicesSettings
-                    settings={settings}
-                    update={update}
-                  />
+                  <div
+                    data-settings-target="community"
+                    tabIndex={-1}
+                    className="scroll-mt-3 focus:outline-none"
+                  >
+                    <CommunityServicesSettings
+                      settings={settings}
+                      update={update}
+                    />
+                  </div>
                 )}
               </SettingsSection>
 

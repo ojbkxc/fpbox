@@ -5902,10 +5902,12 @@
       "signedOutTitle": "Tu agente funciona con servicios locales",
       "signedOutBody": "Esta versión comunitaria llega a tu agente mediante servicios que ejecutas tú, sin ninguna cuenta de Donut. Activa el agente local en Servicios comunitarios y escribe la dirección de su modelo para empezar; la tabla de perfiles funciona sin él.",
       "signedOutAction": "Configurar el agente local",
-      "planAction": "Abrir cuenta",
       "scheduleBuiltIn": "La programación viene del planificador local en Servicios comunitarios.",
       "recipesUnavailable": "Las recetas abren y manejan navegadores, lo que requiere la nube oficial de Donut. Esta versión comunitaria mantiene perfiles, proxies y grupos en local.",
-      "schedulesUnavailable": "Las recetas programadas se ejecutan en la flota remota de Donut, que esta versión comunitaria omite. Las rutinas locales siguen ejecutándose a mano desde el agente."
+      "schedulesUnavailable": "Las recetas programadas se ejecutan en la flota remota de Donut, que esta versión comunitaria omite. Las rutinas locales siguen ejecutándose a mano desde el agente.",
+      "open": "Abrir Servicios comunitarios",
+      "remoteControlTitle": "El control remoto necesita un relay propio",
+      "remoteControlBody": "Acceder a tu agente desde otro dispositivo pasa por un relay autoalojado. Activa el control remoto autoalojado en Servicios comunitarios y empareja esta instalación con tu relay."
     },
     "fingerprint": {
       "lockedTitle": "Ver y editar la huella requiere la nube oficial de Donut",

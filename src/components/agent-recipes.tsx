@@ -55,12 +55,19 @@ interface AgentRecipesProps {
   canRunOnDesktop: boolean;
   /** Whether this computer is connected to Donut cloud for remote control. */
   desktopConnected: boolean;
+  /**
+   * Community build: the remote fleet is not part of it and the desktop target
+   * is the local scheduler, so the target picker hides the fleet and shows no
+   * Pro badge.
+   */
+  communityMode?: boolean;
 }
 
 export function AgentRecipes({
   profiles,
   canRunOnDesktop,
   desktopConnected,
+  communityMode = false,
 }: AgentRecipesProps) {
   const { t } = useTranslation();
   const animate = useMotionAllowed();
@@ -219,6 +226,7 @@ export function AgentRecipes({
                     profiles={profiles}
                     canRunOnDesktop={canRunOnDesktop}
                     desktopConnected={desktopConnected}
+                    communityMode={communityMode}
                   />
                   <Button
                     variant="soft"
@@ -409,11 +417,13 @@ function RecipeRunButton({
   profiles,
   canRunOnDesktop,
   desktopConnected,
+  communityMode,
 }: {
   recipe: AgentRecipe;
   profiles: BrowserProfile[];
   canRunOnDesktop: boolean;
   desktopConnected: boolean;
+  communityMode: boolean;
 }) {
   const { t } = useTranslation();
   const animate = useMotionAllowed();
@@ -550,12 +560,15 @@ function RecipeRunButton({
                 <SelectItem value="desktop" disabled={!canRunOnDesktop}>
                   <span className="flex items-center gap-2">
                     {t("agent.schedules.targetDesktop")}
-                    {!canRunOnDesktop && <ProBadge />}
+                    {!canRunOnDesktop && !communityMode && <ProBadge />}
                   </span>
                 </SelectItem>
-                <SelectItem value="fleet">
-                  {t("agent.schedules.targetFleet")}
-                </SelectItem>
+                {/* A community build has no Donut remote fleet to run on. */}
+                {!communityMode && (
+                  <SelectItem value="fleet">
+                    {t("agent.schedules.targetFleet")}
+                  </SelectItem>
+                )}
               </SelectContent>
             </Select>
           </div>

@@ -5846,10 +5846,12 @@
       "signedOutTitle": "你的 Agent 通过本地服务运行",
       "signedOutBody": "此社区版通过你自行运行的服务连接 Agent，无需 Donut 账户。在「社区服务」中开启本地 Agent 并填写模型地址即可开始；未开启时 profile 列表仍可正常使用。",
       "signedOutAction": "设置本地 Agent",
-      "planAction": "打开账户",
       "scheduleBuiltIn": "定时任务由「社区服务」中的本地调度器提供。",
       "recipesUnavailable": "Recipe 会打开并驱动浏览器，这需要 Donut 官方云。此社区版会让 profile、代理与分组继续在本地工作。",
-      "schedulesUnavailable": "定时 Recipe 在 Donut 的远程集群上运行，此社区版不含该能力。本地 routine 仍可从 Agent 手动运行。"
+      "schedulesUnavailable": "定时 Recipe 在 Donut 的远程集群上运行，此社区版不含该能力。本地 routine 仍可从 Agent 手动运行。",
+      "open": "打开社区服务",
+      "remoteControlTitle": "远程控制需要你自行运行的 relay",
+      "remoteControlBody": "从其他设备连接 Agent 会经由自托管 relay。在「社区服务」中开启自托管远程控制，并把此安装与你的 relay 配对即可开始。"
     },
     "fingerprint": {
       "lockedTitle": "查看与编辑指纹需要 Donut 官方云",

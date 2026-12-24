@@ -5902,10 +5902,12 @@
       "signedOutTitle": "Seu agente roda por serviços locais",
       "signedOutBody": "Esta versão comunitária chega ao seu agente por serviços que você mesmo executa, sem conta Donut. Ative o agente local em Serviços comunitários e informe o endereço do modelo para começar; a tabela de perfis funciona sem ele.",
       "signedOutAction": "Configurar agente local",
-      "planAction": "Abrir conta",
       "scheduleBuiltIn": "Os agendamentos vêm do agendador local em Serviços comunitários.",
       "recipesUnavailable": "As receitas abrem e controlam navegadores, o que exige a nuvem oficial da Donut. Esta versão comunitária mantém perfis, proxies e grupos no local.",
-      "schedulesUnavailable": "Receitas agendadas rodam na frota remota da Donut, que esta versão comunitária deixa de fora. Rotinas locais continuam rodando à mão a partir do agente."
+      "schedulesUnavailable": "Receitas agendadas rodam na frota remota da Donut, que esta versão comunitária deixa de fora. Rotinas locais continuam rodando à mão a partir do agente.",
+      "open": "Abrir Serviços comunitários",
+      "remoteControlTitle": "O controle remoto precisa de um relay próprio",
+      "remoteControlBody": "Acessar seu agente de outro dispositivo passa por um relay auto-hospedado. Ative o controle remoto auto-hospedado em Serviços comunitários e emparelhe esta instalação com seu relay."
     },
     "fingerprint": {
       "lockedTitle": "Ver e editar a impressão digital exige a nuvem oficial da Donut",

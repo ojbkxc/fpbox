@@ -5846,10 +5846,12 @@
       "signedOutTitle": "Tác nhân của bạn chạy qua dịch vụ cục bộ",
       "signedOutBody": "Bản cộng đồng này kết nối tới tác nhân của bạn qua các dịch vụ do chính bạn chạy, không cần tài khoản Donut. Bật tác nhân cục bộ trong Dịch vụ cộng đồng và nhập địa chỉ mô hình để bắt đầu; bảng hồ sơ vẫn dùng được khi chưa có nó.",
       "signedOutAction": "Thiết lập tác nhân cục bộ",
-      "planAction": "Mở tài khoản",
       "scheduleBuiltIn": "Lịch chạy đến từ bộ lập lịch cục bộ trong Dịch vụ cộng đồng.",
       "recipesUnavailable": "Công thức mở và điều khiển trình duyệt, việc này cần đám mây Donut chính thức. Bản cộng đồng này vẫn giữ hồ sơ, proxy và nhóm hoạt động cục bộ.",
-      "schedulesUnavailable": "Công thức theo lịch chạy trên đội máy từ xa của Donut, thứ mà bản cộng đồng này bỏ qua. Quy trình cục bộ vẫn chạy thủ công từ tác nhân."
+      "schedulesUnavailable": "Công thức theo lịch chạy trên đội máy từ xa của Donut, thứ mà bản cộng đồng này bỏ qua. Quy trình cục bộ vẫn chạy thủ công từ tác nhân.",
+      "open": "Mở Dịch vụ cộng đồng",
+      "remoteControlTitle": "Điều khiển từ xa cần một relay do bạn tự chạy",
+      "remoteControlBody": "Truy cập tác nhân từ thiết bị khác đi qua một relay tự lưu trữ. Bật điều khiển từ xa tự lưu trữ trong Dịch vụ cộng đồng và ghép nối bản cài này với relay của bạn."
     },
     "fingerprint": {
       "lockedTitle": "Xem và sửa dấu vân tay cần đám mây Donut chính thức",

@@ -47,6 +47,7 @@ import { StepTransition } from "@/components/ui/step-transition";
 import licenses from "@/generated/licenses.json";
 import xraySource from "@/generated/xray-source.json";
 import type { AppUpdateState } from "@/hooks/use-app-update-notifications";
+import { useCloudAuth } from "@/hooks/use-cloud-auth";
 import {
   type LocalChromeStatus,
   normalizeLocalChromeStatus,
@@ -57,10 +58,9 @@ import { playUiSound } from "@/lib/ui-sounds";
 import { cn } from "@/lib/utils";
 import { Logo } from "./icons/logo";
 
-const WEBSITE_URL = "https://github.com/ojbkxc/fpbox";
-const REPOSITORY_URL = "https://github.com/ojbkxc/fpbox";
+const FPBOX_REPOSITORY_URL = "https://github.com/ojbkxc/fpbox";
 const UPSTREAM_URL = "https://github.com/donutbrowser/donutbrowser";
-const RELEASES_URL = `${REPOSITORY_URL}/releases`;
+const DONUT_WEBSITE_URL = "https://donutbrowser.com";
 /** A check older than this runs again when About opens. */
 const CHECK_TTL_MS = 10 * 60 * 1000;
 /** Three clicks on the logo, each this soon after the last, open the lab. */
@@ -77,26 +77,30 @@ interface SystemInfo {
 type BuildChannel = "stable" | "nightly" | "development";
 
 /** The channel, the version people read, and its release notes, from the build's version. */
-function describeBuild(version: string) {
+function describeBuild(version: string, community = false) {
+  // A community build answers to its own repo, not upstream Donut.
+  const releases = community
+    ? `${FPBOX_REPOSITORY_URL}/releases`
+    : `${UPSTREAM_URL}/releases`;
   if (version.startsWith("dev-")) {
     return {
       channel: "development" as BuildChannel,
       label: version.slice(4),
-      notesUrl: RELEASES_URL,
+      notesUrl: releases,
     };
   }
   if (version.startsWith("nightly-")) {
     return {
       channel: "nightly" as BuildChannel,
       label: version.slice(8),
-      notesUrl: RELEASES_URL,
+      notesUrl: releases,
     };
   }
   const label = version.replace(/^v/, "");
   return {
     channel: "stable" as BuildChannel,
     label,
-    notesUrl: `${RELEASES_URL}/tag/v${label}`,
+    notesUrl: `${releases}/tag/v${label}`,
   };
 }
 
@@ -120,6 +124,9 @@ export function AboutDialog({
   onOpenShortcuts,
 }: AboutDialogProps) {
   const { t, i18n } = useTranslation();
+  // A community (fpbox) build links its own repo and releases; an upstream
+  // build keeps the official Donut links.
+  const { communityMode } = useCloudAuth();
   const reducedMotion = useReducedMotion();
   const [systemInfo, setSystemInfo] = useState<SystemInfo | null>(null);
   const [wayfernVersions, setWayfernVersions] = useState<string[] | null>(null);
@@ -148,8 +155,9 @@ export function AboutDialog({
   const helpId = useId();
 
   const build = useMemo(
-    () => (systemInfo ? describeBuild(systemInfo.app_version) : null),
-    [systemInfo],
+    () =>
+      systemInfo ? describeBuild(systemInfo.app_version, communityMode) : null,
+    [systemInfo, communityMode],
   );
   const { checkForAppUpdatesManual } = update;
 
@@ -408,6 +416,7 @@ export function AboutDialog({
                   {build && (
                     <LinkButton
                       className="mt-1.5"
+                      slot="about-notes"
                       onClick={() => void openUrl(build.notesUrl)}
                     >
                       {t("about.whatsNew")}
@@ -534,7 +543,14 @@ export function AboutDialog({
                     <HelpItem
                       icon={LuGlobe}
                       external
-                      onClick={() => void openUrl(WEBSITE_URL)}
+                      slot="about-website"
+                      onClick={() =>
+                        void openUrl(
+                          communityMode
+                            ? FPBOX_REPOSITORY_URL
+                            : DONUT_WEBSITE_URL,
+                        )
+                      }
                     >
                       {t("about.website")}
                     </HelpItem>
@@ -550,7 +566,14 @@ export function AboutDialog({
                   <LinkButton onClick={() => void openUrl(UPSTREAM_URL)}>
                     Donut Browser
                   </LinkButton>
-                  <LinkButton onClick={() => void openUrl(REPOSITORY_URL)}>
+                  <LinkButton
+                    slot="about-source"
+                    onClick={() =>
+                      void openUrl(
+                        communityMode ? FPBOX_REPOSITORY_URL : UPSTREAM_URL,
+                      )
+                    }
+                  >
                     <LuGithub aria-hidden="true" className="size-3.5" />
                     {t("about.sourceCode")}
                   </LinkButton>
@@ -700,15 +723,18 @@ function DiagnosticRow({
 function LinkButton({
   className,
   onClick,
+  slot,
   children,
 }: {
   className?: string;
   onClick: () => void;
+  slot?: string;
   children: ReactNode;
 }) {
   return (
     <button
       type="button"
+      data-slot={slot}
       onClick={onClick}
       className={cn(
         "inline-flex items-center gap-1 rounded-sm text-xs text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline",
@@ -726,12 +752,14 @@ function HelpItem({
   icon: Icon,
   external = false,
   buttonRef,
+  slot,
   onClick,
   children,
 }: {
   icon: IconType;
   external?: boolean;
   buttonRef?: (node: HTMLButtonElement | null) => void;
+  slot?: string;
   onClick: () => void;
   children: ReactNode;
 }) {
@@ -740,6 +768,7 @@ function HelpItem({
       <button
         ref={buttonRef}
         type="button"
+        data-slot={slot}
         onClick={onClick}
         className={cn(
           "group flex h-8 w-full items-center gap-2.5 rounded-md px-2 text-left text-sm text-foreground transition-colors hover:bg-foreground/5",

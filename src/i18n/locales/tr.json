@@ -5846,10 +5846,12 @@
       "signedOutTitle": "Aracınız yerel hizmetler üzerinden çalışır",
       "signedOutBody": "Bu topluluk derlemesi, Donut hesabı olmadan aracınıza kendi çalıştırdığınız hizmetler üzerinden erişir. Topluluk hizmetlerinde yerel aracı açın ve model adresini girin; profil tablosu bu olmadan da çalışır.",
       "signedOutAction": "Yerel aracı ayarla",
-      "planAction": "Hesabı aç",
       "scheduleBuiltIn": "Zamanlamalar topluluk hizmetlerindeki yerel zamanlayıcıdan gelir.",
       "recipesUnavailable": "Tarifler tarayıcı açar ve yönetir; bunun için resmi Donut bulutu gerekir. Bu topluluk derlemesi profilleri, vekilleri ve grupları yerelde çalıştırmaya devam eder.",
-      "schedulesUnavailable": "Planlanmış tarifler Donut'un uzak filosunda çalışır ve bu topluluk derlemesinde yoktur. Yerel rutinler yine de aracıdan elle çalıştırılabilir."
+      "schedulesUnavailable": "Planlanmış tarifler Donut'un uzak filosunda çalışır ve bu topluluk derlemesinde yoktur. Yerel rutinler yine de aracıdan elle çalıştırılabilir.",
+      "open": "Topluluk hizmetlerini aç",
+      "remoteControlTitle": "Uzaktan kontrol kendi barındırdığınız bir aktarıcı gerektirir",
+      "remoteControlBody": "Aracınıza başka bir cihazdan ulaşmak, kendi barındırdığınız bir aktarıcı üzerinden geçer. Topluluk hizmetlerinde kendi barındırılan uzaktan kontrolü açın ve bu kurulumu aktarıcınızla eşleyin."
     },
     "fingerprint": {
       "lockedTitle": "Parmak izini görüntülemek ve düzenlemek resmi Donut bulutunu gerektirir",

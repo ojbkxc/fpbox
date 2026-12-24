@@ -12607,6 +12607,168 @@ test("About diagnostics name the detected Chrome and copy it without a path", as
   );
 });
 
+test("About links the fpbox repo in community mode and upstream Donut in official mode", async () => {
+  const openAbout = async (app) => {
+    await app.clickSelector('[aria-label="More"]');
+    await app.waitFor(
+      () =>
+        app.execute(`return Boolean(document.querySelector("[role='menu']"));`),
+      { description: "More menu" },
+    );
+    await app.clickText(en.rail.more.about, {
+      exact: false,
+      roles: ["menuitem"],
+    });
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return Boolean(document.querySelector("[role='dialog'] [data-slot='about-notes']"));`,
+        ),
+      { description: "About with build notes link" },
+    );
+  };
+  const openSlot = async (app, slot) => {
+    await app.clickSelector(`[data-slot="${slot}"]`);
+    return app.waitFor(
+      async () => {
+        const calls = await app.execute(
+          `return window.__donutStubbedCalls ?? [];`,
+        );
+        const call = calls
+          .filter((entry) => entry.command === "plugin:opener|open_url")
+          .at(-1);
+        return call ? call.payload.url : null;
+      },
+      { description: `${slot} link` },
+    );
+  };
+
+  // A dev/nightly build links the releases index; a stable build links its tag.
+  const notesUrl = (repo, version) => {
+    if (version.startsWith("dev-") || version.startsWith("nightly-")) {
+      return `${repo}/releases`;
+    }
+    return `${repo}/releases/tag/v${version.replace(/^v/, "")}`;
+  };
+
+  await withApp("ui-about-community", async (app) => {
+    await stubCommand(app, "plugin:opener|open_url", null);
+    const info = await app.invoke("get_system_info");
+    await openAbout(app);
+    assert.equal(
+      await openSlot(app, "about-website"),
+      "https://github.com/ojbkxc/fpbox",
+    );
+    assert.equal(
+      await openSlot(app, "about-source"),
+      "https://github.com/ojbkxc/fpbox",
+    );
+    assert.equal(
+      await openSlot(app, "about-notes"),
+      notesUrl("https://github.com/ojbkxc/fpbox", info.app_version),
+    );
+    // The upstream attribution stays, as the AGPL notice requires.
+    assert.match(
+      await app.execute(
+        `return document.querySelector("[role='dialog']")?.textContent ?? "";`,
+      ),
+      /A fork of Donut Browser/,
+    );
+    await dismissSurface(app);
+  });
+
+  await withApp(
+    "ui-about-official",
+    async (app) => {
+      await stubCommand(app, "plugin:opener|open_url", null);
+      const info = await app.invoke("get_system_info");
+      await openAbout(app);
+      assert.equal(
+        await openSlot(app, "about-website"),
+        "https://donutbrowser.com",
+      );
+      assert.equal(
+        await openSlot(app, "about-source"),
+        "https://github.com/donutbrowser/donutbrowser",
+      );
+      assert.equal(
+        await openSlot(app, "about-notes"),
+        notesUrl(
+          "https://github.com/donutbrowser/donutbrowser",
+          info.app_version,
+        ),
+      );
+      await dismissSurface(app);
+    },
+    { settings: { community_mode: false } },
+  );
+});
+
+test("a community build's agent console explains remote control instead of selling a plan", async () => {
+  await withApp("ui-community-agent-plan", async (app) => {
+    const present = (selector) =>
+      app.execute(`return Boolean(document.querySelector(arguments[0]));`, [
+        selector,
+      ]);
+    // A signed-in account without remote control still reaches the console
+    // blocker; a community build names the relay instead of the plan.
+    await stubCommand(app, "cloud_get_user", {
+      logged_in_at: new Date().toISOString(),
+      user: {
+        id: "ui-community-free",
+        email: "free@example.test",
+        plan: "free",
+        planPeriod: "monthly",
+        subscriptionStatus: "active",
+        profileLimit: 3,
+        cloudProfilesUsed: 0,
+        proxyBandwidthLimitMb: 0,
+        proxyBandwidthUsedMb: 0,
+        proxyBandwidthExtraMb: 0,
+        isPrimaryDevice: true,
+      },
+    });
+    await app.invoke("plugin:event|emit", {
+      event: "cloud-auth-changed",
+      payload: null,
+    });
+    await app.clickSelector(`[aria-label="${en.rail.agent}"]`);
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return Boolean(document.querySelector('[data-testid="agent-setup-plan"]'));`,
+        ),
+      { description: "the console blocker" },
+    );
+    const text = await app.execute(
+      `return document.querySelector('[data-testid="agent-setup-plan"]').innerText;`,
+    );
+    assert.match(text, new RegExp(en.community.agent.remoteControlTitle));
+    assert.match(text, new RegExp(en.community.agent.remoteControlBody));
+    assert.ok(
+      !text.includes(en.agent.setup.planTitle),
+      "the plan wording is gone in a community build",
+    );
+    assert.equal(await present('[data-slot="pro-badge"]'), false);
+    assert.equal(
+      await app.execute(
+        `return document.querySelector('[data-testid="agent-setup-plan-account"]').innerText.trim();`,
+      ),
+      en.cookieBot.community.open,
+    );
+    // Its button opens Settings on Community services, not an account page.
+    await app.clickSelector('[data-testid="agent-setup-plan-account"]');
+    await app.waitFor(
+      () =>
+        app.execute(
+          `return Boolean(document.querySelector('[data-settings-target="community"]'));`,
+        ),
+      { description: "Community services in Settings" },
+    );
+    await dismissSurface(app);
+  });
+});
+
 test("bulk edit keeps fingerprint fields off when a selected profile runs host Chrome", async () => {
   await withApp(
     "ui-chrome-bulk-edit",

@@ -5846,10 +5846,12 @@
       "signedOutTitle": "Dein Agent läuft über lokale Dienste",
       "signedOutBody": "Dieser Community-Build erreicht deinen Agenten über Dienste, die du selbst betreibst, ganz ohne Donut-Konto. Aktiviere den lokalen Agenten unter Community-Dienste und trage seine Modelladresse ein; die Profiltabelle funktioniert auch ohne ihn.",
       "signedOutAction": "Lokalen Agenten einrichten",
-      "planAction": "Konto öffnen",
       "scheduleBuiltIn": "Zeitpläne kommen vom lokalen Scheduler unter Community-Dienste.",
       "recipesUnavailable": "Rezepte öffnen und steuern Browser, wofür die offizielle Donut-Cloud nötig ist. Dieser Community-Build hält Profile, Proxys und Gruppen lokal am Laufen.",
-      "schedulesUnavailable": "Geplante Rezepte laufen auf der entfernten Donut-Flotte, die dieser Community-Build auslässt. Lokale Routinen laufen weiterhin von Hand über den Agenten."
+      "schedulesUnavailable": "Geplante Rezepte laufen auf der entfernten Donut-Flotte, die dieser Community-Build auslässt. Lokale Routinen laufen weiterhin von Hand über den Agenten.",
+      "open": "Community-Dienste öffnen",
+      "remoteControlTitle": "Fernsteuerung braucht ein eigenes Relay",
+      "remoteControlBody": "Der Zugriff auf deinen Agenten von einem anderen Gerät läuft über ein selbst betriebenes Relay. Aktiviere die selbst gehostete Fernsteuerung unter Community-Dienste und koppel diese Installation mit deinem Relay."
     },
     "fingerprint": {
       "lockedTitle": "Anzeigen und Bearbeiten des Fingerabdrucks braucht die offizielle Donut-Cloud",

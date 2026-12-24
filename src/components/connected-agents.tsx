@@ -408,29 +408,31 @@ function PlanPanel({
   title,
   body,
   onOpenAccount,
-  communityMode = false,
+  onOpenCommunity,
 }: {
   testId: string;
   title: string;
   body: string;
   onOpenAccount: () => void;
-  communityMode?: boolean;
+  /** Present in community mode: the action opens Community services, not an account. */
+  onOpenCommunity?: () => void;
 }) {
   const { t } = useTranslation();
+  const onAction = onOpenCommunity ?? onOpenAccount;
   return (
     <SetupPanel testId={testId} icon={<LuLock />} title={title} body={body}>
       <div className="flex items-center gap-2">
-        {!communityMode && <ProBadge />}
+        {!onOpenCommunity && <ProBadge />}
         <Button
           size="sm"
           variant="soft"
           className="h-8 rounded-lg text-xs"
           data-testid={`${testId}-account`}
-          onClick={onOpenAccount}
+          onClick={onAction}
         >
           {t(
-            communityMode
-              ? "community.agent.planAction"
+            onOpenCommunity
+              ? "cookieBot.community.open"
               : "agent.setup.planAction",
           )}
         </Button>
@@ -518,10 +520,18 @@ export function ConnectedAgentsPane({
       return (
         <PlanPanel
           testId="agent-setup-plan"
-          title={t("agent.setup.planTitle")}
-          body={t("agent.setup.planBody")}
+          title={t(
+            communityMode
+              ? "community.agent.remoteControlTitle"
+              : "agent.setup.planTitle",
+          )}
+          body={t(
+            communityMode
+              ? "community.agent.remoteControlBody"
+              : "agent.setup.planBody",
+          )}
           onOpenAccount={onOpenAccount}
-          communityMode={communityMode}
+          onOpenCommunity={communityMode ? onOpenCommunity : undefined}
         />
       );
     }
@@ -646,6 +656,7 @@ export function ConnectedAgentsPane({
             profiles={profiles}
             canRunOnDesktop={state.automation}
             desktopConnected={remote?.connected ?? false}
+            communityMode={communityMode}
           />
         ) : communityMode ? (
           <CommunityPlanPanel
@@ -667,6 +678,7 @@ export function ConnectedAgentsPane({
           <AgentSchedules
             profiles={profiles}
             canRunOnDesktop={state.automation}
+            communityMode={communityMode}
           />
         ) : communityMode ? (
           <CommunityPlanPanel

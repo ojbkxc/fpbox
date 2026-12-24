@@ -102,6 +102,7 @@ export function SyncConfigDialog({
     isLoggedIn,
     isLoading: isCloudLoading,
     logout,
+    communityMode,
   } = useCloudAuth();
   const localStatus = useCommunityIdentity();
   const capabilities = useLocalCapabilities();
@@ -593,15 +594,19 @@ export function SyncConfigDialog({
             </div>
 
             <div className="flex gap-2 pt-2">
-              <Button variant="outline" className="flex-1" asChild>
-                <a
-                  href="https://donutbrowser.com/account"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {t("sync.cloud.manageAccount")}
-                </a>
-              </Button>
+              {/* A community build has no Donut web account to manage on; it
+                  points at the self-hosted server instead. */}
+              {!communityMode && (
+                <Button variant="outline" className="flex-1" asChild>
+                  <a
+                    href="https://donutbrowser.com/account"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("sync.cloud.manageAccount")}
+                  </a>
+                </Button>
+              )}
               <Button
                 variant="outline"
                 className="flex-1"

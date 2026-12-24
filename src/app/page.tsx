@@ -3490,7 +3490,11 @@ export default function Home() {
                       handleRailNavigate("account");
                     }}
                     onOpenSettings={() => {
-                      handleRailNavigate("settings");
+                      closeSubPage(() => {
+                        setAgentDialogOpen(false);
+                        setSettingsInitialSection("community");
+                        setSettingsDialogOpen(true);
+                      });
                     }}
                     agent={agent}
                     chatSeed={chatSeed}

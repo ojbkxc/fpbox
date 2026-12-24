@@ -5846,10 +5846,12 @@
       "signedOutTitle": "Your agent runs through local services",
       "signedOutBody": "This community build reaches your agent through services you run, with no Donut account. Turn on the local agent under Community services and fill in its model address to start; the profiles table works without it.",
       "signedOutAction": "Set up local agent",
-      "planAction": "Open account",
       "scheduleBuiltIn": "Schedules come from the local scheduler in Community services.",
       "recipesUnavailable": "Recipes open and drive browsers, which needs the official Donut cloud. This community build keeps profiles, proxies and groups working locally.",
-      "schedulesUnavailable": "Scheduled recipes run on Donut's remote fleet, which this community build leaves out. Local routines still run by hand from the agent."
+      "schedulesUnavailable": "Scheduled recipes run on Donut's remote fleet, which this community build leaves out. Local routines still run by hand from the agent.",
+      "open": "Open Community services",
+      "remoteControlTitle": "Remote control needs a relay you run",
+      "remoteControlBody": "Reaching your agent from another device goes through a self-hosted relay. Turn on self-hosted remote control under Community services and pair this install with your relay to start."
     },
     "fingerprint": {
       "lockedTitle": "Viewing & editing the fingerprint needs the official Donut cloud",
