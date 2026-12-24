@@ -774,6 +774,32 @@ mod tests {
   }
 
   #[tokio::test]
+  async fn retention_days_at_the_extremes_delete_nothing_or_only_what_is_old() {
+    let store = MemoryStore::default();
+    let now = 1_800_000_000_000i64;
+    let year_old = batch_key_at("t1", now - 400 * 86_400_000, "yearold");
+    let fresh = batch_key_at("t1", now, "freshbat");
+    for key in [&year_old, &fresh] {
+      store
+        .put_object(key, b"{\"events\":[]}".to_vec(), "application/json", &[])
+        .await
+        .unwrap();
+    }
+    // 1 day keeps the one-year-old batch.
+    assert_eq!(prune_older_than(&store, 1, now).await.unwrap(), 0);
+    assert!(store.head_object(&year_old).await.is_ok());
+    // The maximum keeps every batch; an overflowing count (u64::MAX) wraps to
+    // i64::MAX instead of a negative span and still deletes nothing.
+    assert_eq!(
+      prune_older_than(&store, MAX_RETENTION_DAYS, now).await.unwrap(),
+      0
+    );
+    assert_eq!(prune_older_than(&store, u64::MAX, now).await.unwrap(), 0);
+    assert!(store.head_object(&year_old).await.is_ok());
+    assert!(store.head_object(&fresh).await.is_ok());
+  }
+
+  #[tokio::test]
   async fn scheduled_prune_runs_on_the_first_tick_and_repeats() {
     let store = Arc::new(MemoryStore::default());
     let now = time::now_ms();

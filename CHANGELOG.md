@@ -1,6 +1,19 @@
 # Changelog
 
 
+## v0.38.4 (2026-12-24)
+
+### Bug Fixes
+
+- community mode: the Agent console's remote-control block, the Agent recipes/schedules target list, the sync Cloud tab and the About dialog no longer show plan/pricing wording or upstream links; they explain the local/self-hosted path and link to the fpbox repository, while an official-mode install keeps the upstream pages
+- the MCP `serverInfo.websiteUrl` and the `send_feedback` tool description follow the mode too: community builds point at `github.com/ojbkxc/fpbox` (and its issue tracker) instead of Donut's site and team
+- the About dialog's Website / Source code / What's new links and the settings deep link for Community services land on the fpbox pages and the community section
+
+### Maintenance
+
+- regression test for activity pruning at the retention extremes (1 day and the 36500-day maximum keep old batches, an overflowing day count prunes nothing); the `1..=36500` clamp itself already shipped in v0.38.1
+- CHANGELOG now records the v0.38.3 community-mode paid-feel removals (Cookie Bot, Agent, fingerprint locks, live previews, settings trial row)
+
 ## v0.38.3 (2026-12-23)
 
 ### Features

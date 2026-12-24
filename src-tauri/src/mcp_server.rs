@@ -298,8 +298,33 @@ fn negotiate_protocol_version(requested: Option<&str>) -> &'static str {
 }
 const SERVER_NAME: &str = "donut-browser";
 const SERVER_TITLE: &str = "Donut Browser";
-const SERVER_WEBSITE: &str = "https://donutbrowser.com";
+/// Upstream Donut's site, for an official-mode install.
+const SERVER_WEBSITE_OFFICIAL: &str = "https://donutbrowser.com";
+/// This fork's repository, for a community-mode install.
+const SERVER_WEBSITE_COMMUNITY: &str = "https://github.com/ojbkxc/fpbox";
 const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// The `serverInfo.websiteUrl` a client reads: this fork's repository in
+/// community mode, Donut's site in official mode.
+fn server_website() -> &'static str {
+  if crate::settings_manager::get_community_mode() {
+    SERVER_WEBSITE_COMMUNITY
+  } else {
+    SERVER_WEBSITE_OFFICIAL
+  }
+}
+
+/// The feedback `send_feedback` collects, whose recipient and reply channel
+/// depend on the mode: in community mode it points at this fork's issue
+/// tracker (the build never reaches the Donut cloud), upstream it points at
+/// the Donut team.
+fn feedback_tool_description() -> String {
+  if crate::settings_manager::get_community_mode() {
+    "Send feedback about Donut Browser for the fpbox maintainers: a tool that failed or behaved unexpectedly, a capability you needed and did not find, a confusing result, or something that worked well. Say what you tried, what happened, and what you expected. Set include_logs to attach what get_diagnostics returns: facts about this install and the recent app and proxy worker logs, which help with bugs and never contain profile names, visited URLs or credentials. This is a community-mode build, so sending is refused (code FEEDBACK_COMMUNITY_MODE) and nothing reaches the Donut cloud: tell the person to open an issue at https://github.com/ojbkxc/fpbox/issues instead, attaching get_diagnostics when it is a bug.".to_string()
+  } else {
+    "Send feedback about Donut Browser to the Donut team: a tool that failed or behaved unexpectedly, a capability you needed and did not find, a confusing result, or something that worked well. Say what you tried, what happened, and what you expected. Set include_logs to attach what get_diagnostics returns: facts about this install and the recent app and proxy worker logs, which help with bugs and never contain profile names, visited URLs or credentials. The feedback is anonymous: it carries nothing about the person's account, so the Donut team cannot reply to it. Do not send a question that needs an answer. After it is sent, tell the person that it went anonymously and will get no reply; for an answer they can send feedback from the More menu in Donut. The person at this computer sees what you sent. Returns {sent: true, feedback_id, anonymous: true, note}.".to_string()
+  }
+}
 
 /// What a tool does to the world, as MCP tool annotations say it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -7422,7 +7447,7 @@ impl McpServer {
       },
       McpTool {
         name: "send_feedback".to_string(),
-        description: "Send feedback about Donut Browser to the Donut team: a tool that failed or behaved unexpectedly, a capability you needed and did not find, a confusing result, or something that worked well. Say what you tried, what happened, and what you expected. Set include_logs to attach what get_diagnostics returns: facts about this install and the recent app and proxy worker logs, which help with bugs and never contain profile names, visited URLs or credentials. The feedback is anonymous: it carries nothing about the person's account, so the Donut team cannot reply to it. Do not send a question that needs an answer. After it is sent, tell the person that it went anonymously and will get no reply; for an answer they can send feedback from the More menu in Donut. The person at this computer sees what you sent. Returns {sent: true, feedback_id, anonymous: true, note}.".to_string(),
+        description: feedback_tool_description(),
         input_schema: serde_json::json!({
           "type": "object",
           "properties": {
@@ -7562,7 +7587,7 @@ impl McpServer {
         "name": SERVER_NAME,
         "title": SERVER_TITLE,
         "version": SERVER_VERSION,
-        "websiteUrl": SERVER_WEBSITE,
+        "websiteUrl": server_website(),
       },
       "instructions": instructions
     });
@@ -14359,6 +14384,37 @@ pub(crate) mod pinned_profiles {
 #[cfg(test)]
 mod tests {
   use super::*;
+
+  #[test]
+  #[serial_test::serial]
+  fn the_mcp_website_and_feedback_point_at_this_fork_in_community_mode() {
+    let temp = tempfile::TempDir::new().unwrap();
+    let _guard = crate::app_dirs::set_test_data_dir(temp.path().to_path_buf());
+    let manager = crate::settings_manager::SettingsManager::instance();
+    let save = |community: bool| {
+      let settings = crate::settings_manager::AppSettings {
+        community_mode: community,
+        ..crate::settings_manager::AppSettings::default()
+      };
+      manager.save_settings(&settings).unwrap();
+    };
+
+    // The shipped default is community mode: the fork's repository and its
+    // issue tracker, never the Donut cloud.
+    save(true);
+    assert_eq!(server_website(), SERVER_WEBSITE_COMMUNITY);
+    assert!(server_website().contains("ojbkxc/fpbox"));
+    let community_description = feedback_tool_description();
+    assert!(community_description.contains("FEEDBACK_COMMUNITY_MODE"));
+    assert!(community_description.contains("https://github.com/ojbkxc/fpbox/issues"));
+
+    // An official-mode install keeps upstream's site and the Donut-team copy.
+    save(false);
+    assert_eq!(server_website(), SERVER_WEBSITE_OFFICIAL);
+    let official_description = feedback_tool_description();
+    assert!(!official_description.contains("FEEDBACK_COMMUNITY_MODE"));
+    assert!(official_description.contains("Donut team"));
+  }
 
   #[test]
   fn a_cloud_update_refusal_reads_as_a_sentence_with_its_envelope() {
